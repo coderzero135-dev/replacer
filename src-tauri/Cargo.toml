@@ -3,6 +3,7 @@ name = "replacer"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+publish = false
 description = "Replacer offline text-expansion and autocorrect desktop shell"
 
 [lib]

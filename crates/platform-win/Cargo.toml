@@ -3,6 +3,7 @@ name = "replacer-platform-win"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+publish = false
 description = "Windows 11 WH_KEYBOARD_LL hook, SendInput, UIA caret, and overlay helpers"
 
 [dependencies]

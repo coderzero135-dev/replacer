@@ -3,6 +3,7 @@ name = "replacer-platform-mac"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+publish = false
 description = "macOS CGEventTap, CGEventPost, AXUIElement caret, and NSPanel overlay helpers"
 
 [dependencies]

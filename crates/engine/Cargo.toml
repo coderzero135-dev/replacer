@@ -3,6 +3,7 @@ name = "replacer-engine"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+publish = false
 description = "Pure platform-neutral text-expansion, SymSpell autocorrect, and suggestion engine for Replacer"
 
 [dependencies]
