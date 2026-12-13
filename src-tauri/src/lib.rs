@@ -1,0 +1,434 @@
+#![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
+
+pub mod commands;
+pub mod overlay;
+pub mod tray;
+
+use anyhow::Context;
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::atomic::AtomicBool;
+#[cfg(any(windows, target_os = "macos"))]
+use std::sync::atomic::Ordering;
+use std::sync::{Arc, Mutex};
+#[cfg(any(windows, target_os = "macos"))]
+use tauri::Emitter;
+use tauri::{Manager, WindowEvent};
+use tracing::{info, warn};
+use tracing_subscriber::EnvFilter;
+
+use commands::AppState;
+#[cfg(any(windows, target_os = "macos"))]
+use replacer_engine::macros::MacroDef;
+#[cfg(any(windows, target_os = "macos"))]
+use replacer_engine::sink::{AppRuleMode, FixKind, FixRecord, PendingPrompt, SuggestionItem};
+#[cfg(any(windows, target_os = "macos"))]
+use replacer_engine::Engine;
+#[cfg(any(windows, target_os = "macos"))]
+use replacer_storage::now_unix_secs;
+use replacer_storage::Storage;
+
+#[cfg(target_os = "macos")]
+use replacer_platform_mac::{
+    ax::CaretRect as MacCaretRect, events::TapDisabledReason, MacEngineRuntime, MacRuntimeObserver,
+};
+#[cfg(windows)]
+use replacer_platform_win::{uia::CaretRect, RuntimeObserver, WinEngineRuntime};
+
+#[tauri::command]
+fn phase0_runtime_info() -> serde_json::Value {
+    #[cfg(windows)]
+    let platform = replacer_platform_win::platform_name();
+    #[cfg(target_os = "macos")]
+    let platform = replacer_platform_mac::platform_name();
+    #[cfg(not(any(windows, target_os = "macos")))]
+    let platform = std::env::consts::OS;
+
+    serde_json::json!({
+        "app": "Replacer",
+        "version": env!("CARGO_PKG_VERSION"),
+        "engine_version": replacer_engine::engine_version(),
+        "storage_version": replacer_storage::storage_version(),
+        "platform": platform,
+        "os": std::env::consts::OS,
+        "offline": true,
+    })
+}
+
+fn init_logging(
+    app: &tauri::App,
+) -> anyhow::Result<(tracing_appender::non_blocking::WorkerGuard, PathBuf)> {
+    let log_dir = app
+        .path()
+        .app_log_dir()
+        .context("failed to resolve OS log directory")?;
+    std::fs::create_dir_all(&log_dir)
+        .with_context(|| format!("failed to create log directory {}", log_dir.display()))?;
+    let file_appender = tracing_appender::rolling::daily(&log_dir, "replacer.log");
+    let (non_blocking, guard) = tracing_appender::non_blocking(file_appender);
+
+    let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
+    let _ = tracing_subscriber::fmt()
+        .with_env_filter(filter)
+        .with_writer(non_blocking)
+        .with_ansi(false)
+        .try_init();
+
+    Ok((guard, log_dir))
+}
+
+fn apply_window_effects(window: &tauri::WebviewWindow) {
+    #[cfg(target_os = "windows")]
+    {
+        if let Err(err) = window_vibrancy::apply_mica(window, Some(true)) {
+            warn!("Mica backdrop unavailable, falling back to CSS translucency: {err}");
+        }
+    }
+    #[cfg(target_os = "macos")]
+    {
+        use window_vibrancy::{apply_vibrancy, NSVisualEffectMaterial};
+        if let Err(err) = apply_vibrancy(window, NSVisualEffectMaterial::HudWindow, None, None) {
+            warn!("macOS vibrancy unavailable, falling back to CSS translucency: {err}");
+        }
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    {
+        let _ = window;
+    }
+}
+
+#[cfg(any(windows, target_os = "macos"))]
+struct TauriPlatformObserver {
+    app_handle: tauri::AppHandle,
+    storage: Arc<Mutex<Storage>>,
+    paused: Arc<AtomicBool>,
+}
+
+#[cfg(any(windows, target_os = "macos"))]
+impl TauriPlatformObserver {
+    fn emit_fix(&self, fix: FixRecord) {
+        if let Ok(store) = self.storage.lock() {
+            if let Err(err) =
+                store.record_fix(now_unix_secs(), Some(&fix.typed), &fix.result, fix.kind)
+            {
+                warn!("failed to persist fix record: {err}");
+            }
+            if fix.kind == FixKind::Macro {
+                let _ = store.increment_macro_use(&fix.typed);
+            }
+        }
+        let _ = self.app_handle.emit("replacer://fix", &fix);
+        tray::refresh_tray_menu(&self.app_handle);
+    }
+
+    fn emit_pause_changed(&self, paused: bool) {
+        self.paused.store(paused, Ordering::Release);
+        if let Ok(store) = self.storage.lock() {
+            if let Ok(mut settings) = store.get_settings() {
+                settings.paused = paused;
+                let _ = store.update_settings(&settings);
+            }
+        }
+        let _ = self.app_handle.emit("replacer://pause-changed", paused);
+        tray::refresh_tray_menu(&self.app_handle);
+    }
+
+    fn emit_suggestions_coords(
+        &self,
+        items: &[SuggestionItem],
+        caret: Option<(i32, i32, i32, i32)>,
+    ) {
+        if let Ok(store) = self.storage.lock() {
+            if let Ok(settings) = store.get_settings() {
+                overlay::update_pill_window(&self.app_handle, caret, !items.is_empty(), &settings);
+            }
+        }
+        let payload = serde_json::json!({
+            "items": items,
+            "caret": caret.map(|(x, y, width, height)| serde_json::json!({
+                "x": x, "y": y, "width": width, "height": height
+            })),
+        });
+        let _ = self.app_handle.emit("replacer://suggestions", payload);
+    }
+
+    fn emit_word_guard_learned(&self, word: String) {
+        if let Ok(store) = self.storage.lock() {
+            if let Err(err) = store.add_word_guard(&word) {
+                warn!("failed to save auto-learned Word Guard word `{word}`: {err}");
+            }
+        }
+        let _ = self.app_handle.emit("replacer://word-guard-learned", word);
+    }
+
+    fn emit_prompt_requested(&self, prompt: PendingPrompt) {
+        let _ = self.app_handle.emit("replacer://prompt-requested", &prompt);
+    }
+}
+
+#[cfg(windows)]
+impl RuntimeObserver for TauriPlatformObserver {
+    fn on_fix(&self, fix: FixRecord) {
+        self.emit_fix(fix);
+    }
+    fn on_pause_changed(&self, paused: bool) {
+        self.emit_pause_changed(paused);
+    }
+    fn on_suggestions(&self, items: &[SuggestionItem], caret: Option<CaretRect>) {
+        self.emit_suggestions_coords(items, caret.map(|c| (c.x, c.y, c.width, c.height)));
+    }
+    fn on_word_guard_learned(&self, word: String) {
+        self.emit_word_guard_learned(word);
+    }
+    fn on_prompt_requested(&self, prompt: PendingPrompt) {
+        self.emit_prompt_requested(prompt);
+    }
+}
+
+#[cfg(target_os = "macos")]
+impl MacRuntimeObserver for TauriPlatformObserver {
+    fn on_fix(&self, fix: FixRecord) {
+        self.emit_fix(fix);
+    }
+    fn on_pause_changed(&self, paused: bool) {
+        self.emit_pause_changed(paused);
+    }
+    fn on_suggestions(&self, items: &[SuggestionItem], caret: Option<MacCaretRect>) {
+        self.emit_suggestions_coords(items, caret.map(|c| (c.x, c.y, c.width, c.height)));
+    }
+    fn on_word_guard_learned(&self, word: String) {
+        self.emit_word_guard_learned(word);
+    }
+    fn on_prompt_requested(&self, prompt: PendingPrompt) {
+        self.emit_prompt_requested(prompt);
+    }
+    fn on_tap_reenabled(&self, reason: TapDisabledReason) {
+        let _ = self
+            .app_handle
+            .emit("replacer://mac-tap-reenabled", format!("{reason:?}"));
+    }
+}
+
+#[cfg(any(windows, target_os = "macos"))]
+fn build_engine_from_storage(
+    storage: &Storage,
+) -> Option<(Engine, bool, HashMap<String, AppRuleMode>)> {
+    let settings = storage.get_settings().unwrap_or_default();
+    let macro_defs: Vec<MacroDef> = storage
+        .list_macros(None, None)
+        .unwrap_or_default()
+        .iter()
+        .map(MacroDef::from)
+        .collect();
+    let guard_words: Vec<String> = storage
+        .list_word_guard()
+        .unwrap_or_default()
+        .into_iter()
+        .map(|w| w.word)
+        .collect();
+    let app_rules: HashMap<String, AppRuleMode> = storage
+        .list_app_rules()
+        .unwrap_or_default()
+        .into_iter()
+        .map(|r| (r.app_id, r.mode))
+        .collect();
+
+    let mut engine = match Engine::new(settings.engine.clone(), macro_defs, guard_words) {
+        Ok(e) => e,
+        Err(err) => {
+            warn!("failed to construct Engine: {err}");
+            return None;
+        }
+    };
+    if let Ok(sug) = storage.load_suggestion_engine(settings.engine.suggestions_enabled) {
+        *engine.suggestions_mut() = sug;
+    }
+    Some((engine, settings.paused, app_rules))
+}
+
+#[cfg(target_os = "macos")]
+pub fn start_macos_engine(
+    app_handle: &tauri::AppHandle,
+    storage: &Arc<Mutex<Storage>>,
+    paused: &Arc<AtomicBool>,
+) -> Option<MacEngineRuntime> {
+    let built = storage
+        .lock()
+        .ok()
+        .and_then(|s| build_engine_from_storage(&s));
+    let (engine, initial_paused, app_rules) = built?;
+    let observer = Arc::new(TauriPlatformObserver {
+        app_handle: app_handle.clone(),
+        storage: Arc::clone(storage),
+        paused: Arc::clone(paused),
+    });
+    match MacEngineRuntime::start(engine, initial_paused, app_rules, observer) {
+        Ok(rt) => Some(rt),
+        Err(err) => {
+            warn!("macOS CGEventTap failed to start cleanly: {err}");
+            None
+        }
+    }
+}
+
+pub fn run() -> anyhow::Result<()> {
+    let guard_slot: Mutex<Option<tracing_appender::non_blocking::WorkerGuard>> = Mutex::new(None);
+
+    tauri::Builder::default()
+        .invoke_handler(tauri::generate_handler![
+            phase0_runtime_info,
+            commands::get_overview_stats,
+            commands::get_settings,
+            commands::update_settings,
+            commands::get_paused,
+            commands::toggle_paused,
+            commands::complete_macro_prompt,
+            commands::get_suggestion_stats,
+            commands::clear_learned_suggestions,
+            commands::list_macros,
+            commands::upsert_macro,
+            commands::delete_macro,
+            commands::increment_macro_use,
+            commands::preview_macro,
+            commands::list_word_guard,
+            commands::add_word_guard,
+            commands::remove_word_guard,
+            commands::list_app_rules,
+            commands::upsert_app_rule,
+            commands::delete_app_rule,
+            commands::list_fixes,
+            commands::record_fix_entry,
+            commands::delete_fix,
+            commands::clear_history,
+            commands::get_diagnostics_info,
+            commands::export_backup_json_cmd,
+            commands::import_backup_json_cmd,
+            commands::import_espanso_yaml_cmd,
+            commands::get_mac_permissions,
+            commands::open_mac_privacy_pane,
+            commands::start_mac_runtime_after_onboarding,
+            commands::get_license_status,
+            commands::activate_license,
+            commands::deactivate_license,
+            commands::open_updates_page,
+        ])
+        .on_window_event(|window, event| {
+            if window.label() == "main" {
+                if let WindowEvent::CloseRequested { api, .. } = event {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
+            }
+        })
+        .setup(move |app| {
+            let (guard, log_dir) = init_logging(app)?;
+            if let Ok(mut slot) = guard_slot.lock() {
+                *slot = Some(guard);
+            }
+
+            let app_data_dir = app
+                .path()
+                .app_data_dir()
+                .context("failed to resolve OS app data directory")?;
+            let db_path = app_data_dir.join("replacer.db");
+            let raw_storage = Storage::open(&db_path)
+                .with_context(|| format!("failed to open SQLite store at {}", db_path.display()))?;
+
+            let initial_settings = raw_storage.get_settings().unwrap_or_default();
+            let initial_fixes = raw_storage.list_fixes(5, 0).unwrap_or_default();
+
+            let storage = Arc::new(Mutex::new(raw_storage));
+            let paused = Arc::new(AtomicBool::new(initial_settings.paused));
+
+            #[cfg(windows)]
+            let win_runtime = {
+                storage
+                    .lock()
+                    .ok()
+                    .and_then(|s| build_engine_from_storage(&s))
+                    .and_then(|(engine, init_paused, app_rules)| {
+                        let observer = Arc::new(TauriPlatformObserver {
+                            app_handle: app.handle().clone(),
+                            storage: Arc::clone(&storage),
+                            paused: Arc::clone(&paused),
+                        });
+                        match WinEngineRuntime::start(engine, init_paused, app_rules, observer) {
+                            Ok(rt) => Some(rt),
+                            Err(err) => {
+                                warn!("Windows keyboard hook failed to start cleanly: {err}");
+                                None
+                            }
+                        }
+                    })
+            };
+
+            #[cfg(target_os = "macos")]
+            let mac_runtime = {
+                let perms = replacer_platform_mac::permissions::check_permissions(false);
+                if !perms.all_granted {
+                    warn!("macOS Accessibility/Input Monitoring missing; awaiting onboarding");
+                    Mutex::new(None)
+                } else {
+                    Mutex::new(start_macos_engine(app.handle(), &storage, &paused))
+                }
+            };
+
+            app.manage(AppState {
+                storage,
+                paused,
+                db_path,
+                log_dir,
+                #[cfg(windows)]
+                win_runtime,
+                #[cfg(target_os = "macos")]
+                mac_runtime,
+            });
+
+            if let Some(win) = app.get_webview_window("main") {
+                apply_window_effects(&win);
+            }
+            if let Some(pill) = app.get_webview_window("pill") {
+                overlay::apply_pill_native_flags(&pill);
+            }
+            if let Err(err) = tray::init_tray(app.handle(), initial_settings.paused, &initial_fixes)
+            {
+                warn!("system tray unavailable: {err}");
+            }
+
+            info!("Replacer Phase 7 overlay, tray, and platform runtime initialized cleanly");
+            Ok(())
+        })
+        .run(tauri::generate_context!())
+        .context("failed while running Replacer Tauri application")?;
+
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn capability_config_and_csp_grant_zero_network_access() {
+        let cap_raw = include_str!("../capabilities/default.json");
+        let cap_json: serde_json::Value =
+            serde_json::from_str(cap_raw).expect("valid default capability JSON");
+        let perms = cap_json["permissions"]
+            .as_array()
+            .expect("permissions array present");
+        for perm in perms {
+            let p = perm.as_str().unwrap_or("");
+            assert!(
+                !p.contains("http") && !p.contains("net") && !p.contains("shell"),
+                "unexpected network/shell permission: {p}"
+            );
+        }
+
+        let conf_raw = include_str!("../tauri.conf.json");
+        let conf_json: serde_json::Value =
+            serde_json::from_str(conf_raw).expect("valid tauri.conf.json");
+        let csp = conf_json["app"]["security"]["csp"]
+            .as_str()
+            .unwrap_or_default();
+        assert!(csp.contains("default-src 'self'"));
+        assert!(!csp.contains("http://") && !csp.contains("https://"));
+    }
+}

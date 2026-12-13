@@ -1,0 +1,100 @@
+name: Release Bundles
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+          targets: x86_64-pc-windows-msvc, aarch64-apple-darwin, x86_64-apple-darwin
+
+      - name: Verify zero HTTP client crates across desktop targets
+        shell: bash
+        run: |
+          for target in x86_64-pc-windows-msvc aarch64-apple-darwin x86_64-apple-darwin; do
+            tree="$(cargo tree --locked --target "$target" --workspace -e normal,build)"
+            for crate in reqwest ureq isahc surf attohttpc hyper hyper-tls; do
+              if echo "$tree" | grep -Eq "(^|[^a-zA-Z0-9_-])$crate v"; then
+                echo "Forbidden network crate found for $target: $crate"
+                exit 1
+              fi
+            done
+          done
+
+      - name: Cargo fmt check
+        run: cargo fmt --all -- --check
+
+      - name: Cargo test
+        run: cargo test --workspace --exclude replacer --exclude replacer-platform-win --exclude replacer-platform-mac
+
+  build-release:
+    needs: verify
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+          - os: macos-latest
+            target: universal-apple-darwin
+
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc, aarch64-apple-darwin, x86_64-apple-darwin
+
+      - name: Install dependencies and build frontend
+        run: npm ci
+
+      - name: Build Tauri installers (Windows)
+        if: matrix.os == 'windows-latest'
+        run: npx tauri build
+
+      - name: Build Tauri Universal DMG (macOS)
+        if: matrix.os == 'macos-latest'
+        run: npx tauri build --target universal-apple-darwin
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+
+      - name: Generate SHA256 checksums
+        shell: bash
+        run: |
+          mkdir -p release-artifacts
+          find target -type f \( -name "*.msi" -o -name "*-setup.exe" -o -name "*.dmg" \) -exec cp {} release-artifacts/ \;
+          cd release-artifacts
+          if command -v sha256sum >/dev/null 2>&1; then
+            sha256sum * > "SHA256SUMS-${{ matrix.target }}.txt"
+          else
+            shasum -a 256 * > "SHA256SUMS-${{ matrix.target }}.txt"
+          fi
+
+      - name: Upload assets to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          generate_release_notes: true
+          files: release-artifacts/*

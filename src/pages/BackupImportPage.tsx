@@ -1,0 +1,169 @@
+import { useState } from "react";
+import { useReplacerStore } from "../app/store";
+import { ImportReport } from "../app/types";
+import { PageIcon } from "../components/Icons";
+import { SettingsRow, SettingsSection } from "../components/SettingsGroup";
+import { Switch } from "../components/Switch";
+
+export function BackupImportPage() {
+  const exportBackupJson = useReplacerStore((s) => s.exportBackupJson);
+  const importBackupJson = useReplacerStore((s) => s.importBackupJson);
+  const importEspansoYaml = useReplacerStore((s) => s.importEspansoYaml);
+  const pushToast = useReplacerStore((s) => s.pushToast);
+
+  const [exportedJson, setExportedJson] = useState("");
+  const [importJsonText, setImportJsonText] = useState("");
+  const [replaceExisting, setReplaceExisting] = useState(false);
+  const [espansoYamlText, setEspansoYamlText] = useState("");
+  const [lastReport, setLastReport] = useState<ImportReport | null>(null);
+
+  async function handleExport() {
+    const json = await exportBackupJson();
+    if (!json) {
+      pushToast({ message: "Backup export requires desktop SQLite runtime." });
+      return;
+    }
+    setExportedJson(json);
+    const blob = new Blob([json], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `replacer-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    pushToast({ message: "Backup JSON downloaded." });
+  }
+
+  async function handleImportJson() {
+    if (!importJsonText.trim()) return;
+    const report = await importBackupJson(importJsonText, replaceExisting);
+    if (report) {
+      setLastReport(report);
+      pushToast({
+        message: `JSON import: ${report.imported} added, ${report.updated} updated`,
+      });
+    } else {
+      pushToast({ message: "JSON import failed — check valid Replacer backup JSON." });
+    }
+  }
+
+  async function handleImportEspanso() {
+    if (!espansoYamlText.trim()) return;
+    const report = await importEspansoYaml(espansoYamlText);
+    if (report) {
+      setLastReport(report);
+      pushToast({
+        message: `Espanso YAML: ${report.imported} added, ${report.updated} updated`,
+      });
+    } else {
+      pushToast({ message: "Espanso YAML import failed — check YAML syntax." });
+    }
+  }
+
+  function loadFileText(file: File | undefined, onText: (text: string) => void) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") onText(reader.result);
+    };
+    reader.readAsText(file);
+  }
+
+  return (
+    <div className="page active">
+      <header className="page-header">
+        <div>
+          <h1 className="page-title">Backup and import</h1>
+          <p className="page-subtitle">
+            Export complete Replacer JSON backups or import existing Espanso YAML match files offline.
+          </p>
+        </div>
+      </header>
+
+      {lastReport && (
+        <div className="warn-banner" style={{ marginBottom: 16 }}>
+          Imported: <strong className="tnum">{lastReport.imported}</strong> · Updated:{" "}
+          <strong className="tnum">{lastReport.updated}</strong> · Skipped:{" "}
+          <strong className="tnum">{lastReport.skipped}</strong>
+          {lastReport.errors.length > 0 && ` · Notes: ${lastReport.errors.join("; ")}`}
+        </div>
+      )}
+
+      <SettingsSection caption="Replacer JSON backup">
+        <SettingsRow
+          icon={<PageIcon page="backup" />}
+          title="Export settings, macros, Word Guard, and App Rules"
+          description="Saves a portable JSON snapshot with zero network calls."
+          control={
+            <button type="button" className="btn primary" onClick={() => void handleExport()}>
+              Export JSON
+            </button>
+          }
+        />
+        {exportedJson && (
+          <div style={{ padding: "12px 16px" }}>
+            <textarea
+              className="text-area mono"
+              readOnly
+              value={exportedJson}
+              style={{ minHeight: 96 }}
+            />
+          </div>
+        )}
+      </SettingsSection>
+
+      <SettingsSection caption="Restore from JSON">
+        <SettingsRow
+          title="Replace existing macros & rules"
+          description="When off, existing triggers merge and update without deleting others."
+          control={
+            <Switch
+              label="Replace existing macros and rules"
+              checked={replaceExisting}
+              onChange={setReplaceExisting}
+            />
+          }
+        />
+        <div style={{ padding: "12px 16px", display: "flex", flexDirection: "column", gap: 10 }}>
+          <input
+            type="file"
+            accept=".json,application/json"
+            onChange={(e) => loadFileText(e.target.files?.[0], setImportJsonText)}
+          />
+          <textarea
+            className="text-area mono"
+            placeholder="Paste exported Replacer JSON backup here..."
+            value={importJsonText}
+            onChange={(e) => setImportJsonText(e.target.value)}
+          />
+          <div>
+            <button type="button" className="btn" onClick={() => void handleImportJson()}>
+              Import JSON backup
+            </button>
+          </div>
+        </div>
+      </SettingsSection>
+
+      <SettingsSection caption="One-way import from Espanso YAML">
+        <div style={{ padding: "12px 16px", display: "flex", flexDirection: "column", gap: 10 }}>
+          <input
+            type="file"
+            accept=".yml,.yaml"
+            onChange={(e) => loadFileText(e.target.files?.[0], setEspansoYamlText)}
+          />
+          <textarea
+            className="text-area mono"
+            placeholder={'matches:\n  - trigger: ":omw"\n    replace: "on my way"\n    word: true'}
+            value={espansoYamlText}
+            onChange={(e) => setEspansoYamlText(e.target.value)}
+          />
+          <div>
+            <button type="button" className="btn" onClick={() => void handleImportEspanso()}>
+              Import Espanso YAML
+            </button>
+          </div>
+        </div>
+      </SettingsSection>
+    </div>
+  );
+}

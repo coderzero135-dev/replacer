@@ -1,0 +1,236 @@
+import { useState } from "react";
+import { invokeSafe, useReplacerStore } from "../app/store";
+import { formatShortcut, PasteMode, ThemeMode, ThemePalette } from "../app/types";
+import { PageIcon } from "../components/Icons";
+import { Segmented } from "../components/Segmented";
+import { SettingsRow, SettingsSection } from "../components/SettingsGroup";
+import { Switch } from "../components/Switch";
+
+const PALETTES: Array<{ id: ThemePalette; label: string; color: string }> = [
+  { id: "emerald", label: "Emerald", color: "#10b981" },
+  { id: "midnight", label: "Midnight", color: "#6366f1" },
+  { id: "ember", label: "Ember", color: "#f97316" },
+];
+
+export function PreferencesPage() {
+  const settings = useReplacerStore((s) => s.settings);
+  const saveSettings = useReplacerStore((s) => s.saveSettings);
+  const setPalette = useReplacerStore((s) => s.setPalette);
+  const setThemeMode = useReplacerStore((s) => s.setThemeMode);
+  const togglePaused = useReplacerStore((s) => s.togglePaused);
+  const license = useReplacerStore((s) => s.license);
+  const activateLicense = useReplacerStore((s) => s.activateLicense);
+  const deactivateLicense = useReplacerStore((s) => s.deactivateLicense);
+  const pushToast = useReplacerStore((s) => s.pushToast);
+
+  const [licenseInput, setLicenseInput] = useState("");
+
+  async function handleActivate() {
+    if (!licenseInput.trim()) return;
+    const res = await activateLicense(licenseInput);
+    if (res.ok) {
+      setLicenseInput("");
+      pushToast({ message: "Offline Pro license activated cleanly." });
+    } else {
+      pushToast({ message: res.error ?? "Invalid license key." });
+    }
+  }
+
+  async function handleCheckUpdates() {
+    const opened = await invokeSafe<string>("open_updates_page");
+    if (opened) {
+      pushToast({ message: "Opened releases page in your default browser." });
+    } else {
+      window.open("https://github.com/coderzero135-dev/replacer/releases?current=0.1.0", "_blank", "noopener");
+    }
+  }
+
+  return (
+    <div className="page active">
+      <header className="page-header">
+        <div>
+          <h1 className="page-title">Preferences</h1>
+          <p className="page-subtitle">
+            Color palettes, OS appearance matching, privacy storage rules, and global shortcut.
+          </p>
+        </div>
+      </header>
+
+      <SettingsSection caption="Theme & appearance">
+        <SettingsRow
+          icon={<PageIcon page="preferences" />}
+          title="Color palette"
+          description="Applies across window backdrop, accent controls, and caret pill."
+          control={
+            <div className="swatch-grid" role="group" aria-label="Color palette">
+              {PALETTES.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  className="swatch-btn"
+                  aria-pressed={settings.palette === p.id}
+                  onClick={() => void setPalette(p.id)}
+                >
+                  <span
+                    className="swatch-dot"
+                    style={{ background: p.color }}
+                    aria-hidden="true"
+                  />
+                  <span>{p.label}</span>
+                </button>
+              ))}
+            </div>
+          }
+        />
+        <SettingsRow
+          title="Appearance mode"
+          description="Follows your system Dark/Light mode by default."
+          control={
+            <Segmented<ThemeMode>
+              id="pref-theme-mode"
+              ariaLabel="Appearance mode"
+              value={settings.theme_mode}
+              options={[
+                { value: "system", label: "System" },
+                { value: "dark", label: "Dark" },
+                { value: "light", label: "Light" },
+              ]}
+              onChange={(mode) => void setThemeMode(mode)}
+            />
+          }
+        />
+      </SettingsSection>
+
+      <SettingsSection caption="Privacy & background service">
+        <SettingsRow
+          title="Store original typed text in fix history"
+          description="Off by default. Password fields and secure input are always ignored."
+          control={
+            <Switch
+              label="Store original typed text in fix history"
+              checked={settings.store_typed_text}
+              onChange={(store_typed_text) =>
+                void saveSettings({ ...settings, store_typed_text })
+              }
+            />
+          }
+        />
+        <SettingsRow
+          title="Launch Replacer on sign-in"
+          description="Starts background engine cleanly in the tray / menu bar at login."
+          control={
+            <Switch
+              label="Launch Replacer on sign-in"
+              checked={settings.launch_at_login}
+              onChange={(launch_at_login) =>
+                void saveSettings({ ...settings, launch_at_login })
+              }
+            />
+          }
+        />
+        <SettingsRow
+          title="Macro delivery mode"
+          description="Auto uses collective clipboard paste for multi-line or long macros and keystrokes for short ones."
+          control={
+            <Segmented<PasteMode>
+              id="pref-paste-mode"
+              ariaLabel="Macro delivery mode"
+              value={settings.engine.paste_mode ?? "auto"}
+              options={[
+                { value: "auto", label: "Auto" },
+                { value: "collective_paste", label: "Collective paste" },
+                { value: "keystroke", label: "Line-by-line" },
+              ]}
+              onChange={(paste_mode) =>
+                void saveSettings({
+                  ...settings,
+                  engine: { ...settings.engine, paste_mode },
+                })
+              }
+            />
+          }
+        />
+        <SettingsRow
+          title="Global pause shortcut"
+          description="Handled directly inside the low-level input hook layer (AltGr-safe)."
+          control={
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <span className="kbd-chip">{formatShortcut("pause")}</span>
+              <button type="button" className="btn" onClick={() => void togglePaused()}>
+                {settings.paused ? "Resume" : "Pause"}
+              </button>
+            </div>
+          }
+        />
+      </SettingsSection>
+
+      <SettingsSection caption="Offline license (Ed25519 · zero network)">
+        <SettingsRow
+          title={
+            license.active
+              ? license.tier === "team"
+                ? `Team ${license.seats}-Pack`
+                : "Pro License"
+              : "Core Free"
+          }
+          description={
+            license.active
+              ? `${license.email ?? "Licensed"} · ${
+                  license.updates_until
+                    ? `Updates through ${license.updates_until}`
+                    : "Lifetime updates"
+                } (Build ${license.build_date})`
+              : `Build ${license.build_date} · Verified cryptographically offline via Ed25519.`
+          }
+          control={
+            <span className={`badge ${license.active ? "accent" : ""}`}>
+              {license.active ? "Active" : "Free Tier"}
+            </span>
+          }
+        />
+        <SettingsRow
+          title={license.active ? "Manage license key" : "Activate Pro / Team key"}
+          description="Paste an RPL1 offline license key. Clock rollbacks cannot alter build-date checks."
+          control={
+            license.active ? (
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  void deactivateLicense();
+                  pushToast({ message: "License removed from this device." });
+                }}
+              >
+                Deactivate
+              </button>
+            ) : (
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <input
+                  type="text"
+                  className="text-input mono"
+                  aria-label="Offline license key"
+                  placeholder="RPL1...."
+                  value={licenseInput}
+                  onChange={(e) => setLicenseInput(e.target.value)}
+                  style={{ width: 220 }}
+                />
+                <button type="button" className="btn primary" onClick={() => void handleActivate()}>
+                  Activate
+                </button>
+              </div>
+            )
+          }
+        />
+        <SettingsRow
+          title="Check for updates"
+          description={`Running v0.1.0 (Build ${license.build_date}). Opens releases in your browser with zero background network calls.`}
+          control={
+            <button type="button" className="btn" onClick={() => void handleCheckUpdates()}>
+              Open releases page
+            </button>
+          }
+        />
+      </SettingsSection>
+    </div>
+  );
+}

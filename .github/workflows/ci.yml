@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux webkit deps
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Build frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Verify no HTTP client crates for desktop targets
+        shell: bash
+        run: |
+          cargo generate-lockfile || true
+          for target in x86_64-pc-windows-msvc aarch64-apple-darwin x86_64-apple-darwin; do
+            tree="$(cargo tree --locked --target "$target" --workspace -e normal,build)"
+            for crate in reqwest ureq isahc surf attohttpc hyper hyper-tls; do
+              if echo "$tree" | grep -Eq "(^|[^a-zA-Z0-9_-])$crate v"; then
+                echo "Forbidden network crate found for $target: $crate"
+                exit 1
+              fi
+            done
+          done
+
+      - name: Cargo fmt check
+        run: cargo fmt --all -- --check
+
+      - name: Cargo clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Cargo test
+        run: cargo test --workspace
+
+      - name: Engine latency benchmark
+        run: cargo bench -p replacer-engine --bench engine_bench -- --sample-size 20
+
+      - name: Cargo deny check
+        uses: EmbarkStudios/cargo-deny-action@v2

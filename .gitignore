@@ -1,0 +1,43 @@
+# Build artifacts
+/target/
+**/target/
+/dist/
+/website/dist/
+/node_modules/
+**/node_modules/
+src-tauri/gen/
+*.tsbuildinfo
+
+# Secrets & local signing keys
+/.keys/
+*.key
+*.pub
+*.pfx
+*.p12
+*.rplkey
+.env
+.env.*
+
+# Personal user configs, databases, backups, and logs (never push!)
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.bak
+*.log
+auto-replacement*.txt
+personal_dictionary.json
+smart_dictionary.json
+user_predictions.json
+daily_usage.json
+impact_stats.json
+license.json
+*autocorrect*.json
+*replacer-backup*.json
+settings.json
+
+# OS metadata
+.DS_Store
+Thumbs.db
+desktop.ini

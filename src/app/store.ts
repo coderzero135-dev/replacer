@@ -1,0 +1,473 @@
+import { invoke } from "@tauri-apps/api/core";
+import { create } from "zustand";
+import {
+  AppRuleMode,
+  AppRuleRow,
+  AppSettings,
+  DiagnosticsSnapshot,
+  ExpandOn,
+  FixRow,
+  ImportReport,
+  isMacPlatform,
+  LicenseStatus,
+  MacroPreviewResult,
+  MacroRow,
+  OverviewStats,
+  PageId,
+  SuggestionStats,
+  ThemeMode,
+  ThemePalette,
+  ToastMessage,
+  UpsertMacroInput,
+  WordGuardRow,
+} from "./types";
+
+export const DEFAULT_SETTINGS: AppSettings = {
+  engine: {
+    spell: {
+      enabled: true,
+      aggressiveness: "balanced",
+      ignore_uppercase: true,
+      ignore_capitalized: false,
+    },
+    rules: {
+      capitalize_sentence_start: true,
+      fix_standalone_i: true,
+      fix_two_initial_capitals: true,
+      fix_caps_lock_inversion: true,
+      remove_space_before_punctuation: true,
+      double_space_to_period: true,
+    },
+    suggestions_enabled: true,
+    paste_mode: "auto",
+  },
+  suggestions: {
+    enabled: true,
+    accept_with_tab: true,
+    accept_with_alt_numbers: true,
+    max_items: 3,
+  },
+  caret_pill: {
+    enabled: true,
+    theme: "follow_app",
+    placement: "below",
+    opacity: 0.94,
+    accent: "palette",
+    vertical_offset: 8,
+    auto_hide_seconds: 4,
+    fade_ms: 150,
+    show_shortcut_badges: true,
+  },
+  palette: "emerald",
+  theme_mode: "system",
+  pause_shortcut: isMacPlatform() ? "Ctrl+Option+A" : "Ctrl+Alt+A",
+  store_typed_text: false,
+  launch_at_login: false,
+  onboarding_completed: false,
+  paused: false,
+};
+
+export const EMPTY_OVERVIEW: OverviewStats = {
+  total_fixes: 0,
+  today_fixes: 0,
+  macros_expanded: 0,
+  autocorrects: 0,
+  casing_fixes: 0,
+  punctuation_fixes: 0,
+  suggestion_accepts: 0,
+  active_macros_count: 0,
+  word_guard_count: 0,
+  estimated_keystrokes_saved: 0,
+  daily_counts: [],
+};
+
+export const EMPTY_SUGGESTION_STATS: SuggestionStats = {
+  learned_unigrams: 0,
+  learned_bigrams: 0,
+  learned_trigrams: 0,
+};
+
+export const EMPTY_LICENSE_STATUS: LicenseStatus = {
+  active: false,
+  tier: "free",
+  email: null,
+  seats: 1,
+  issued_at: null,
+  updates_until: null,
+  build_date: "2026-12-13",
+  error: null,
+};
+
+export async function invokeSafe<T>(
+  command: string,
+  args?: Record<string, unknown>
+): Promise<T | null> {
+  try {
+    return await invoke<T>(command, args);
+  } catch {
+    return null;
+  }
+}
+
+interface ReplacerStore {
+  activePage: PageId;
+  settings: AppSettings;
+  overview: OverviewStats;
+  macros: MacroRow[];
+  wordGuard: WordGuardRow[];
+  appRules: AppRuleRow[];
+  fixes: FixRow[];
+  suggestionStats: SuggestionStats;
+  diagnostics: DiagnosticsSnapshot | null;
+  license: LicenseStatus;
+  commandPaletteOpen: boolean;
+  toasts: ToastMessage[];
+  loaded: boolean;
+
+  setActivePage: (page: PageId) => void;
+  setCommandPaletteOpen: (open: boolean) => void;
+  bootstrap: () => Promise<void>;
+  refreshOverviewAndDiagnostics: () => Promise<void>;
+  saveSettings: (next: AppSettings) => Promise<void>;
+  setPalette: (palette: ThemePalette) => Promise<void>;
+  setThemeMode: (mode: ThemeMode) => Promise<void>;
+  togglePaused: () => Promise<void>;
+
+  loadMacros: (search?: string, group?: string) => Promise<void>;
+  upsertMacro: (input: UpsertMacroInput) => Promise<MacroRow | null>;
+  deleteMacro: (id: number) => Promise<boolean>;
+  previewMacro: (
+    typedTrigger: string,
+    body: string,
+    expandOn: ExpandOn
+  ) => Promise<MacroPreviewResult>;
+
+  loadWordGuard: () => Promise<void>;
+  addWordGuard: (word: string) => Promise<WordGuardRow | null>;
+  removeWordGuard: (id: number) => Promise<void>;
+
+  loadAppRules: () => Promise<void>;
+  upsertAppRule: (appId: string, mode: AppRuleMode) => Promise<AppRuleRow | null>;
+  deleteAppRule: (id: number) => Promise<void>;
+
+  loadFixes: () => Promise<void>;
+  deleteFix: (id: number) => Promise<void>;
+  clearHistory: () => Promise<void>;
+
+  clearLearnedSuggestions: () => Promise<void>;
+  exportBackupJson: () => Promise<string | null>;
+  importBackupJson: (jsonStr: string, replaceExisting: boolean) => Promise<ImportReport | null>;
+  importEspansoYaml: (yamlStr: string) => Promise<ImportReport | null>;
+  activateLicense: (key: string) => Promise<{ ok: boolean; error?: string }>;
+  deactivateLicense: () => Promise<void>;
+
+  pushToast: (toast: Omit<ToastMessage, "id">) => void;
+  dismissToast: (id: string) => void;
+}
+
+export const useReplacerStore = create<ReplacerStore>((set, get) => ({
+  activePage: "overview",
+  settings: DEFAULT_SETTINGS,
+  overview: EMPTY_OVERVIEW,
+  macros: [],
+  wordGuard: [],
+  appRules: [],
+  fixes: [],
+  suggestionStats: EMPTY_SUGGESTION_STATS,
+  diagnostics: null,
+  license: EMPTY_LICENSE_STATUS,
+  commandPaletteOpen: false,
+  toasts: [],
+  loaded: false,
+
+  setActivePage: (page) => set({ activePage: page }),
+  setCommandPaletteOpen: (open) => set({ commandPaletteOpen: open }),
+
+  bootstrap: async () => {
+    const [
+      settings,
+      overview,
+      macros,
+      wordGuard,
+      appRules,
+      fixes,
+      suggestionStats,
+      diagnostics,
+      license,
+    ] = await Promise.all([
+      invokeSafe<AppSettings>("get_settings"),
+      invokeSafe<OverviewStats>("get_overview_stats"),
+      invokeSafe<MacroRow[]>("list_macros", { search: null, group: null }),
+      invokeSafe<WordGuardRow[]>("list_word_guard"),
+      invokeSafe<AppRuleRow[]>("list_app_rules"),
+      invokeSafe<FixRow[]>("list_fixes", { limit: 100, offset: 0 }),
+      invokeSafe<SuggestionStats>("get_suggestion_stats"),
+      invokeSafe<DiagnosticsSnapshot>("get_diagnostics_info"),
+      invokeSafe<LicenseStatus>("get_license_status"),
+    ]);
+    set({
+      settings: settings ?? DEFAULT_SETTINGS,
+      overview: overview ?? EMPTY_OVERVIEW,
+      macros: macros ?? [],
+      wordGuard: wordGuard ?? [],
+      appRules: appRules ?? [],
+      fixes: fixes ?? [],
+      suggestionStats: suggestionStats ?? EMPTY_SUGGESTION_STATS,
+      diagnostics,
+      license: license ?? EMPTY_LICENSE_STATUS,
+      loaded: true,
+    });
+  },
+
+  refreshOverviewAndDiagnostics: async () => {
+    const [overview, fixes, suggestionStats, diagnostics, wordGuard] = await Promise.all([
+      invokeSafe<OverviewStats>("get_overview_stats"),
+      invokeSafe<FixRow[]>("list_fixes", { limit: 100, offset: 0 }),
+      invokeSafe<SuggestionStats>("get_suggestion_stats"),
+      invokeSafe<DiagnosticsSnapshot>("get_diagnostics_info"),
+      invokeSafe<WordGuardRow[]>("list_word_guard"),
+    ]);
+    set((s) => ({
+      overview: overview ?? s.overview,
+      fixes: fixes ?? s.fixes,
+      suggestionStats: suggestionStats ?? s.suggestionStats,
+      diagnostics: diagnostics ?? s.diagnostics,
+      wordGuard: wordGuard ?? s.wordGuard,
+    }));
+  },
+
+  saveSettings: async (next) => {
+    set({ settings: next });
+    const persisted = await invokeSafe<AppSettings>("update_settings", { settings: next });
+    if (persisted) {
+      set({ settings: persisted });
+    }
+  },
+
+  setPalette: async (palette) => {
+    await get().saveSettings({ ...get().settings, palette });
+  },
+
+  setThemeMode: async (theme_mode) => {
+    await get().saveSettings({ ...get().settings, theme_mode });
+  },
+
+  togglePaused: async () => {
+    const serverPaused = await invokeSafe<boolean>("toggle_paused");
+    const nextPaused = serverPaused ?? !get().settings.paused;
+    set({
+      settings: {
+        ...get().settings,
+        paused: nextPaused,
+      },
+    });
+  },
+
+  loadMacros: async (search, group) => {
+    const rows = await invokeSafe<MacroRow[]>("list_macros", {
+      search: search ?? null,
+      group: group ?? null,
+    });
+    if (rows) set({ macros: rows });
+  },
+
+  upsertMacro: async (input) => {
+    const saved = await invokeSafe<MacroRow>("upsert_macro", { input });
+    if (saved) {
+      await get().loadMacros();
+      await get().refreshOverviewAndDiagnostics();
+      return saved;
+    }
+    // Browser preview fallback
+    const now = Math.floor(Date.now() / 1000);
+    const fallback: MacroRow = {
+      id: input.id ?? Date.now(),
+      trigger: input.trigger.trim(),
+      body: input.body,
+      group: input.group || "All",
+      expand_on: input.expand_on,
+      use_count: 0,
+      created_at: now,
+      updated_at: now,
+    };
+    set((s) => {
+      const idx = s.macros.findIndex((m) => m.id === fallback.id);
+      const next = [...s.macros];
+      if (idx >= 0) next[idx] = fallback;
+      else next.unshift(fallback);
+      return { macros: next };
+    });
+    return fallback;
+  },
+
+  deleteMacro: async (id) => {
+    const ok = await invokeSafe<boolean>("delete_macro", { id });
+    if (ok !== null) {
+      await get().loadMacros();
+      await get().refreshOverviewAndDiagnostics();
+      return ok;
+    }
+    set((s) => ({ macros: s.macros.filter((m) => m.id !== id) }));
+    return true;
+  },
+
+  previewMacro: async (typedTrigger, body, expandOn) => {
+    const res = await invokeSafe<MacroPreviewResult>("preview_macro", {
+      typedTrigger,
+      body,
+      expandOn,
+      clipboard: "clipboard-text",
+      promptValues: null,
+    });
+    if (res) return res;
+    const suffix = expandOn === "space" ? " " : "";
+    const rendered = body
+      .replace(/\{date\}/g, new Date().toISOString().slice(0, 10))
+      .replace(/\{time\}/g, new Date().toTimeString().slice(0, 5))
+      .replace(/\{clipboard\}/g, "clipboard-text")
+      .replace(/\{\{cursor\}\}/g, "");
+    const pasteMode = get().settings.engine.paste_mode ?? "auto";
+    return {
+      rendered: rendered + suffix,
+      needs_prompt: /\{\{[a-zA-Z0-9_-]+\}\}/.test(rendered),
+      fields: [],
+      caret_left_chars: 0,
+      uses_clipboard_paste:
+        pasteMode === "collective_paste" ||
+        (pasteMode === "auto" && (rendered.includes("\n") || rendered.length > 200)),
+    };
+  },
+
+  loadWordGuard: async () => {
+    const rows = await invokeSafe<WordGuardRow[]>("list_word_guard");
+    if (rows) set({ wordGuard: rows });
+  },
+
+  addWordGuard: async (word) => {
+    const clean = word.trim().toLowerCase();
+    if (!clean) return null;
+    const saved = await invokeSafe<WordGuardRow>("add_word_guard", { word: clean });
+    if (saved) {
+      await get().loadWordGuard();
+      await get().refreshOverviewAndDiagnostics();
+      return saved;
+    }
+    const local: WordGuardRow = { id: Date.now(), word: clean };
+    set((s) => ({ wordGuard: [...s.wordGuard, local] }));
+    return local;
+  },
+
+  removeWordGuard: async (id) => {
+    const ok = await invokeSafe<boolean>("remove_word_guard", { id });
+    if (ok !== null) {
+      await get().loadWordGuard();
+      await get().refreshOverviewAndDiagnostics();
+      return;
+    }
+    set((s) => ({ wordGuard: s.wordGuard.filter((w) => w.id !== id) }));
+  },
+
+  loadAppRules: async () => {
+    const rows = await invokeSafe<AppRuleRow[]>("list_app_rules");
+    if (rows) set({ appRules: rows });
+  },
+
+  upsertAppRule: async (appId, mode) => {
+    const clean = appId.trim().toLowerCase();
+    if (!clean) return null;
+    const saved = await invokeSafe<AppRuleRow>("upsert_app_rule", { appId: clean, mode });
+    if (saved) {
+      await get().loadAppRules();
+      await get().refreshOverviewAndDiagnostics();
+      return saved;
+    }
+    const local: AppRuleRow = { id: Date.now(), app_id: clean, mode };
+    set((s) => ({
+      appRules: [...s.appRules.filter((r) => r.app_id !== clean), local],
+    }));
+    return local;
+  },
+
+  deleteAppRule: async (id) => {
+    const ok = await invokeSafe<boolean>("delete_app_rule", { id });
+    if (ok !== null) {
+      await get().loadAppRules();
+      await get().refreshOverviewAndDiagnostics();
+      return;
+    }
+    set((s) => ({ appRules: s.appRules.filter((r) => r.id !== id) }));
+  },
+
+  loadFixes: async () => {
+    const rows = await invokeSafe<FixRow[]>("list_fixes", { limit: 100, offset: 0 });
+    if (rows) set({ fixes: rows });
+  },
+
+  deleteFix: async (id) => {
+    const ok = await invokeSafe<boolean>("delete_fix", { id });
+    if (ok !== null) {
+      await get().refreshOverviewAndDiagnostics();
+      return;
+    }
+    set((s) => ({ fixes: s.fixes.filter((f) => f.id !== id) }));
+  },
+
+  clearHistory: async () => {
+    await invokeSafe<void>("clear_history");
+    await get().refreshOverviewAndDiagnostics();
+  },
+
+  clearLearnedSuggestions: async () => {
+    await invokeSafe<void>("clear_learned_suggestions");
+    await get().refreshOverviewAndDiagnostics();
+  },
+
+  exportBackupJson: async () => {
+    return await invokeSafe<string>("export_backup_json_cmd");
+  },
+
+  importBackupJson: async (jsonStr, replaceExisting) => {
+    const rep = await invokeSafe<ImportReport>("import_backup_json_cmd", {
+      jsonStr,
+      replaceExisting,
+    });
+    if (rep) await get().bootstrap();
+    return rep;
+  },
+
+  importEspansoYaml: async (yamlStr) => {
+    const rep = await invokeSafe<ImportReport>("import_espanso_yaml_cmd", { yamlStr });
+    if (rep) await get().bootstrap();
+    return rep;
+  },
+
+  activateLicense: async (key) => {
+    try {
+      const status = await invoke<LicenseStatus>("activate_license", { key });
+      set({ license: status });
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: typeof err === "string" ? err : String(err) };
+    }
+  },
+
+  deactivateLicense: async () => {
+    const status = await invokeSafe<LicenseStatus>("deactivate_license");
+    set({ license: status ?? EMPTY_LICENSE_STATUS });
+  },
+
+  pushToast: (toast) => {
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    set((state) => ({
+      toasts: [...state.toasts, { ...toast, id }],
+    }));
+    window.setTimeout(() => {
+      get().dismissToast(id);
+    }, 5000);
+  },
+
+  dismissToast: (id) =>
+    set((state) => ({
+      toasts: state.toasts.filter((t) => t.id !== id),
+    })),
+}));

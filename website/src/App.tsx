@@ -1,0 +1,80 @@
+import { MotionConfig } from "motion/react";
+import { useEffect, useState } from "react";
+import { AppShowcase } from "./components/AppShowcase";
+import { ComparisonSection } from "./components/ComparisonSection";
+import { FaqSection } from "./components/FaqSection";
+import { FooterCta } from "./components/FooterCta";
+import { Hero } from "./components/Hero";
+import { LivePlayground } from "./components/LivePlayground";
+import { Navbar } from "./components/Navbar";
+import { PricingSection } from "./components/PricingSection";
+import { WalkthroughStage } from "./components/WalkthroughStage";
+import { WorkflowGrid } from "./components/WorkflowGrid";
+import { PALETTES, SitePalette } from "./data/siteData";
+
+export function App() {
+  const [palette, setPalette] = useState<SitePalette>("emerald");
+  const [modalAction, setModalAction] = useState<"download" | "pro" | null>(null);
+  const [installedVersion] = useState<string | null>(() => {
+    if (typeof window === "undefined") return null;
+    return new URLSearchParams(window.location.search).get("current");
+  });
+
+  useEffect(() => {
+    const spec = PALETTES[palette];
+    const root = document.documentElement;
+    root.style.setProperty("--accent", spec.accent);
+    root.style.setProperty("--accent-soft", spec.accentSoft);
+    root.style.setProperty("--accent-glow", spec.accentGlow);
+  }, [palette]);
+
+  return (
+    <MotionConfig reducedMotion="user">
+      <div className="site-shell">
+        <Navbar
+          palette={palette}
+          onPaletteChange={setPalette}
+          onOpenDownload={() => setModalAction("download")}
+        />
+        {installedVersion && (
+          <div
+            style={{
+              background: "var(--accent-soft)",
+              borderBottom: "1px solid var(--accent)",
+              padding: "10px 20px",
+              textAlign: "center",
+              fontSize: 13,
+              fontFamily: "var(--font-mono)",
+            }}
+          >
+            Update check from Replacer v{installedVersion}: latest release is{" "}
+            <strong style={{ color: "var(--accent)" }}>v0.1.0</strong> — your local SQLite
+            macros &amp; RPL1 Pro license stay intact across upgrades.
+          </div>
+        )}
+        <main>
+          <Hero
+            onOpenDownload={() => setModalAction("download")}
+            onSelectPro={() => setModalAction("pro")}
+          />
+          <WalkthroughStage />
+          <AppShowcase palette={palette} onPaletteChange={setPalette} />
+          <LivePlayground palette={palette} onPaletteChange={setPalette} />
+          <WorkflowGrid />
+          <ComparisonSection />
+          <PricingSection
+            externalAction={modalAction}
+            onClearExternalAction={() => setModalAction(null)}
+          />
+          <FaqSection />
+        </main>
+        <FooterCta
+          onOpenDownload={() => setModalAction("download")}
+          onSelectPro={() => setModalAction("pro")}
+        />
+      </div>
+    </MotionConfig>
+  );
+}
+
+export default App;

@@ -1,0 +1,604 @@
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+
+use chrono::Local;
+#[cfg(any(windows, target_os = "macos"))]
+use replacer_engine::macros::MacroDef;
+use replacer_engine::macros::{
+    extract_custom_fields, render_macro_template, should_use_clipboard_paste, ExpandOn,
+    MacroRenderOutcome, PasteMode,
+};
+use replacer_engine::sink::{AppRuleMode, FixKind};
+use replacer_storage::{
+    export_backup_json, import_backup_json, import_espanso_yaml, now_unix_secs, AppRuleRow,
+    AppSettings, DiagnosticsInfo, FixRow, ImportReport, LicenseStatus, MacroRow, OverviewStats,
+    Storage, SuggestionStats, UpsertMacroInput, WordGuardRow,
+};
+use serde::{Deserialize, Serialize};
+use tauri::{Emitter, State};
+
+#[cfg(target_os = "macos")]
+use replacer_platform_mac::permissions::{
+    check_permissions as check_mac_permissions, open_privacy_pane as open_mac_pane,
+    MacPermissionsStatus,
+};
+#[cfg(target_os = "macos")]
+use replacer_platform_mac::{MacEngineControl, MacEngineRuntime};
+#[cfg(windows)]
+use replacer_platform_win::{EngineControl, WinEngineRuntime};
+
+#[cfg(not(target_os = "macos"))]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MacPermissionsStatus {
+    pub accessibility: bool,
+    pub input_monitoring: bool,
+    pub all_granted: bool,
+    pub explanation: String,
+}
+
+pub struct AppState {
+    pub storage: Arc<Mutex<Storage>>,
+    pub paused: Arc<AtomicBool>,
+    pub db_path: PathBuf,
+    pub log_dir: PathBuf,
+    #[cfg(windows)]
+    pub win_runtime: Option<WinEngineRuntime>,
+    #[cfg(target_os = "macos")]
+    pub mac_runtime: Mutex<Option<MacEngineRuntime>>,
+}
+
+impl AppState {
+    #[cfg(windows)]
+    fn push_control(&self, cmd: EngineControl) {
+        if let Some(ref rt) = self.win_runtime {
+            if let Err(err) = rt.send_control(cmd) {
+                tracing::warn!("failed to push live engine control update: {err}");
+            }
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    fn push_mac_control(&self, cmd: MacEngineControl) {
+        if let Ok(guard) = self.mac_runtime.lock() {
+            if let Some(ref rt) = *guard {
+                if let Err(err) = rt.send_control(cmd) {
+                    tracing::warn!("failed to push macOS live engine control update: {err}");
+                }
+            }
+        }
+    }
+
+    fn sync_macros_from_db(&self, storage: &Storage) {
+        #[cfg(any(windows, target_os = "macos"))]
+        {
+            if let Ok(rows) = storage.list_macros(None, None) {
+                let defs: Vec<MacroDef> = rows.iter().map(MacroDef::from).collect();
+                #[cfg(windows)]
+                self.push_control(EngineControl::ReplaceMacros(defs.clone()));
+                #[cfg(target_os = "macos")]
+                self.push_mac_control(MacEngineControl::ReplaceMacros(defs));
+            }
+        }
+        #[cfg(not(any(windows, target_os = "macos")))]
+        {
+            let _ = storage;
+        }
+    }
+
+    fn sync_word_guard_from_db(&self, storage: &Storage) {
+        #[cfg(any(windows, target_os = "macos"))]
+        {
+            if let Ok(rows) = storage.list_word_guard() {
+                let words: Vec<String> = rows.into_iter().map(|r| r.word).collect();
+                #[cfg(windows)]
+                self.push_control(EngineControl::ReplaceWordGuard(words.clone()));
+                #[cfg(target_os = "macos")]
+                self.push_mac_control(MacEngineControl::ReplaceWordGuard(words));
+            }
+        }
+        #[cfg(not(any(windows, target_os = "macos")))]
+        {
+            let _ = storage;
+        }
+    }
+
+    fn sync_app_rules_from_db(&self, storage: &Storage) {
+        #[cfg(any(windows, target_os = "macos"))]
+        {
+            if let Ok(rows) = storage.list_app_rules() {
+                let map: HashMap<String, AppRuleMode> =
+                    rows.into_iter().map(|r| (r.app_id, r.mode)).collect();
+                #[cfg(windows)]
+                self.push_control(EngineControl::ReplaceAppRules(map.clone()));
+                #[cfg(target_os = "macos")]
+                self.push_mac_control(MacEngineControl::ReplaceAppRules(map));
+            }
+        }
+        #[cfg(not(any(windows, target_os = "macos")))]
+        {
+            let _ = storage;
+        }
+    }
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct MacroPreviewResult {
+    pub rendered: String,
+    pub needs_prompt: bool,
+    pub fields: Vec<String>,
+    pub caret_left_chars: usize,
+    pub uses_clipboard_paste: bool,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct DiagnosticsSnapshot {
+    pub storage: DiagnosticsInfo,
+    pub log_dir: String,
+    pub paused: bool,
+    pub os: &'static str,
+}
+
+fn lock_storage<'a>(
+    state: &'a State<'_, AppState>,
+) -> Result<std::sync::MutexGuard<'a, Storage>, String> {
+    state
+        .storage
+        .lock()
+        .map_err(|_| "storage lock poisoned".to_string())
+}
+
+#[tauri::command]
+pub fn get_overview_stats(state: State<'_, AppState>) -> Result<OverviewStats, String> {
+    let storage = lock_storage(&state)?;
+    storage
+        .get_overview_stats(now_unix_secs())
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn get_settings(state: State<'_, AppState>) -> Result<AppSettings, String> {
+    let storage = lock_storage(&state)?;
+    storage.get_settings().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn update_settings(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    settings: AppSettings,
+) -> Result<AppSettings, String> {
+    state.paused.store(settings.paused, Ordering::Release);
+    #[cfg(windows)]
+    {
+        state.push_control(EngineControl::SetPaused(settings.paused));
+        state.push_control(EngineControl::UpdateConfig(settings.engine.clone()));
+    }
+    #[cfg(target_os = "macos")]
+    {
+        state.push_mac_control(MacEngineControl::SetPaused(settings.paused));
+        state.push_mac_control(MacEngineControl::UpdateConfig(settings.engine.clone()));
+    }
+    {
+        let storage = lock_storage(&state)?;
+        storage
+            .update_settings(&settings)
+            .map_err(|e| e.to_string())?;
+    }
+    let _ = app.emit("replacer://settings-changed", &settings);
+    crate::tray::refresh_tray_menu(&app);
+    Ok(settings)
+}
+
+#[tauri::command]
+pub fn get_paused(state: State<'_, AppState>) -> bool {
+    state.paused.load(Ordering::Acquire)
+}
+
+#[tauri::command]
+pub fn toggle_paused(app: tauri::AppHandle, state: State<'_, AppState>) -> Result<bool, String> {
+    let next = !state.paused.load(Ordering::Acquire);
+    state.paused.store(next, Ordering::Release);
+    #[cfg(windows)]
+    state.push_control(EngineControl::SetPaused(next));
+    #[cfg(target_os = "macos")]
+    state.push_mac_control(MacEngineControl::SetPaused(next));
+    {
+        let storage = lock_storage(&state)?;
+        let mut settings = storage.get_settings().map_err(|e| e.to_string())?;
+        settings.paused = next;
+        storage
+            .update_settings(&settings)
+            .map_err(|e| e.to_string())?;
+    }
+    let _ = app.emit("replacer://pause-changed", next);
+    crate::tray::refresh_tray_menu(&app);
+    Ok(next)
+}
+
+#[tauri::command]
+pub fn complete_macro_prompt(
+    state: State<'_, AppState>,
+    prompt_id: u64,
+    values: HashMap<String, String>,
+) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        state.push_control(EngineControl::CompletePrompt { prompt_id, values });
+        Ok(())
+    }
+    #[cfg(target_os = "macos")]
+    {
+        state.push_mac_control(MacEngineControl::CompletePrompt { prompt_id, values });
+        Ok(())
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        let _ = (&state, prompt_id, values);
+        Ok(())
+    }
+}
+
+#[tauri::command]
+pub fn get_suggestion_stats(state: State<'_, AppState>) -> Result<SuggestionStats, String> {
+    let storage = lock_storage(&state)?;
+    storage.get_suggestion_stats().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn clear_learned_suggestions(state: State<'_, AppState>) -> Result<(), String> {
+    let storage = lock_storage(&state)?;
+    storage
+        .clear_learned_suggestions()
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn list_macros(
+    state: State<'_, AppState>,
+    search: Option<String>,
+    group: Option<String>,
+) -> Result<Vec<MacroRow>, String> {
+    let storage = lock_storage(&state)?;
+    storage
+        .list_macros(search.as_deref(), group.as_deref())
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn upsert_macro(
+    state: State<'_, AppState>,
+    input: UpsertMacroInput,
+) -> Result<MacroRow, String> {
+    let storage = lock_storage(&state)?;
+    let row = storage.upsert_macro(&input).map_err(|e| e.to_string())?;
+    state.sync_macros_from_db(&storage);
+    Ok(row)
+}
+
+#[tauri::command]
+pub fn delete_macro(state: State<'_, AppState>, id: i64) -> Result<bool, String> {
+    let storage = lock_storage(&state)?;
+    let deleted = storage.delete_macro(id).map_err(|e| e.to_string())?;
+    state.sync_macros_from_db(&storage);
+    Ok(deleted)
+}
+
+#[tauri::command]
+pub fn increment_macro_use(state: State<'_, AppState>, trigger: String) -> Result<(), String> {
+    let storage = lock_storage(&state)?;
+    storage
+        .increment_macro_use(&trigger)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn preview_macro(
+    state: State<'_, AppState>,
+    typed_trigger: String,
+    body: String,
+    expand_on: ExpandOn,
+    clipboard: Option<String>,
+    prompt_values: Option<HashMap<String, String>>,
+) -> MacroPreviewResult {
+    let paste_mode = state
+        .storage
+        .lock()
+        .ok()
+        .and_then(|s| s.get_settings().ok())
+        .map(|s| s.engine.paste_mode)
+        .unwrap_or(PasteMode::Auto);
+    let now_local = Local::now().naive_local();
+    let trailing = match expand_on {
+        ExpandOn::Space => Some(' '),
+        ExpandOn::Tab | ExpandOn::Instantly => None,
+    };
+    let fields = extract_custom_fields(&body);
+    match render_macro_template(
+        &typed_trigger,
+        &body,
+        now_local,
+        clipboard.as_deref(),
+        prompt_values.as_ref(),
+        trailing,
+    ) {
+        MacroRenderOutcome::NeedsPrompt { fields: pending } => MacroPreviewResult {
+            rendered: String::new(),
+            needs_prompt: true,
+            fields: pending,
+            caret_left_chars: 0,
+            uses_clipboard_paste: false,
+        },
+        MacroRenderOutcome::Ready(r) => {
+            let uses_clipboard_paste = should_use_clipboard_paste(&r.text, paste_mode);
+            MacroPreviewResult {
+                rendered: r.text,
+                needs_prompt: false,
+                fields,
+                caret_left_chars: r.caret_left_chars,
+                uses_clipboard_paste,
+            }
+        }
+    }
+}
+
+#[tauri::command]
+pub fn list_word_guard(state: State<'_, AppState>) -> Result<Vec<WordGuardRow>, String> {
+    let storage = lock_storage(&state)?;
+    storage.list_word_guard().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn add_word_guard(state: State<'_, AppState>, word: String) -> Result<WordGuardRow, String> {
+    let storage = lock_storage(&state)?;
+    let row = storage.add_word_guard(&word).map_err(|e| e.to_string())?;
+    state.sync_word_guard_from_db(&storage);
+    Ok(row)
+}
+
+#[tauri::command]
+pub fn remove_word_guard(state: State<'_, AppState>, id: i64) -> Result<bool, String> {
+    let storage = lock_storage(&state)?;
+    let removed = storage.remove_word_guard(id).map_err(|e| e.to_string())?;
+    state.sync_word_guard_from_db(&storage);
+    Ok(removed)
+}
+
+#[tauri::command]
+pub fn list_app_rules(state: State<'_, AppState>) -> Result<Vec<AppRuleRow>, String> {
+    let storage = lock_storage(&state)?;
+    storage.list_app_rules().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn upsert_app_rule(
+    state: State<'_, AppState>,
+    app_id: String,
+    mode: AppRuleMode,
+) -> Result<AppRuleRow, String> {
+    let storage = lock_storage(&state)?;
+    let row = storage
+        .upsert_app_rule(&app_id, mode)
+        .map_err(|e| e.to_string())?;
+    state.sync_app_rules_from_db(&storage);
+    Ok(row)
+}
+
+#[tauri::command]
+pub fn delete_app_rule(state: State<'_, AppState>, id: i64) -> Result<bool, String> {
+    let storage = lock_storage(&state)?;
+    let deleted = storage.delete_app_rule(id).map_err(|e| e.to_string())?;
+    state.sync_app_rules_from_db(&storage);
+    Ok(deleted)
+}
+
+#[tauri::command]
+pub fn list_fixes(
+    state: State<'_, AppState>,
+    limit: Option<usize>,
+    offset: Option<usize>,
+) -> Result<Vec<FixRow>, String> {
+    let storage = lock_storage(&state)?;
+    storage
+        .list_fixes(limit.unwrap_or(50), offset.unwrap_or(0))
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn record_fix_entry(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    typed: Option<String>,
+    result: String,
+    kind: FixKind,
+) -> Result<FixRow, String> {
+    let row = {
+        let storage = lock_storage(&state)?;
+        storage
+            .record_fix(now_unix_secs(), typed.as_deref(), &result, kind)
+            .map_err(|e| e.to_string())?
+    };
+    crate::tray::refresh_tray_menu(&app);
+    Ok(row)
+}
+
+#[tauri::command]
+pub fn delete_fix(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    id: i64,
+) -> Result<bool, String> {
+    let removed = {
+        let storage = lock_storage(&state)?;
+        storage.delete_fix(id).map_err(|e| e.to_string())?
+    };
+    crate::tray::refresh_tray_menu(&app);
+    Ok(removed)
+}
+
+#[tauri::command]
+pub fn clear_history(app: tauri::AppHandle, state: State<'_, AppState>) -> Result<(), String> {
+    {
+        let storage = lock_storage(&state)?;
+        storage.clear_history().map_err(|e| e.to_string())?;
+    }
+    crate::tray::refresh_tray_menu(&app);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn get_diagnostics_info(state: State<'_, AppState>) -> Result<DiagnosticsSnapshot, String> {
+    let storage = lock_storage(&state)?;
+    let info = storage.get_diagnostics_info().map_err(|e| e.to_string())?;
+    Ok(DiagnosticsSnapshot {
+        storage: info,
+        log_dir: state.log_dir.to_string_lossy().into_owned(),
+        paused: state.paused.load(Ordering::Acquire),
+        os: std::env::consts::OS,
+    })
+}
+
+#[tauri::command]
+pub fn export_backup_json_cmd(state: State<'_, AppState>) -> Result<String, String> {
+    let storage = lock_storage(&state)?;
+    export_backup_json(&storage).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn import_backup_json_cmd(
+    state: State<'_, AppState>,
+    json_str: String,
+    replace_existing: bool,
+) -> Result<ImportReport, String> {
+    let mut storage = lock_storage(&state)?;
+    let report =
+        import_backup_json(&mut storage, &json_str, replace_existing).map_err(|e| e.to_string())?;
+    state.sync_macros_from_db(&storage);
+    state.sync_word_guard_from_db(&storage);
+    state.sync_app_rules_from_db(&storage);
+    Ok(report)
+}
+
+#[tauri::command]
+pub fn import_espanso_yaml_cmd(
+    state: State<'_, AppState>,
+    yaml_str: String,
+) -> Result<ImportReport, String> {
+    let mut storage = lock_storage(&state)?;
+    let report = import_espanso_yaml(&mut storage, &yaml_str).map_err(|e| e.to_string())?;
+    state.sync_macros_from_db(&storage);
+    Ok(report)
+}
+
+#[tauri::command]
+pub fn get_mac_permissions(prompt: Option<bool>) -> MacPermissionsStatus {
+    #[cfg(target_os = "macos")]
+    {
+        check_mac_permissions(prompt.unwrap_or(false))
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = prompt;
+        MacPermissionsStatus {
+            accessibility: true,
+            input_monitoring: true,
+            all_granted: true,
+            explanation: "macOS privacy permissions are only required on macOS.".to_string(),
+        }
+    }
+}
+
+#[tauri::command]
+pub fn open_mac_privacy_pane(pane: String) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    {
+        open_mac_pane(&pane).map_err(|e| e.to_string())
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = pane;
+        Ok(())
+    }
+}
+
+#[tauri::command]
+pub fn start_mac_runtime_after_onboarding(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+) -> Result<bool, String> {
+    #[cfg(target_os = "macos")]
+    {
+        let mut guard = state
+            .mac_runtime
+            .lock()
+            .map_err(|_| "mac runtime lock poisoned".to_string())?;
+        if guard.is_some() {
+            return Ok(true);
+        }
+        if !check_mac_permissions(false).all_granted {
+            return Ok(false);
+        }
+        let runtime = crate::start_macos_engine(&app, &state.storage, &state.paused);
+        let started = runtime.is_some();
+        *guard = runtime;
+        Ok(started)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (&app, &state);
+        Ok(true)
+    }
+}
+
+#[tauri::command]
+pub fn get_license_status(state: State<'_, AppState>) -> Result<LicenseStatus, String> {
+    let storage = lock_storage(&state)?;
+    storage.get_license_status().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn activate_license(state: State<'_, AppState>, key: String) -> Result<LicenseStatus, String> {
+    let storage = lock_storage(&state)?;
+    storage.activate_license(&key).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn deactivate_license(state: State<'_, AppState>) -> Result<LicenseStatus, String> {
+    let storage = lock_storage(&state)?;
+    storage.deactivate_license().map_err(|e| e.to_string())?;
+    storage.get_license_status().map_err(|e| e.to_string())
+}
+
+const RELEASES_URL: &str = "https://github.com/coderzero135-dev/replacer/releases";
+
+#[tauri::command]
+pub fn open_updates_page() -> Result<String, String> {
+    let url = format!(
+        "{RELEASES_URL}?current={}&build={}",
+        env!("CARGO_PKG_VERSION"),
+        replacer_storage::BUILD_DATE
+    );
+    #[cfg(windows)]
+    {
+        std::process::Command::new("rundll32")
+            .args(["url.dll,FileProtocolHandler", &url])
+            .spawn()
+            .map_err(|e| e.to_string())?;
+    }
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open")
+            .arg(&url)
+            .spawn()
+            .map_err(|e| e.to_string())?;
+    }
+    #[cfg(target_os = "linux")]
+    {
+        std::process::Command::new("xdg-open")
+            .arg(&url)
+            .spawn()
+            .map_err(|e| e.to_string())?;
+    }
+    Ok(url)
+}

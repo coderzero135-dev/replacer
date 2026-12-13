@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Replacer UI Design Reference Baseline</title>
+    <style>
+      /* Baseline design tokens aligned with the Replacer desktop specification.
+         Replace this file directly with any exported HTML design mockup when provided. */
+      :root {
+        --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text",
+          "Segoe UI", system-ui, sans-serif;
+        --mono: ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
+        --radius-window: 14px;
+        --radius-sidebar: 22px;
+        --sidebar-width: 248px;
+      }
+      body {
+        margin: 0;
+        padding: 24px;
+        font-family: var(--sans);
+        background: #080d0b;
+        color: #eef5f2;
+      }
+      pre {
+        font-family: var(--mono);
+        background: rgba(255, 255, 255, 0.04);
+        padding: 16px;
+        border-radius: 12px;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+      }
+    </style>
+    <script>
+      window.TH = {
+        emerald: {
+          dark: { bg: "#080d0b", accent: "#10b981", text: "#eef5f2", muted: "#8ea098" },
+          light: { bg: "#f3f6f4", accent: "#059669", text: "#0f1f19", muted: "#556a62" }
+        },
+        midnight: {
+          dark: { bg: "#080a12", accent: "#6366f1", text: "#eef2ff", muted: "#94a3b8" },
+          light: { bg: "#f3f4fa", accent: "#4f46e5", text: "#0f172a", muted: "#475569" }
+        },
+        ember: {
+          dark: { bg: "#100b08", accent: "#f97316", text: "#fff7ed", muted: "#a8978d" },
+          light: { bg: "#faf5f2", accent: "#ea580c", text: "#1c120c", muted: "#6b5a50" }
+        }
+      };
+    </script>
+  </head>
+  <body>
+    <h1>Replacer Design Reference Baseline</h1>
+    <p>Window: 1180x760 (min 900x600), radius 14. Floating sidebar: 248px, radius 22, blur 40px.</p>
+    <pre>Palettes: Emerald (default) · Midnight · Ember (Dark / Light)</pre>
+  </body>
+</html>

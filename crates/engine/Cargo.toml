@@ -1,0 +1,19 @@
+[package]
+name = "replacer-engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Pure platform-neutral text-expansion, SymSpell autocorrect, and suggestion engine for Replacer"
+
+[dependencies]
+chrono = { version = "0.4.45", default-features = false, features = ["std", "serde"] }
+serde.workspace = true
+symspell = "0.5.2"
+thiserror.workspace = true
+
+[dev-dependencies]
+criterion = { version = "0.8.2", default-features = false, features = ["cargo_bench_support"] }
+
+[[bench]]
+name = "engine_bench"
+harness = false

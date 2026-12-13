@@ -1,0 +1,277 @@
+import { AnimatePresence, motion } from "motion/react";
+import { useState } from "react";
+import { PRICING_TIERS, PricingTier } from "../data/siteData";
+
+interface PricingSectionProps {
+  externalAction: "download" | "pro" | null;
+  onClearExternalAction: () => void;
+}
+
+export function PricingSection({
+  externalAction,
+  onClearExternalAction,
+}: PricingSectionProps) {
+  const [osTab, setOsTab] = useState<"windows" | "macos">("windows");
+  const [modalTier, setModalTier] = useState<PricingTier | null>(null);
+  const [buyerEmail, setBuyerEmail] = useState("");
+  const [actionMsg, setActionMsg] = useState("");
+
+  const openModalTier: PricingTier | null =
+    modalTier ??
+    (externalAction === "download"
+      ? PRICING_TIERS[0]
+      : externalAction === "pro"
+      ? PRICING_TIERS[1]
+      : null);
+
+  function closeModal() {
+    setModalTier(null);
+    setActionMsg("");
+    onClearExternalAction();
+  }
+
+  function handleReserveOrDownload(e: React.FormEvent) {
+    e.preventDefault();
+    if (!openModalTier) return;
+    if (openModalTier.id === "free") {
+      const targetName =
+        osTab === "windows"
+          ? "Replacer_0.1.0_x64-setup.exe"
+          : "Replacer_0.1.0_universal.dmg";
+      navigator.clipboard?.writeText(targetName);
+      setActionMsg(`Installer ready (${targetName}) — point this button to your GitHub Release URL before publishing.`);
+      return;
+    }
+    if (!buyerEmail.includes("@")) {
+      setActionMsg("Enter a valid email address for offline license key delivery.");
+      return;
+    }
+    setActionMsg(
+      `Ready for checkout (${openModalTier.price}) for ${buyerEmail}. Attach your Stripe or LemonSqueezy checkout link to process live payments.`
+    );
+  }
+
+  return (
+    <section id="pricing" className="section">
+      <div className="container">
+        <div className="section-head">
+          <div>
+            <div className="eyebrow">07 — PRICING &amp; DOWNLOADS</div>
+            <h2 className="section-title">START FREE. OWN PRO FOR LIFE.</h2>
+          </div>
+
+          <div className="faq-tabs" role="group" aria-label="Target operating system">
+            <button
+              type="button"
+              className="faq-tab-btn"
+              aria-pressed={osTab === "windows"}
+              onClick={() => setOsTab("windows")}
+            >
+              Windows 11
+            </button>
+            <button
+              type="button"
+              className="faq-tab-btn"
+              aria-pressed={osTab === "macos"}
+              onClick={() => setOsTab("macos")}
+            >
+              macOS 13+
+            </button>
+          </div>
+        </div>
+
+        <div className="pricing-grid">
+          {PRICING_TIERS.map((tier) => (
+            <article
+              key={tier.id}
+              className={`eng-box price-card ${tier.highlighted ? "is-highlighted" : ""}`}
+            >
+              <span className="corner-tick tl" />
+              <span className="corner-tick tr" />
+              <span className="corner-tick bl" />
+              <span className="corner-tick br" />
+
+              <div>
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 8,
+                  }}
+                >
+                  <span className="hud-tag">{tier.badge}</span>
+                  <span className="kbd-chip">
+                    {osTab === "windows" ? "NSIS / MSI x64" : "UNIVERSAL DMG"}
+                  </span>
+                </div>
+                <h3
+                  className="display"
+                  style={{ margin: "14px 0 0", fontSize: 17, letterSpacing: "0.06em" }}
+                >
+                  {tier.name}
+                </h3>
+                <div className="price-amount tnum">
+                  {tier.price}
+                  {tier.originalPrice && (
+                    <span className="price-strike">{tier.originalPrice}</span>
+                  )}
+                </div>
+                <div className="price-cadence">{tier.cadence}</div>
+                <p style={{ margin: "14px 0 0", fontSize: 14, color: "var(--muted)" }}>
+                  {tier.description}
+                </p>
+              </div>
+
+              <ul className="price-features">
+                {tier.features.map((feat) => (
+                  <li key={feat}>
+                    <span className="price-check">+</span>
+                    <span>{feat}</span>
+                  </li>
+                ))}
+              </ul>
+
+              <button
+                type="button"
+                className={tier.highlighted ? "btn-white" : "btn-ghost"}
+                style={{ width: "100%" }}
+                onClick={() => {
+                  setActionMsg("");
+                  setModalTier(tier);
+                }}
+              >
+                {tier.cta}
+              </button>
+            </article>
+          ))}
+        </div>
+      </div>
+
+      <AnimatePresence>
+        {openModalTier && (
+          <motion.div
+            className="modal-backdrop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={closeModal}
+          >
+            <motion.div
+              className="modal-card"
+              role="dialog"
+              aria-modal="true"
+              aria-label={openModalTier.name}
+              initial={{ opacity: 0, scale: 0.96, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 8 }}
+              transition={{ duration: 0.24, ease: [0.32, 0.72, 0, 1] }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 12,
+                }}
+              >
+                <span className="hud-tag">
+                  {openModalTier.id === "free"
+                    ? "CORE FREE INSTALLER · ZERO ACCOUNT"
+                    : "ONE-TIME LICENSE · 30-DAY MONEY-BACK"}
+                </span>
+                <button
+                  type="button"
+                  className="pg-chip-btn"
+                  onClick={closeModal}
+                  aria-label="Close modal"
+                >
+                  Close
+                </button>
+              </div>
+
+              <h3 className="display" style={{ margin: "14px 0 6px", fontSize: 20 }}>
+                {openModalTier.name} — {openModalTier.price}
+              </h3>
+              <p style={{ margin: 0, color: "var(--muted)", fontSize: 14 }}>
+                {openModalTier.id === "free"
+                  ? "Autocorrect, macros, caret pill, and Word Guard 100% offline with zero sign-up."
+                  : "Verified 100% offline via Ed25519 RPL1 license keys (Preferences -> Offline license). Includes a 30-day money-back guarantee."}
+              </p>
+
+              <div className="hero-card-code" style={{ marginTop: 16 }}>
+                {osTab === "windows" ? (
+                  <>
+                    <div>Installer (NSIS): Replacer_0.1.0_x64-setup.exe (3.50 MiB)</div>
+                    <div>Enterprise MSI: Replacer_0.1.0_x64_en-US.msi (5.01 MiB)</div>
+                  </>
+                ) : (
+                  <>
+                    <div>Apple Silicon &amp; Intel: Replacer_0.1.0_universal.dmg</div>
+                    <div>Guided Onboarding: Accessibility + Input Monitoring check</div>
+                  </>
+                )}
+              </div>
+
+              <form onSubmit={handleReserveOrDownload} style={{ marginTop: 16 }}>
+                {openModalTier.id !== "free" && (
+                  <label style={{ display: "grid", gap: 6, marginBottom: 14 }}>
+                    <span className="mono" style={{ fontSize: 11, color: "var(--muted)" }}>
+                      LICENSE DELIVERY EMAIL
+                    </span>
+                    <input
+                      type="email"
+                      placeholder="you@domain.com"
+                      value={buyerEmail}
+                      onChange={(e) => setBuyerEmail(e.target.value)}
+                      style={{
+                        height: 42,
+                        padding: "0 12px",
+                        borderRadius: 9,
+                        border: "1px solid var(--line-bright)",
+                        background: "#0d0d10",
+                        color: "#fff",
+                      }}
+                    />
+                  </label>
+                )}
+
+                {actionMsg && (
+                  <div
+                    className="hero-card-code"
+                    style={{
+                      marginBottom: 14,
+                      borderColor: "var(--accent)",
+                      color: "var(--accent)",
+                    }}
+                  >
+                    {actionMsg}
+                  </div>
+                )}
+
+                <div
+                  style={{
+                    display: "flex",
+                    flexWrap: "wrap",
+                    gap: 10,
+                    justifyContent: "space-between",
+                  }}
+                >
+                  <button type="submit" className="btn-white">
+                    {openModalTier.id === "free"
+                      ? `Prepare ${osTab === "windows" ? "Windows" : "macOS"} Download`
+                      : `Continue to ${openModalTier.price} Checkout`}
+                  </button>
+                  <button type="button" className="btn-ghost" onClick={closeModal}>
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </section>
+  );
+}
