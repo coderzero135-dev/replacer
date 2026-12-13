@@ -13,10 +13,11 @@ export function FaqSection() {
       <div className="container">
         <div className="faq-grid">
           <div>
-            <div className="eyebrow">06 — ANSWERS</div>
-            <h2 className="section-title" style={{ fontSize: "clamp(32px, 4vw, 48px)" }}>
-              FAQ
-            </h2>
+            <div className="eyebrow">Questions</div>
+            <h2 className="section-title">Frequently asked</h2>
+            <p style={{ margin: "10px 0 0", fontSize: 14, color: "var(--muted)" }}>
+              Straight answers on privacy, compatibility, and offline licensing.
+            </p>
             <div className="faq-tabs" role="radiogroup" aria-label="FAQ category">
               <button
                 type="button"
@@ -41,9 +42,6 @@ export function FaqSection() {
                 Technical
               </button>
             </div>
-            <div className="faq-chevrons" aria-hidden="true">
-              &gt;&gt;&gt;
-            </div>
           </div>
 
           <div className="faq-list">
@@ -57,9 +55,8 @@ export function FaqSection() {
                     aria-expanded={isOpen}
                     onClick={() => setOpenId(isOpen ? "" : item.id)}
                   >
-                    <span className="faq-num">{item.id}</span>
                     <span>{item.q}</span>
-                    <span className="faq-sign">{isOpen ? "-" : "+"}</span>
+                    <span className="faq-sign">{isOpen ? "−" : "+"}</span>
                   </button>
                   <AnimatePresence initial={false}>
                     {isOpen && (

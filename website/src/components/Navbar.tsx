@@ -63,7 +63,7 @@ export function Navbar({ palette, onPaletteChange, onOpenDownload }: NavbarProps
               />
             </svg>
           </span>
-          <span className="nav-brand-word">REPLACER</span>
+          <span className="nav-brand-word">Replacer</span>
           <span className="nav-creator-tag">by nips</span>
         </a>
 

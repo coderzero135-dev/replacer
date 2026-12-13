@@ -14,12 +14,12 @@ export function WalkthroughStage() {
       <div className="container">
         <div className="section-head">
           <div>
-            <div className="eyebrow">01 — CORE WORKFLOW</div>
-            <h2 className="section-title">AUTOCORRECT + MACROS. ZERO LAG.</h2>
+            <div className="eyebrow">How it works</div>
+            <h2 className="section-title">Fast spelling fixes and snippets in every app</h2>
           </div>
           <p className="section-sub">
-            Switch stages to see how Replacer catches typos with SymSpell, expands dynamic macros,
-            and shields private inputs offline.
+            Switch tabs to see how Replacer cleans up typos, expands replies, and keeps private
+            fields untouched.
           </p>
         </div>
 
@@ -38,7 +38,6 @@ export function WalkthroughStage() {
                 >
                   <div className="walk-step-row">
                     <span className="walk-step-title">{stage.title}</span>
-                    <span className="walk-step-code">{stage.code}</span>
                   </div>
                   <div className="walk-step-eyebrow">{stage.eyebrow}</div>
                   {selected && <p className="walk-step-copy">{stage.summary}</p>}
@@ -47,37 +46,29 @@ export function WalkthroughStage() {
             })}
           </div>
 
-          <div className="eng-box is-active walk-stage">
-            <span className="corner-tick tl" />
-            <span className="corner-tick tr" />
-            <span className="corner-tick bl" />
-            <span className="corner-tick br" />
-
+          <div className="surface-card walk-stage">
             <AnimatePresence mode="wait">
               <motion.div
                 key={activeStage.id}
-                initial={{ opacity: 0, y: 10 }}
+                initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-                transition={{ duration: 0.28, ease: [0.32, 0.72, 0, 1] }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.24, ease: [0.32, 0.72, 0, 1] }}
               >
                 {activeStage.id === "autocorrect" && (
-                  <div className="viewfinder-card">
-                    <span className="vf-bracket tl" />
-                    <span className="vf-bracket tr" />
-                    <span className="vf-bracket bl" />
-                    <span className="vf-bracket br" />
+                  <div className="stage-demo-card">
                     <div
                       style={{
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "space-between",
                         gap: 10,
+                        flexWrap: "wrap",
                       }}
                     >
-                      <span className="vf-badge">SYMSPELL AUTOCORRECT</span>
-                      <span className="mono" style={{ fontSize: 11, color: "var(--muted)" }}>
-                        CONSERVATIVE · BALANCED · BOLD
+                      <span className="vf-badge">Autocorrect &amp; casing</span>
+                      <span className="mono" style={{ fontSize: 11.5, color: "var(--muted)" }}>
+                        Conservative · Balanced · Bold
                       </span>
                     </div>
                     <div className="vf-demo-lines">
@@ -91,44 +82,41 @@ export function WalkthroughStage() {
                       </div>
                       <div className="vf-line">
                         <span>hello , world . + 2x Space</span>
-                        <span style={{ color: "var(--text)" }}>hello, world. (clean spacing)</span>
+                        <span style={{ color: "var(--text)" }}>hello, world.</span>
                       </div>
                     </div>
                   </div>
                 )}
 
                 {activeStage.id === "expand" && (
-                  <div className="viewfinder-card">
-                    <span className="vf-bracket tl" />
-                    <span className="vf-bracket tr" />
-                    <span className="vf-bracket bl" />
-                    <span className="vf-bracket br" />
+                  <div className="stage-demo-card">
                     <div
                       style={{
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "space-between",
                         gap: 10,
+                        flexWrap: "wrap",
                       }}
                     >
-                      <span className="vf-badge">REPLACED IN &lt; 1MS</span>
-                      <span className="mono" style={{ fontSize: 11, color: "var(--muted)" }}>
-                        SENDINPUT UNICODE / PASTE &gt; 200 CHARS
+                      <span className="vf-badge">Text snippets</span>
+                      <span className="mono" style={{ fontSize: 11.5, color: "var(--muted)" }}>
+                        Space, Tab, or Instant
                       </span>
                     </div>
                     <div className="vf-demo-lines">
                       <div className="vf-line">
-                        <span>trigger: sig + Space</span>
-                        <span style={{ color: "var(--accent)" }}>Best, nips · 2026-12-13</span>
+                        <span>sig + Space</span>
+                        <span style={{ color: "var(--accent)" }}>Best, nips · 2026-12-14</span>
                       </div>
                       <div className="vf-line">
-                        <span>math: &#123;&#123;date+3d&#125;&#125;</span>
-                        <span style={{ color: "var(--text)" }}>Auto-offsets d / w / m / y</span>
+                        <span>&#123;&#123;date+3d&#125;&#125;</span>
+                        <span style={{ color: "var(--text)" }}>Auto-offsets days, weeks, months</span>
                       </div>
                       <div className="vf-line">
-                        <span>prompt: &#123;&#123;order_id&#125;&#125;</span>
+                        <span>&#123;&#123;order_id&#125;&#125;</span>
                         <span style={{ color: "var(--text)" }}>
-                          Custom modal + &#123;&#123;cursor&#125;&#125;
+                          Prompts for value + places &#123;&#123;cursor&#125;&#125;
                         </span>
                       </div>
                     </div>
@@ -136,40 +124,39 @@ export function WalkthroughStage() {
                 )}
 
                 {activeStage.id === "protect" && (
-                  <div className="exploded-stack">
+                  <div className="stack-layers">
                     <div className="stack-layer">
                       <div>
-                        <div className="stack-layer-code">01 // HOOK THREAD</div>
-                        <strong>WH_KEYBOARD_LL / CGEventTap</strong>
+                        <div style={{ fontSize: 12, color: "var(--accent)", marginBottom: 2 }}>
+                          Non-blocking input listener
+                        </div>
+                        <strong>WH_KEYBOARD_LL on Windows · CGEventTap on macOS</strong>
                       </div>
-                      <span className="kbd-chip">0 LOCKS · CHANNEL</span>
+                      <span className="kbd-chip">Off-thread worker</span>
                     </div>
                     <div className="stack-layer">
                       <div>
-                        <div className="stack-layer-code">02 // ENGINE WORKER</div>
-                        <strong>SymSpell + Word Guard + Casing Rules</strong>
+                        <div style={{ fontSize: 12, color: "var(--accent)", marginBottom: 2 }}>
+                          Sensitive fields skipped automatically
+                        </div>
+                        <strong>UI Automation password check &amp; macOS Secure Input</strong>
                       </div>
-                      <span className="kbd-chip">2.52 µs MEAN</span>
+                      <span className="kbd-chip">AltGr safe</span>
                     </div>
                     <div className="stack-layer">
                       <div>
-                        <div className="stack-layer-code">03 // HARDWARE SHIELD</div>
-                        <strong>UIA Password Check + IsSecureEventInput</strong>
+                        <div style={{ fontSize: 12, color: "var(--accent)", marginBottom: 2 }}>
+                          Local-only data storage
+                        </div>
+                        <strong>Single SQLite file · zero network requests</strong>
                       </div>
-                      <span className="kbd-chip">ALTGR SAFE</span>
-                    </div>
-                    <div className="stack-layer" style={{ borderColor: "var(--accent)" }}>
-                      <div>
-                        <div className="stack-layer-code">04 // AIR-GAP LOCK</div>
-                        <strong>Strict Self CSP + Zero HTTP Crates</strong>
-                      </div>
-                      <span className="kbd-chip">0 TELEMETRY</span>
+                      <span className="kbd-chip">Offline</span>
                     </div>
                   </div>
                 )}
 
                 {activeStage.id === "suggest" && (
-                  <div className="suggest-wall">
+                  <div style={{ display: "grid", gap: 14 }}>
                     <div
                       className="mini-pill"
                       style={{ justifyContent: "space-between", width: "100%" }}
@@ -188,41 +175,35 @@ export function WalkthroughStage() {
                           <span className="kbd-chip">Alt+3</span>
                         </span>
                       </div>
-                      <span className="mono" style={{ fontSize: 11, color: "var(--accent)" }}>
-                        LOCAL N-GRAM
+                      <span style={{ fontSize: 12, color: "var(--accent)", paddingRight: 4 }}>
+                        Learns accepted words
                       </span>
                     </div>
 
                     <div className="case-matrix">
                       <div className="case-cell">
-                        <div className="mono" style={{ fontSize: 11, color: "var(--muted)" }}>
-                          LOWERCASE
-                        </div>
-                        <div className="mono" style={{ marginTop: 8, color: "var(--accent)" }}>
+                        <div style={{ fontSize: 11.5, color: "var(--muted)" }}>Lowercase</div>
+                        <div className="mono" style={{ marginTop: 6, color: "var(--accent)", fontSize: 12.5 }}>
                           omw -&gt; on my way
                         </div>
                       </div>
                       <div className="case-cell">
-                        <div className="mono" style={{ fontSize: 11, color: "var(--muted)" }}>
-                          TITLE CASE
-                        </div>
-                        <div className="mono" style={{ marginTop: 8, color: "var(--accent)" }}>
+                        <div style={{ fontSize: 11.5, color: "var(--muted)" }}>Title case</div>
+                        <div className="mono" style={{ marginTop: 6, color: "var(--accent)", fontSize: 12.5 }}>
                           Omw -&gt; On my way
                         </div>
                       </div>
                       <div className="case-cell">
-                        <div className="mono" style={{ fontSize: 11, color: "var(--muted)" }}>
-                          ALL CAPS
-                        </div>
-                        <div className="mono" style={{ marginTop: 8, color: "var(--accent)" }}>
+                        <div style={{ fontSize: 11.5, color: "var(--muted)" }}>All caps</div>
+                        <div className="mono" style={{ marginTop: 6, color: "var(--accent)", fontSize: 12.5 }}>
                           OMW -&gt; ON MY WAY
                         </div>
                       </div>
                     </div>
 
                     <div className="vf-line">
-                      <span>2x Backspace revert on unknown slang</span>
-                      <span style={{ color: "var(--accent)" }}>Auto-added to Word Guard</span>
+                      <span>Revert a fix twice with Backspace</span>
+                      <span style={{ color: "var(--accent)" }}>Protected in Word Guard</span>
                     </div>
                   </div>
                 )}
@@ -230,8 +211,8 @@ export function WalkthroughStage() {
             </AnimatePresence>
 
             <div className="hud-footer">
-              <span>{activeStage.hudLeft}</span>
-              <span>{activeStage.hudRight}</span>
+              <span>{activeStage.footerLeft}</span>
+              <span>{activeStage.footerRight}</span>
             </div>
           </div>
         </div>

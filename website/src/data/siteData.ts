@@ -15,77 +15,72 @@ export const PALETTES: Record<SitePalette, PaletteSpec> = {
     label: "Emerald",
     accent: "#34d399",
     accentSoft: "rgba(52, 211, 153, 0.14)",
-    accentGlow: "rgba(52, 211, 153, 0.35)",
-    tag: "SYSTEM DEFAULT",
+    accentGlow: "rgba(52, 211, 153, 0.25)",
+    tag: "Default",
   },
   midnight: {
     id: "midnight",
     label: "Midnight",
     accent: "#818cf8",
     accentSoft: "rgba(129, 140, 248, 0.16)",
-    accentGlow: "rgba(129, 140, 248, 0.38)",
-    tag: "INDIGO FOCUS",
+    accentGlow: "rgba(129, 140, 248, 0.25)",
+    tag: "Indigo",
   },
   ember: {
     id: "ember",
     label: "Ember",
     accent: "#fb923c",
     accentSoft: "rgba(251, 146, 60, 0.16)",
-    accentGlow: "rgba(251, 146, 60, 0.36)",
-    tag: "WARM AMBER",
+    accentGlow: "rgba(251, 146, 60, 0.25)",
+    tag: "Warm Amber",
   },
 };
 
 export interface WalkthroughStageItem {
   id: "autocorrect" | "expand" | "protect" | "suggest";
-  code: string;
   title: string;
   eyebrow: string;
   summary: string;
-  hudLeft: string;
-  hudRight: string;
+  footerLeft: string;
+  footerRight: string;
 }
 
 export const WALKTHROUGH_STAGES: WalkthroughStageItem[] = [
   {
     id: "autocorrect",
-    code: "01",
-    title: "AUTOCORRECT",
-    eyebrow: "SYMSPELL EN_US + CASING & PUNCTUATION",
+    title: "Autocorrect",
+    eyebrow: "Spelling, capitalization, and spacing",
     summary:
-      "Fix typos in real time with SymSpell across Conservative, Balanced, or Bold edit distance. Automatically repairs standalone 'i', double capitals ('THis'), Caps Lock inversion ('hELLO'), and misplaced spaces before punctuation.",
-    hudLeft: ">>>>>>> >> SYMSPELL ENGINE",
-    hudRight: "EDIT DISTANCE 1..2 // WORD GUARD PROTECTED",
+      "Catches common typos as you finish each word, fixes standalone 'i', repairs double capitals like 'THis' and Caps Lock slips like 'hELLO', and tidies punctuation spacing.",
+    footerLeft: "SymSpell en_US dictionary · 3 aggressiveness levels",
+    footerRight: "Press Backspace within 2s to undo",
   },
   {
     id: "expand",
-    code: "02",
-    title: "EXPAND",
-    eyebrow: "CASE-ADAPTIVE MACROS + VARIABLES",
+    title: "Text snippets",
+    eyebrow: "Case-adaptive macros and variables",
     summary:
-      "Type a short trigger and hit Space, Tab, or fire instantly. Replacer adapts casing on the fly (omw, Omw, OMW), injects {date}, {clipboard}, {{date+3d}}, and parks your {{cursor}} right where you edit next.",
-    hudLeft: ">>>>>>> >> MACRO ENGINE",
-    hudRight: "TRIGGER -> EXPAND // UNICODE + FAST PASTE",
+      "Turn short triggers into full replies, signatures, or steps on Space, Tab, or immediately. Adapts lowercase, Title Case, and ALL CAPS automatically and supports dates, clipboard, and cursor placement.",
+    footerLeft: "Supports {date}, {time}, {clipboard}, {{cursor}}",
+    footerRight: "Pastes long paragraphs cleanly at once",
   },
   {
     id: "protect",
-    code: "03",
-    title: "PROTECT",
-    eyebrow: "ZERO HTTP CRATES · HARDWARE HOOKS",
+    title: "Privacy & safety",
+    eyebrow: "Password detection and app rules",
     summary:
-      "Built in Rust over WH_KEYBOARD_LL and CGEventTap with zero network permissions. Automatically suppresses inside UIA/AX password fields, macOS Secure Input, terminals, games, and AltGr international chords.",
-    hudLeft: ">>>>>>> >> PRIVACY GUARD",
-    hudRight: "01001110 01001001 01010000 01010011 // AIR-GAPPED",
+      "Your keystrokes stay on your machine. Replacer checks OS accessibility flags to skip password fields automatically, respects AltGr shortcuts, and can stay Off inside terminals or games.",
+    footerLeft: "No keystroke cloud sync · Local SQLite file",
+    footerRight: "Windows UIA + macOS Secure Input checks",
   },
   {
     id: "suggest",
-    code: "04",
-    title: "SUGGEST",
-    eyebrow: "ZERO-FOCUS CARET PILL + LOCAL N-GRAMS",
+    title: "Next-word pill",
+    eyebrow: "Quiet completions near your cursor",
     summary:
-      "A borderless click-through pill tracks your exact caret rectangle without ever stealing window focus. Accept next-word or prefix picks with Tab or Alt/Option+1..3, and Backspace within 2 seconds reverts & learns.",
-    hudLeft: ">>>>>>> >> CARET OVERLAY",
-    hudRight: "TAB // ALT+1..3 // WS_EX_NOACTIVATE",
+      "A borderless pill shows word completions and next-word picks from words you accept, without ever stealing focus from what you're writing. Hit Tab or Alt+1..3, or keep typing to ignore it.",
+    footerLeft: "Never steals window focus",
+    footerRight: "Accept with Tab or Alt+1..3",
   },
 ];
 
@@ -100,33 +95,33 @@ export interface BentoCase {
 
 export const BENTO_CASES: BentoCase[] = [
   {
-    tag: "SUPPORT & CHAT",
-    appFrame: "Discord · #support-desk",
-    headline: "SOLVE TICKETS WITHOUT TYPOS OR COPY-PASTE",
-    body: "Expand multi-paragraph troubleshooting replies while SymSpell cleans up live follow-up messages automatically.",
+    tag: "Support & chat",
+    appFrame: "Discord · Slack · WhatsApp",
+    headline: "Reply cleanly without copy-pasting",
+    body: "Expand multi-line troubleshooting steps from a 3-letter trigger while spelling and capitalization fixes keep quick chat replies readable.",
     shortcut: "winver + Space · definately -> definitely",
-    expansion: "Instant macro delivery + real-time spelling across Discord, Slack & WhatsApp.",
+    expansion: "Works directly inside native desktop and browser chat apps.",
   },
   {
-    tag: "DEVELOPERS",
-    appFrame: "VS Code · App Rules Active",
-    headline: "SUGGEST ONLY INSIDE YOUR IDE",
-    body: "Keep VS Code, Cursor, and Zed free of unwanted corrections using Suggest Only while shells and games stay strictly Off.",
-    shortcut: "code.exe -> suggest_only · cmd.exe -> off",
-    expansion: "Per-process foreground detection skips code & terminals with zero lag.",
+    tag: "Code editors",
+    appFrame: "VS Code · Cursor · Terminal",
+    headline: "Stay out of the way while coding",
+    body: "Set editors to Suggest Only so typos aren't rewritten mid-variable, and keep Command Prompt, PowerShell, or games completely Off.",
+    shortcut: "code.exe -> Suggest only · wt.exe -> Off",
+    expansion: "App Rules switch automatically based on your active window.",
   },
   {
-    tag: "DAILY WRITERS",
-    appFrame: "Notion / Docs · Word Guard",
-    headline: "AUTOCORRECT THAT LEARNS YOUR SLANG",
-    body: "Hit Backspace once within 2 seconds to revert any fix. Revert twice and Replacer permanently shields that word in Word Guard.",
-    shortcut: "THis -> This · 2x Backspace -> Word Guard",
-    expansion: "Casing cleanup + personalized vocabulary stored locally in SQLite.",
+    tag: "Notes & email",
+    appFrame: "Notion · Gmail · Docs",
+    headline: "Learns your slang after two undos",
+    body: "If Replacer changes a teammate's name or slang, press Backspace once within 2 seconds to revert it. Do that twice and it's protected permanently.",
+    shortcut: "THis -> This · 2x undo -> Word Guard",
+    expansion: "Your personal Word Guard list is saved locally in SQLite.",
   },
 ];
 
 export interface EngineeringTile {
-  index: string;
+  label: string;
   title: string;
   subtitle: string;
   metric: string;
@@ -134,32 +129,32 @@ export interface EngineeringTile {
 
 export const ENGINEERING_GRID: EngineeringTile[] = [
   {
-    index: "01",
-    title: "SUB-MILLISECOND HOOK PATH",
+    label: "Responsiveness",
+    title: "Off-hook worker thread",
     subtitle:
-      "Low-level keyboard hook relays key events over a lock-free channel to an off-hook worker thread so autocorrect and macros never hitch typing.",
-    metric: "2.52 us MEAN",
+      "The OS keyboard hook forwards key events over a lock-free channel and returns immediately, so dictionary checks and SQLite never slow down your typing.",
+    metric: "~2.5 µs mean",
   },
   {
-    index: "02",
-    title: "100% AIR-GAPPED PRIVACY",
+    label: "Privacy",
+    title: "Completely offline by design",
     subtitle:
-      "Zero HTTP client crates in Cargo.lock, zero telemetry, password-field skip via UIA & AX, and instant SQLite VACUUM history purge.",
-    metric: "0 BYTES SENT",
+      "No analytics, no account required, no background network requests. History cleanup deletes rows and vacuums the local database.",
+    metric: "0 network crates",
   },
   {
-    index: "03",
-    title: "NATIVE WINDOW VIBRANCY",
+    label: "Native UI",
+    title: "Built for Windows 11 & macOS",
     subtitle:
-      "Windows 11 Mica backdrop and macOS NSVisualEffect vibrancy paired with CSS blur fallback and 60fps Apple-tuned spring motion.",
-    metric: "3 PALETTES x 2",
+      "Uses Windows Mica and macOS vibrancy alongside Emerald, Midnight, and Ember palettes in both dark and light mode.",
+    metric: "Tauri 2 + Rust",
   },
   {
-    index: "04",
-    title: "PORTABLE SQLITE + ESPANSO",
+    label: "Portability",
+    title: "JSON backups & Espanso import",
     subtitle:
-      "Single local SQLite vault with full JSON backup/restore and one-click Espanso YAML match migration offline.",
-    metric: "LOCAL SQLITE",
+      "Move your macros, Word Guard, and App Rules anytime with full JSON backup/restore or one-click Espanso YAML import.",
+    metric: "Local SQLite",
   },
 ];
 
@@ -172,56 +167,38 @@ export interface ComparisonRow {
 
 export const COMPARISON_ROWS: ComparisonRow[] = [
   {
-    capability: "System-wide Autocorrect in All Desktop Apps",
-    replacer: "Included (SymSpell + Casing)",
+    capability: "Works inside Discord, Slack, Notes & desktop apps",
+    replacer: "Yes (system-wide)",
     browserExt: "Browser tabs only",
-    cloudSaas: "Copy-paste / Web only",
+    cloudSaas: "Varies by app",
   },
   {
-    capability: "Case-Adaptive Macros + Dynamic Date/Cursor Variables",
-    replacer: "Included",
-    browserExt: "Basic snippets / Paid",
-    cloudSaas: "Included",
+    capability: "Autocorrect + casing fixes + text macros together",
+    replacer: "All included",
+    browserExt: "Mostly grammar checks",
+    cloudSaas: "Snippets only",
   },
   {
-    capability: "Key-Handling Latency",
-    replacer: "2.52 µs local Rust hook",
-    browserExt: "~180–250 ms cloud",
-    cloudSaas: "Cloud round-trip",
+    capability: "Runs 100% offline with zero keystroke uploads",
+    replacer: "Yes (local SQLite)",
+    browserExt: "Sends text to cloud",
+    cloudSaas: "Requires account sync",
   },
   {
-    capability: "100% Offline & Zero Network Crates",
-    replacer: "Verified (0 HTTP crates)",
-    browserExt: "Cloud dependent",
-    cloudSaas: "Requires login & sync",
+    capability: "Password field & game/terminal protection",
+    replacer: "Automatic + App Rules",
+    browserExt: "HTML inputs only",
+    cloudSaas: "Manual toggle",
   },
   {
-    capability: "Auto Password & Terminal Suppression (UIA / AX)",
-    replacer: "Automatic",
-    browserExt: "HTML password only",
-    cloudSaas: "Manual pause",
-  },
-  {
-    capability: "Backspace Auto-Learn Word Guard",
-    replacer: "2x undo auto-protects",
-    browserExt: "Manual add button",
+    capability: "Auto-learns words you undo twice",
+    replacer: "Yes (Word Guard)",
+    browserExt: "Manual ignore",
     cloudSaas: "No autocorrect",
   },
   {
-    capability: "Per-App Modes (On / Suggest Only / Off)",
-    replacer: "Included",
-    browserExt: "Domain blocklist only",
-    cloudSaas: "Limited",
-  },
-  {
-    capability: "Windows 11 + macOS 13+ Native Support",
-    replacer: "Both included",
-    browserExt: "Browser extension",
-    cloudSaas: "Varies by OS",
-  },
-  {
-    capability: "Pricing Model",
-    replacer: "Free Core · $19 Lifetime",
+    capability: "Pricing",
+    replacer: "Free core · $19 once",
     browserExt: "$12–$30 / month",
     cloudSaas: "$10–$20 / month",
   },
@@ -239,37 +216,37 @@ export const SHOWCASE_SCREENS: ShowcaseScreen[] = [
   {
     id: "typo",
     label: "Typo & casing",
-    badge: "AUTOCORRECT",
+    badge: "Autocorrect",
     title: "Typo and casing rules",
-    subtitle: "SymSpell en_US aggressiveness presets, Caps Lock inversion, and punctuation spacing.",
+    subtitle: "Pick Conservative, Balanced, or Bold spelling repair plus standalone 'i' and Caps Lock fixes.",
   },
   {
     id: "macros",
     label: "Text macros",
-    badge: "MASTER-DETAIL",
-    title: "Text macros workspace",
-    subtitle: "Live trigger search, category tabs, variable chips, You type / You get preview, and Try it box.",
+    badge: "Snippets",
+    title: "Text macros editor",
+    subtitle: "Search triggers, insert {date} or {{cursor}} chips, preview You type / You get, and test live.",
   },
   {
     id: "overview",
     label: "Overview",
-    badge: "LIVE SQLITE STATS",
-    title: "Overview telemetry",
-    subtitle: "Real local SQLite counts for autocorrects, macros expanded, casing fixes, and keystrokes saved.",
+    badge: "Stats",
+    title: "Local activity overview",
+    subtitle: "Counts stored locally for typos fixed, snippets expanded, and keystrokes saved.",
   },
   {
     id: "pill",
     label: "Caret pill",
-    badge: "ZERO-FOCUS",
+    badge: "Overlay",
     title: "Floating caret pill",
-    subtitle: "Configure above/below placement, pixel offset, opacity, fade ms, and Tab / Alt+1..3 chips.",
+    subtitle: "Adjust above or below placement, offset, opacity, fade timing, and shortcut badges.",
   },
   {
     id: "rules",
     label: "App rules",
-    badge: "PROCESS GUARD",
-    title: "Per-application automation",
-    subtitle: "Run full Replacer in chat, Suggest Only in VS Code/Cursor, and hard Off in shells & games.",
+    badge: "Per-app",
+    title: "Per-application behavior",
+    subtitle: "Choose Active, Suggest only, or Off per executable or bundle ID.",
   },
 ];
 
@@ -278,7 +255,6 @@ export interface PricingTier {
   badge: string;
   name: string;
   price: string;
-  originalPrice?: string;
   cadence: string;
   description: string;
   cta: string;
@@ -289,54 +265,50 @@ export interface PricingTier {
 export const PRICING_TIERS: PricingTier[] = [
   {
     id: "free",
-    badge: "CORE FREE",
-    name: "CORE FREE",
+    badge: "Free forever",
+    name: "Core Free",
     price: "$0",
-    cadence: "FOREVER · NO CREDIT CARD",
-    description: "Everything required for daily offline autocorrect and desktop text expansion.",
-    cta: "Download Core Free",
+    cadence: "No account or credit card required",
+    description: "Fast offline autocorrect, smart casing, and everyday snippets.",
+    cta: "Download Free",
     features: [
-      "SymSpell en_US autocorrect (Conservative, Balanced, Bold)",
-      "Unlimited local text macros + case adaptation",
-      "Zero-focus caret pill & Tab / Alt+1..3 picks",
-      "Password field, Secure Input & AltGr safety",
-      "JSON & Espanso YAML offline import/export",
+      "SymSpell autocorrect & casing cleanup across all apps",
+      "Local text snippets with case adaptation",
+      "Non-focus Caret Pill with Tab & Alt+1..3",
+      "Password field protection & AltGr safety",
+      "JSON backup & Espanso YAML import",
     ],
   },
   {
     id: "pro",
-    badge: "FOUNDER DEAL · 35% OFF",
-    name: "PRO LIFETIME",
+    badge: "Most popular",
+    name: "Pro",
     price: "$19",
-    originalPrice: "$29",
-    cadence: "ONE-TIME LICENSE · 3 DEVICES · 30-DAY GUARANTEE",
-    description:
-      "Unlock the full n-gram learning brain, dynamic prompt variables, and signed commercial updates.",
-    cta: "Get Pro Lifetime — $19",
+    cadence: "One-time payment · up to 3 computers",
+    description: "Everything unlocked offline for power writers, coders, and support workflows.",
+    cta: "Buy Pro — $19",
     highlighted: true,
     features: [
-      "Everything in Core Free across Windows 11 & macOS 13+",
-      "Local bigram & trigram engine + 2x Backspace Word Guard learning",
-      "Dynamic {{custom}} modal prompts, {{date+3d}}, & >200-char paste",
-      "Per-app automation profiles (On / Suggest Only / Off)",
-      "All v1.x updates + direct support from nips",
+      "Everything in Core Free for Windows 11 & macOS 13+",
+      "Per-app automation profiles (On / Suggest only / Off)",
+      "Date math {{date+3d}}, {{cursor}}, & prompt variables",
+      "Collective fast paste for multi-paragraph templates",
+      "v1.x updates & direct support from nips",
     ],
   },
   {
     id: "team",
-    badge: "STUDIO / SUPPORT",
-    name: "TEAM 5-PACK",
+    badge: "For small teams",
+    name: "Team 5-Pack",
     price: "$49",
-    originalPrice: "$95",
-    cadence: "ONE-TIME · 5 SEATS · 30-DAY GUARANTEE",
-    description:
-      "Standardize shared support macros & spelling guards across Discord, Slack, and helpdesk teams.",
-    cta: "Buy Team 5-Pack — $49",
+    cadence: "One-time payment · 5 seats",
+    description: "Share consistent macros and spelling guards across a support or engineering team.",
+    cta: "Buy Team — $49",
     features: [
-      "5 Pro Lifetime seats for Windows & macOS",
-      "Shareable macro bundle packs (JSON / YAML)",
-      "Enterprise MSI & Universal DMG deployment ready",
-      "Zero cloud dependency — built for NDA & support desks",
+      "5 Pro offline keys for Windows & macOS",
+      "Shareable JSON & Espanso macro bundles",
+      "Windows MSI & macOS Universal DMG installers",
+      "Zero cloud servers — safe for client & NDA work",
     ],
   },
 ];
@@ -351,55 +323,55 @@ export const FAQ_DATA: Record<"general" | "technical", FaqItem[]> = {
   general: [
     {
       id: "01",
-      q: "Does Replacer include both autocorrect and text expansion?",
-      a: "Yes. Replacer combines an offline SymSpell en_US autocorrect engine (with Conservative, Balanced, and Bold presets plus smart casing/punctuation fixes) AND a full case-adaptive text macro expander in one lightweight Rust app.",
+      q: "Does Replacer do both autocorrect and text expansion?",
+      a: "Yes. You get real-time spelling and capitalization cleanup alongside custom text snippets in one lightweight desktop app.",
     },
     {
       id: "02",
-      q: "Does it work inside Discord, WhatsApp, Chrome, and games?",
-      a: "Yes. Replacer runs via a low-level system hook (WH_KEYBOARD_LL on Windows, CGEventTap on macOS) so fixes and expansions work inside every native and browser app, while App Rules let you disable it automatically inside games or terminals.",
+      q: "Does it work inside Discord, WhatsApp, Chrome, and VS Code?",
+      a: "Yes. Because Replacer runs at the OS input level on Windows and macOS, it works everywhere you type — and App Rules let you turn it to Suggest Only or Off in code editors, terminals, and games.",
     },
     {
       id: "03",
-      q: "What happens if an autocorrect changes slang or a product name?",
-      a: "Press Backspace right after a fix (within 2 seconds) to revert it immediately. After two manual undos on the same word, Replacer learns automatically and promotes that word into your protected Word Guard list.",
+      q: "What if it autocorrects a slang word or teammate's name?",
+      a: "Press Backspace within 2 seconds to revert any fix right away. After two undos on the same word, Replacer adds it to Word Guard so it won't touch it again.",
     },
     {
       id: "04",
-      q: "Can I import my existing Espanso or AutoCorrect macros?",
-      a: "Yes. Use the built-in Backup and Import view to restore Replacer JSON backups or import Espanso YAML match files offline in one step.",
+      q: "Can I move my snippets from Espanso or JSON backups?",
+      a: "Yes. Open Backup and import inside the app to bring in your Espanso YAML files or Replacer JSON backups in one click.",
     },
     {
       id: "05",
-      q: "How do paid Pro & Team licenses work if the app is 100% offline?",
-      a: "Replacer uses cryptographically signed Ed25519 offline license keys (RPL1) verified against the binary's compile-time build date. That means zero telemetry, zero online DRM pings, zero monthly nagging, and full protection against PC clock tampering.",
+      q: "How do Pro keys work without internet access?",
+      a: "Your key uses an offline Ed25519 signature (RPL1) verified directly against the app binary's build date — no activation servers, no periodic license pings, and no clock-tampering issues.",
     },
   ],
   technical: [
     {
       id: "01",
-      q: "How does Replacer stay under 1 millisecond on the keystroke path?",
-      a: "The OS hook callback performs zero dictionary lookups, locks, or SQLite writes. It pushes compact key events into a bounded crossbeam channel to a dedicated engine worker thread. Criterion benchmarks measure the mixed key-handling stream at ~2.52 µs mean.",
+      q: "Will a keyboard hook slow down typing or gaming?",
+      a: "No. The OS hook forwards compact key events over a lock-free channel to a background worker thread and returns immediately, and App Rules can disable Replacer completely inside games.",
     },
     {
       id: "02",
-      q: "How do you prove there are zero network calls?",
-      a: "Tauri capabilities grant zero network permissions, the CSP enforces strict self-only origins, and CI runs a locked dependency check failing the build if reqwest, ureq, isahc, surf, or hyper appears in desktop Cargo graphs.",
+      q: "How can I trust that nothing is sent over the network?",
+      a: "Replacer's Tauri permissions grant no network access, the UI enforces strict self-only CSP, and CI verifies zero HTTP client crates exist in desktop dependency trees.",
     },
     {
       id: "03",
-      q: "How are passwords and secure fields protected?",
-      a: "Replacer inspects focused control semantics via UI Automation password detection on Windows and IsSecureEventInputEnabled on macOS, immediately bypassing buffering and suggestions in sensitive inputs.",
+      q: "How are password boxes protected?",
+      a: "Windows uses UI Automation password control detection and macOS checks IsSecureEventInputEnabled() and AXSecureTextField so sensitive fields are skipped automatically.",
     },
     {
       id: "04",
-      q: "How does the caret pill stay visible without stealing focus?",
-      a: "It runs as a secondary borderless window configured with WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TRANSPARENT on Windows and a nonactivating NSPanel on macOS, positioned from the live UIA/AX caret rectangle.",
+      q: "Why doesn't the suggestion pill steal focus from my window?",
+      a: "It's a separate borderless overlay with WS_EX_NOACTIVATE | WS_EX_TRANSPARENT on Windows and a non-activating NSPanel on macOS, anchored to the live UIA/AX caret rectangle.",
     },
     {
       id: "05",
-      q: "How do long macros (200+ characters) paste cleanly without garbling?",
-      a: "Short expansions dispatch Unicode key events marked with an injected-event tag so hooks never loop. Expansions over 200 characters paste atomically via clipboard and restore your previous clipboard contents right afterward.",
+      q: "Why do long multi-line snippets paste cleanly as a single block?",
+      a: "Short snippets type via tagged Unicode key events, while multi-line or 200+ character snippets paste atomically through the clipboard and restore your previous clipboard right afterward.",
     },
   ],
 };
@@ -414,34 +386,34 @@ export interface LegalDocSpec {
 export const LEGAL_DOCS: Record<"privacy" | "terms" | "refund", LegalDocSpec> = {
   privacy: {
     id: "privacy",
-    title: "Privacy & Air-Gapped Data Guarantee",
-    tag: "ZERO TELEMETRY POLICY",
+    title: "Privacy policy",
+    tag: "On-device only",
     points: [
-      "100% On-Device Execution: Replacer contains zero HTTP client crates, zero analytics SDKs, and zero update pings.",
-      "Password & Secure Input Suppression: Focused password fields (Windows UIA) and macOS Secure Input sessions are automatically skipped.",
-      "Local SQLite Control: Fix history only logs original typed keystrokes if you explicitly opt into 'Store original typed text'. Clearing history executes DELETE + SQLite VACUUM.",
-      "No Keystroke Cloud Sync: Your macros, Word Guard words, App Rules, and learned n-grams remain strictly on your drive unless you export a manual JSON backup.",
+      "Zero network calls: Replacer contains no HTTP client crates, analytics, crash reporters, or update pings.",
+      "Password protection: Focused password inputs (Windows UIA & macOS Secure Input) are skipped automatically.",
+      "Local SQLite control: Original typed text is stored only if you opt in; clearing history deletes rows and runs SQLite VACUUM.",
+      "Manual backups only: Your macros, Word Guard, and rules stay on your computer unless you export a JSON file.",
     ],
   },
   terms: {
     id: "terms",
-    title: "Desktop Software License Terms",
-    tag: "SINGLE & TEAM LICENSING",
+    title: "Software license terms",
+    tag: "Simple ownership",
     points: [
-      "Core Free: Licensed for personal and daily desktop productivity free of charge with no time limit.",
-      "Pro Lifetime ($19): Grants perpetual use of v1.x Pro features on up to 3 personal machines (Windows 11 or macOS 13+).",
-      "Team 5-Pack ($49): Grants perpetual commercial use for up to 5 team members across support desks or engineering workstations.",
-      "Ownership & Attribution: Replacer is independently engineered in Rust & Tauri 2 by nips.",
+      "Core Free: Free for personal daily use on Windows 11 and macOS 13+ with no expiration.",
+      "Pro ($19): One-time license for v1.x Pro features on up to 3 personal computers.",
+      "Team 5-Pack ($49): One-time commercial license for up to 5 seats across support or engineering teams.",
+      "Authorship: Independently designed and built in Rust & Tauri 2 by nips.",
     ],
   },
   refund: {
     id: "refund",
-    title: "30-Day Money-Back Guarantee",
-    tag: "HASSLE-FREE REFUNDS",
+    title: "30-day money-back guarantee",
+    tag: "Refund policy",
     points: [
-      "Full 30-Day Window: If Pro Lifetime or Team 5-Pack does not fit your workflow on Windows 11 or macOS 13+, request a full refund within 30 days of purchase.",
-      "Core Free Always Works Offline: Your exported JSON macros and local backups remain yours forever even if you downgrade.",
-      "Direct Creator Support: Contact support@replacer.space with your order ID for priority troubleshooting or refund processing.",
+      "Full 30-day refunds: If Pro or Team doesn't fit your setup on Windows or macOS, write within 30 days for a full refund.",
+      "Your data stays yours: Exported JSON backups and Core Free continue working offline regardless.",
+      "Direct support: Email support@replacer.space with your order details and I'll sort it out directly.",
     ],
   },
 };
@@ -457,7 +429,7 @@ export const PLAYGROUND_MACROS: PlaygroundMacro[] = [
   { trigger: "brb", body: "be right back in 5 minutes", expandOn: "space" },
   {
     trigger: "sig",
-    body: "Best,\nnips — Replacer Desktop ({date})",
+    body: "Best,\nnips — Replacer ({date})",
     expandOn: "space",
   },
   {
@@ -467,7 +439,7 @@ export const PLAYGROUND_MACROS: PlaygroundMacro[] = [
   },
   {
     trigger: "chk",
-    body: "Checked cleanly via Replacer @ {time}",
+    body: "Checked via Replacer @ {time}",
     expandOn: "space",
   },
 ];
@@ -488,14 +460,16 @@ export const PLAYGROUND_SYMSPELL: Record<string, string> = {
 };
 
 export const APP_MARQUEE = [
-  "DISCORD",
-  "WHATSAPP",
-  "SLACK",
-  "VS CODE",
-  "CURSOR",
-  "NOTION",
-  "CHATGPT",
-  "CLAUDE",
-  "WINDOWS TERMINAL",
-  "TELEGRAM",
+  "Discord",
+  "WhatsApp",
+  "Slack",
+  "VS Code",
+  "Cursor",
+  "Notion",
+  "Gmail",
+  "ChatGPT",
+  "Claude",
+  "Linear",
+  "Windows Terminal",
+  "Telegram",
 ];

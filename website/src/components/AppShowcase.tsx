@@ -20,8 +20,8 @@ export function AppShowcase({ palette, onPaletteChange }: AppShowcaseProps) {
       <div className="container">
         <div className="section-head">
           <div>
-            <div className="eyebrow">02 — DESKTOP APP TOUR</div>
-            <h2 className="section-title">INSIDE REPLACER FOR WINDOWS &amp; MACOS</h2>
+            <div className="eyebrow">Desktop interface</div>
+            <h2 className="section-title">Designed to feel native on Windows and macOS</h2>
           </div>
           <div className="pg-presets" role="group" aria-label="Preview theme inside app">
             {(Object.keys(PALETTES) as SitePalette[]).map((id) => (
@@ -40,8 +40,8 @@ export function AppShowcase({ palette, onPaletteChange }: AppShowcaseProps) {
 
         <div className="app-frame">
           <div className="app-titlebar">
-            <span>Replacer v0.1.0 · Mica / Vibrancy Chrome</span>
-            <span>Global Pause: Ctrl+Alt+A · Local SQLite</span>
+            <span>Replacer · v0.1.0</span>
+            <span>Pause shortcut: Ctrl+Alt+A</span>
           </div>
 
           <div className="app-body-grid">
@@ -70,8 +70,7 @@ export function AppShowcase({ palette, onPaletteChange }: AppShowcaseProps) {
                   color: "var(--muted)",
                 }}
               >
-                <strong style={{ color: "var(--accent)" }}>Offline Ready</strong> · 0 HTTP
-                crates
+                <strong style={{ color: "var(--accent)" }}>Offline</strong> · Local SQLite database
               </div>
             </aside>
 

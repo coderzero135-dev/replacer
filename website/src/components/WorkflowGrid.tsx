@@ -23,22 +23,18 @@ export function WorkflowGrid() {
         <div className="container">
           <div className="section-head">
             <div>
-              <div className="eyebrow">04 — APP-AWARE AUTOMATION</div>
-              <h2 className="section-title">SYSTEM-WIDE IN EVERY APP</h2>
+              <div className="eyebrow">Everywhere you write</div>
+              <h2 className="section-title">Adapts cleanly to each app</h2>
             </div>
             <p className="section-sub">
-              Full autocorrect and macros in support chat, Suggest Only inside your IDE, and hard
-              Off inside games and shells.
+              Full autocorrect and snippets in chat, quiet suggestions in your editor, and
+              automatically off in games or terminals.
             </p>
           </div>
 
           <div className="bento-3">
             {BENTO_CASES.map((item) => (
-              <article key={item.tag} className="eng-box bento-card">
-                <span className="corner-tick tl" />
-                <span className="corner-tick tr" />
-                <span className="corner-tick bl" />
-                <span className="corner-tick br" />
+              <article key={item.tag} className="surface-card bento-card">
                 <div>
                   <div
                     style={{
@@ -65,60 +61,24 @@ export function WorkflowGrid() {
         </div>
       </section>
 
-      <section id="architecture" className="section" style={{ paddingTop: 20 }}>
+      <section id="architecture" className="section" style={{ paddingTop: 24 }}>
         <div className="container">
-          <svg
-            className="waveform-divider"
-            viewBox="0 0 1200 76"
-            fill="none"
-            preserveAspectRatio="none"
-            aria-hidden="true"
-          >
-            <defs>
-              <linearGradient
-                id="waveGlow"
-                x1="0"
-                y1="0"
-                x2="1200"
-                y2="0"
-                gradientUnits="userSpaceOnUse"
-              >
-                <stop offset="0%" stopColor="transparent" />
-                <stop offset="22%" stopColor="var(--accent)" stopOpacity="0.45" />
-                <stop offset="50%" stopColor="var(--accent)" stopOpacity="1" />
-                <stop offset="78%" stopColor="var(--accent)" stopOpacity="0.45" />
-                <stop offset="100%" stopColor="transparent" />
-              </linearGradient>
-            </defs>
-            <path
-              d="M0 38 H320 L345 20 L368 56 L392 14 L418 62 L444 26 L468 48 L496 38 H704 L728 24 L752 54 L778 16 L804 60 L828 26 L852 46 L876 38 H1200"
-              stroke="url(#waveGlow)"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-
           <div className="section-head">
             <div>
-              <div className="eyebrow">06 — RUST ARCHITECTURE</div>
-              <h2 className="section-title">ENGINEERED FOR ZERO COMPROMISE</h2>
+              <div className="eyebrow">Under the hood</div>
+              <h2 className="section-title">Built in Rust to stay invisible while you type</h2>
             </div>
             <p className="section-sub">
-              Every crate separates pure unit-tested autocorrect &amp; macro logic from OS hook
-              layers, SQLite storage, and Tauri UI.
+              Clean separation between the tiny OS keyboard hook, dictionary engine, local SQLite
+              vault, and Tauri desktop window.
             </p>
           </div>
 
           <div className="eng-2x2">
             {ENGINEERING_GRID.map((tile) => (
-              <article key={tile.index} className="eng-box eng-tile">
-                <span className="corner-tick tl" />
-                <span className="corner-tick tr" />
-                <span className="corner-tick bl" />
-                <span className="corner-tick br" />
+              <article key={tile.title} className="surface-card eng-tile">
                 <div className="eng-tile-top">
-                  <span className="hud-tag">MODULE {tile.index}</span>
+                  <span className="hud-tag">{tile.label}</span>
                   <span className="kbd-chip">{tile.metric}</span>
                 </div>
                 <div>
@@ -129,46 +89,30 @@ export function WorkflowGrid() {
             ))}
           </div>
 
-          <div style={{ marginTop: 28 }} className="metrics-band">
-            <div className="eng-box metric-card is-active">
-              <span className="corner-tick tl" />
-              <span className="corner-tick tr" />
-              <span className="corner-tick bl" />
-              <span className="corner-tick br" />
+          <div style={{ marginTop: 20 }} className="metrics-band">
+            <div className="surface-card metric-card">
               <div className="metric-num tnum">
                 2.52 <span className="unit">µs</span>
               </div>
-              <div className="metric-label">CRITERION KEY PATH MEAN</div>
+              <div className="metric-label">Mean key-path latency</div>
             </div>
-            <div className="eng-box metric-card">
-              <span className="corner-tick tl" />
-              <span className="corner-tick tr" />
-              <span className="corner-tick bl" />
-              <span className="corner-tick br" />
+            <div className="surface-card metric-card">
               <div className="metric-num tnum">
                 0 <span className="unit">HTTP</span>
               </div>
-              <div className="metric-label">NETWORK CRATES IN CARGO.LOCK</div>
+              <div className="metric-label">Network crates or telemetry</div>
             </div>
-            <div className="eng-box metric-card">
-              <span className="corner-tick tl" />
-              <span className="corner-tick tr" />
-              <span className="corner-tick bl" />
-              <span className="corner-tick br" />
+            <div className="surface-card metric-card">
               <div className="metric-num tnum">
-                100<span className="unit">%</span>
+                3.64 <span className="unit">MiB</span>
               </div>
-              <div className="metric-label">LOCAL SQLITE + OFFLINE VAULT</div>
+              <div className="metric-label">Windows setup download</div>
             </div>
-            <div className="eng-box metric-card">
-              <span className="corner-tick tl" />
-              <span className="corner-tick tr" />
-              <span className="corner-tick bl" />
-              <span className="corner-tick br" />
+            <div className="surface-card metric-card">
               <div className="metric-num tnum">
-                24<span className="unit">/24</span>
+                $19 <span className="unit">once</span>
               </div>
-              <div className="metric-label">WORKSPACE TESTS PASSING</div>
+              <div className="metric-label">No monthly subscription</div>
             </div>
           </div>
         </div>

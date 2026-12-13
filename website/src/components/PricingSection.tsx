@@ -58,8 +58,8 @@ export function PricingSection({
       <div className="container">
         <div className="section-head">
           <div>
-            <div className="eyebrow">07 — PRICING &amp; DOWNLOADS</div>
-            <h2 className="section-title">START FREE. OWN PRO FOR LIFE.</h2>
+            <div className="eyebrow">Pricing</div>
+            <h2 className="section-title">Start free. Pay once if you want Pro.</h2>
           </div>
 
           <div className="faq-tabs" role="group" aria-label="Target operating system">
@@ -86,13 +86,8 @@ export function PricingSection({
           {PRICING_TIERS.map((tier) => (
             <article
               key={tier.id}
-              className={`eng-box price-card ${tier.highlighted ? "is-highlighted" : ""}`}
+              className={`surface-card price-card ${tier.highlighted ? "is-highlighted" : ""}`}
             >
-              <span className="corner-tick tl" />
-              <span className="corner-tick tr" />
-              <span className="corner-tick bl" />
-              <span className="corner-tick br" />
-
               <div>
                 <div
                   style={{
@@ -104,23 +99,15 @@ export function PricingSection({
                 >
                   <span className="hud-tag">{tier.badge}</span>
                   <span className="kbd-chip">
-                    {osTab === "windows" ? "NSIS / MSI x64" : "UNIVERSAL DMG"}
+                    {osTab === "windows" ? "NSIS / MSI" : "Universal DMG"}
                   </span>
                 </div>
-                <h3
-                  className="display"
-                  style={{ margin: "14px 0 0", fontSize: 17, letterSpacing: "0.06em" }}
-                >
+                <h3 className="display" style={{ margin: "12px 0 0", fontSize: 18 }}>
                   {tier.name}
                 </h3>
-                <div className="price-amount tnum">
-                  {tier.price}
-                  {tier.originalPrice && (
-                    <span className="price-strike">{tier.originalPrice}</span>
-                  )}
-                </div>
+                <div className="price-amount tnum">{tier.price}</div>
                 <div className="price-cadence">{tier.cadence}</div>
-                <p style={{ margin: "14px 0 0", fontSize: 14, color: "var(--muted)" }}>
+                <p style={{ margin: "12px 0 0", fontSize: 14, color: "var(--muted)" }}>
                   {tier.description}
                 </p>
               </div>
@@ -147,6 +134,27 @@ export function PricingSection({
               </button>
             </article>
           ))}
+        </div>
+
+        <div className="maker-note">
+          <div style={{ maxWidth: 660 }}>
+            <strong style={{ display: "block", fontSize: 15, marginBottom: 4 }}>
+              Why Replacer is a one-time purchase — a note from nips
+            </strong>
+            <span style={{ fontSize: 13.5, color: "var(--muted)" }}>
+              I built Replacer because I got tired of paying monthly subscriptions just to fix
+              repeated typos in Discord, tickets, and email. Everything runs on your CPU, so it
+              doesn&apos;t cost me server bills — and you shouldn&apos;t have to rent your own
+              snippets.
+            </span>
+          </div>
+          <a
+            href="mailto:support@replacer.space"
+            className="btn-ghost"
+            style={{ height: 38, fontSize: 13 }}
+          >
+            Questions? support@replacer.space
+          </a>
         </div>
       </div>
 

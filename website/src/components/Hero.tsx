@@ -1,5 +1,4 @@
 import { motion } from "motion/react";
-import { useState } from "react";
 
 interface HeroProps {
   onOpenDownload: () => void;
@@ -7,161 +6,141 @@ interface HeroProps {
 }
 
 export function Hero({ onOpenDownload, onSelectPro }: HeroProps) {
-  const [copiedCmd, setCopiedCmd] = useState(false);
-
-  function copyQuickCmd() {
-    navigator.clipboard?.writeText("winget install Replacer.Replacer");
-    setCopiedCmd(true);
-    window.setTimeout(() => setCopiedCmd(false), 2200);
-  }
-
   return (
     <section id="top" className="hero">
       <div className="container hero-stage">
         <motion.div
-          className="promo-strip"
+          className="hero-kicker"
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.36, ease: [0.32, 0.72, 0, 1] }}
         >
-          <span className="promo-badge">FOUNDER DEAL · 35% OFF</span>
-          <span>
-            Get Pro Lifetime for <strong style={{ color: "#fff" }}>$19</strong>{" "}
-            <span style={{ textDecoration: "line-through", opacity: 0.6 }}>$29</span> · Or start Core Free
-          </span>
-        </motion.div>
-
-        <motion.div
-          className="hero-kicker"
-          style={{ textTransform: "none" }}
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4, ease: [0.32, 0.72, 0, 1] }}
-        >
           <span className="kicker-dot" />
-          <span>AUTOCORRECT + TEXT EXPANSION · 2.52 µs · 100% OFFLINE</span>
+          <span>Windows 11 &amp; macOS 13+ · Works completely offline</span>
         </motion.div>
 
         <motion.h1
           className="hero-h1"
-          initial={{ opacity: 0, y: 14 }}
+          initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.48, delay: 0.05, ease: [0.32, 0.72, 0, 1] }}
+          transition={{ duration: 0.44, delay: 0.04, ease: [0.32, 0.72, 0, 1] }}
         >
-          <span className="accent-word">AUTOCORRECT</span> EVERY TYPO. EXPAND EVERY MACRO.
+          Fix typos as you type.{" "}
+          <span className="accent-word">Expand snippets</span> anywhere.
         </motion.h1>
 
         <motion.p
           className="hero-sub"
-          initial={{ opacity: 0, y: 12 }}
+          initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.48, delay: 0.1, ease: [0.32, 0.72, 0, 1] }}
+          transition={{ duration: 0.44, delay: 0.08, ease: [0.32, 0.72, 0, 1] }}
         >
-          Instant SymSpell offline autocorrect, smart casing cleanup, case-adaptive text macros,
-          and a zero-focus caret suggestion pill across every Windows &amp; macOS app — built in
-          Rust by nips.
+          System-wide autocorrect, smart casing fixes, and text shortcuts for every app on your
+          computer. Built in Rust by nips — fast, local, and one payment instead of a subscription.
         </motion.p>
 
         <motion.div
           className="hero-actions"
-          initial={{ opacity: 0, y: 10 }}
+          initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.48, delay: 0.16, ease: [0.32, 0.72, 0, 1] }}
+          transition={{ duration: 0.44, delay: 0.12, ease: [0.32, 0.72, 0, 1] }}
         >
           <button type="button" className="btn-white" onClick={onOpenDownload}>
-            <span>Download Core Free</span>
-            <span className="mono" style={{ fontSize: 11, opacity: 0.7 }}>
+            <span>Download Free</span>
+            <span className="mono" style={{ fontSize: 11.5, opacity: 0.65 }}>
               v0.1.0
             </span>
           </button>
           <button type="button" className="btn-ghost" onClick={onSelectPro}>
-            Get Pro Lifetime — $19
+            Buy Pro — $19 once
           </button>
         </motion.div>
 
-        <div className="hero-cli-bar">
-          <span style={{ color: "var(--accent)" }}>$</span>
-          <span>Replacer_0.1.0_x64-setup.exe (3.50 MiB) · Universal DMG</span>
-          <button
-            type="button"
-            className="pg-chip-btn"
-            style={{ padding: "4px 10px" }}
-            onClick={copyQuickCmd}
-          >
-            {copiedCmd ? "Copied" : "Copy CLI"}
-          </button>
-        </div>
-
         <div className="hero-guarantees">
-          <span>✓ Free Forever Core</span>
-          <span>✓ No Account or Credit Card</span>
-          <span>✓ 30-Day Money-Back Guarantee</span>
-          <span>✓ Windows 11 &amp; macOS 13+</span>
+          <span>Windows (.exe / .msi · 3.64 MiB)</span>
+          <span>·</span>
+          <span>macOS Universal (.dmg · 9.39 MiB)</span>
+          <span>·</span>
+          <span>No account required</span>
         </div>
 
         <motion.div
-          className="hero-deck"
-          initial={{ opacity: 0, y: 20 }}
+          className="hero-preview-shell"
+          initial={{ opacity: 0, y: 18 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.55, delay: 0.22, ease: [0.32, 0.72, 0, 1] }}
+          transition={{ duration: 0.5, delay: 0.16, ease: [0.32, 0.72, 0, 1] }}
         >
-          <article className="hero-card left">
-            <div className="hud-tag">01 // SYMSPELL AUTOCORRECT</div>
-            <div className="hero-card-title">Instant spelling &amp; casing cleanup</div>
-            <p style={{ margin: 0, fontSize: 13, color: "var(--muted)" }}>
-              Fixes typos with Conservative, Balanced, or Bold aggressiveness plus &quot;i&quot;,
-              double-caps, and Caps Lock inversion.
-            </p>
-            <div className="hero-card-code">
-              <span>definately</span>
-              <span className="hero-card-arrow">-&gt;</span>
-              <span style={{ color: "var(--text)" }}>definitely</span>
-              <br />
-              <span>hELLO / THis</span>
-              <span className="hero-card-arrow">-&gt;</span>
-              <span style={{ color: "var(--text)" }}>Hello / This</span>
+          <div className="hero-preview-bar">
+            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+              <span className="win-dots" aria-hidden="true">
+                <span />
+                <span />
+                <span />
+              </span>
+              <span>Slack · #general</span>
             </div>
-          </article>
+            <span className="mono" style={{ fontSize: 11.5 }}>
+              Pause anytime: Ctrl+Alt+A
+            </span>
+          </div>
 
-          <article className="hero-card center">
-            <div className="hud-tag">02 // ZERO-FOCUS CARET PILL</div>
-            <div className="hero-card-title">Live predictions at your cursor</div>
-            <p style={{ margin: 0, fontSize: 13, color: "var(--muted)" }}>
-              Borderless UIA &amp; AX caret pill never steals window focus. Accept picks cleanly
-              with Tab or Alt+1..3.
-            </p>
-            <div className="mini-pill">
-              <span className="mini-pill-chip top">
-                <span>definitely</span>
-                <span className="kbd-chip">Tab</span>
-              </span>
-              <span className="mini-pill-chip">
-                <span>default</span>
-                <span className="kbd-chip">Alt+2</span>
-              </span>
-              <span className="mini-pill-chip">
-                <span>define</span>
-                <span className="kbd-chip">Alt+3</span>
-              </span>
-            </div>
-          </article>
+          <div className="hero-preview-body">
+            <div className="hero-composer-box">
+              <div>
+                <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 8 }}>
+                  While typing normally across any app:
+                </div>
+                <div className="hero-composer-line">
+                  <span className="hero-fixed-chip">This</span> release is{" "}
+                  <span className="hero-fixed-chip">definitely</span> ready —{" "}
+                  <span className="hero-fixed-chip">on my way</span> to send the build now
+                </div>
+                <div
+                  className="mono"
+                  style={{ marginTop: 10, fontSize: 12, color: "var(--muted)" }}
+                >
+                  Typed: <span style={{ opacity: 0.8 }}>THis</span> ·{" "}
+                  <span style={{ opacity: 0.8 }}>definately</span> ·{" "}
+                  <span style={{ opacity: 0.8 }}>omw + Space</span>
+                </div>
+              </div>
 
-          <article className="hero-card right">
-            <div className="hud-tag">03 // MACROS + WORD GUARD</div>
-            <div className="hero-card-title">Adaptive macros &amp; instant undo</div>
-            <p style={{ margin: 0, fontSize: 13, color: "var(--muted)" }}>
-              Matches omw / Omw / OMW with dates &amp; cursors, and Backspace twice teaches Word
-              Guard your slang.
-            </p>
-            <div className="hero-card-code">
-              <span>omw + Space</span>
-              <span className="hero-card-arrow">-&gt;</span>
-              <span style={{ color: "var(--text)" }}>on my way</span>
-              <br />
-              <span>HTTP crates: 0 · Hook:</span>
-              <span className="hero-card-arrow">2.52 µs</span>
+              <div>
+                <div style={{ fontSize: 11.5, color: "var(--muted)", marginBottom: 6 }}>
+                  Caret suggestion pill (never steals focus)
+                </div>
+                <div className="mini-pill">
+                  <span className="mini-pill-chip top">
+                    <span>tomorrow</span>
+                    <span className="kbd-chip">Tab</span>
+                  </span>
+                  <span className="mini-pill-chip">
+                    <span>tonight</span>
+                    <span className="kbd-chip">Alt+2</span>
+                  </span>
+                  <span className="mini-pill-chip">
+                    <span>today</span>
+                    <span className="kbd-chip">Alt+3</span>
+                  </span>
+                </div>
+              </div>
             </div>
-          </article>
+
+            <div className="hero-notes-stack">
+              <div className="hero-note-item">
+                <strong>Offline SymSpell autocorrect</strong>
+                <span>Fixes spelling, standalone &quot;i&quot;, double caps, and punctuation spacing.</span>
+              </div>
+              <div className="hero-note-item">
+                <strong>Dynamic text snippets</strong>
+                <span>Adapts case automatically with &#123;date&#125;, &#123;&#123;cursor&#125;&#125;, and fast paste.</span>
+              </div>
+              <div className="hero-note-item">
+                <strong>Undo &amp; learn in 2 seconds</strong>
+                <span>Press Backspace right after a fix to revert; twice teaches Word Guard.</span>
+              </div>
+            </div>
+          </div>
         </motion.div>
       </div>
     </section>

@@ -232,8 +232,8 @@ export function LivePlayground({ palette, onPaletteChange }: LivePlaygroundProps
       <div className="container">
         <div className="section-head">
           <div>
-            <div className="eyebrow">03 — INTERACTIVE SANDBOX</div>
-            <h2 className="section-title">TEST AUTOCORRECT &amp; MACROS LIVE</h2>
+            <div className="eyebrow">Interactive preview</div>
+            <h2 className="section-title">Try it right in the browser</h2>
           </div>
           <p className="section-sub">
             Try spelling fixes (<span className="mono">definately</span>,{" "}
@@ -244,11 +244,7 @@ export function LivePlayground({ palette, onPaletteChange }: LivePlaygroundProps
         </div>
 
         <div className="playground-grid">
-          <div className="eng-box is-active playground-editor">
-            <span className="corner-tick tl" />
-            <span className="corner-tick tr" />
-            <span className="corner-tick bl" />
-            <span className="corner-tick br" />
+          <div className="surface-card playground-editor">
 
             <div className="pg-toolbar">
               <div className="pg-presets">
@@ -351,13 +347,9 @@ export function LivePlayground({ palette, onPaletteChange }: LivePlaygroundProps
             </div>
           </div>
 
-          <aside className="eng-box pg-sidebar">
-            <span className="corner-tick tl" />
-            <span className="corner-tick tr" />
-            <span className="corner-tick bl" />
-            <span className="corner-tick br" />
+          <aside className="surface-card pg-sidebar">
             <div>
-              <div className="hud-tag">CLICK TO TEST TYPOS &amp; MACROS</div>
+              <div className="hud-tag">Quick samples</div>
               <p style={{ margin: "6px 0 0", fontSize: 13, color: "var(--muted)" }}>
                 Fire an autocorrect typo or macro trigger below, or press Backspace right after any
                 fix to revert.

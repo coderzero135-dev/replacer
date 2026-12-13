@@ -15,22 +15,19 @@ export function FooterCta({ onOpenDownload, onSelectPro }: FooterCtaProps) {
       <div className="container">
         <div className="footer-top">
           <div>
-            <h2 className="display" style={{ margin: 0, fontSize: 22, lineHeight: 1.35 }}>
-              STOP FIXING TYPOS BY HAND.
-              <br />
-              OWN YOUR WORKFLOW.
+            <h2 className="display" style={{ margin: 0, fontSize: 24, lineHeight: 1.25 }}>
+              Stop fixing the same typos by hand.
             </h2>
-            <p style={{ margin: "12px 0 20px", color: "var(--muted)", fontSize: 14 }}>
-              Offline autocorrect + macro expansion engineered in Rust &amp; Tauri 2 by{" "}
-              <strong style={{ color: "var(--text)" }}>nips</strong>. Instant setup on Windows 11
-              and macOS 13+.
+            <p style={{ margin: "10px 0 20px", color: "var(--muted)", fontSize: 14 }}>
+              Built in Rust &amp; Tauri 2 by <strong style={{ color: "var(--text)" }}>nips</strong>
+              . Works offline on Windows 11 and macOS 13+.
             </p>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
               <button type="button" className="btn-white" onClick={onOpenDownload}>
-                Download Core Free &gt;&gt;
+                Download Free
               </button>
               <button type="button" className="btn-ghost" onClick={onSelectPro}>
-                Pro License $19
+                Buy Pro — $19
               </button>
             </div>
           </div>
@@ -71,7 +68,7 @@ export function FooterCta({ onOpenDownload, onSelectPro }: FooterCtaProps) {
                   }}
                   onClick={() => setLegalDoc(LEGAL_DOCS.privacy)}
                 >
-                  Privacy Policy (Air-Gapped)
+                  Privacy Policy
                 </button>
               </li>
               <li>
@@ -105,7 +102,7 @@ export function FooterCta({ onOpenDownload, onSelectPro }: FooterCtaProps) {
                 </button>
               </li>
               <li>
-                <a href="#architecture">Zero HTTP Crates Proof</a>
+                <a href="#architecture">Offline Architecture</a>
               </li>
             </ul>
           </div>
@@ -134,53 +131,9 @@ export function FooterCta({ onOpenDownload, onSelectPro }: FooterCtaProps) {
           </div>
         </div>
 
-        <div className="footer-wordmark-wrap">
-          <div className="footer-giant-word">REPLACER</div>
-
-          <svg
-            width="160"
-            height="86"
-            viewBox="0 0 160 86"
-            fill="none"
-            aria-hidden="true"
-            style={{ opacity: 0.72, flex: "none" }}
-          >
-            <path
-              d="M12 30 L34 12 H146 L124 30 Z"
-              stroke="var(--accent)"
-              strokeWidth="1.2"
-              fill="rgba(255,255,255,0.03)"
-            />
-            <rect
-              x="12"
-              y="30"
-              width="112"
-              height="44"
-              rx="6"
-              stroke="rgba(255,255,255,0.28)"
-              strokeWidth="1.2"
-              fill="rgba(18,18,20,0.86)"
-            />
-            <path
-              d="M124 30 L146 12 V56 L124 74 Z"
-              stroke="rgba(255,255,255,0.22)"
-              strokeWidth="1.2"
-              fill="rgba(255,255,255,0.02)"
-            />
-            <text
-              x="68"
-              y="56"
-              textAnchor="middle"
-              fill="var(--accent)"
-              fontSize="11"
-              fontFamily="JetBrains Mono, monospace"
-              letterSpacing="2"
-            >
-              SPACE
-            </text>
-          </svg>
-
-          <div className="footer-stamp">© 2026 NIPS · REPLACER</div>
+        <div className="footer-bottom">
+          <span>© 2026 nips · Replacer (replacer.space)</span>
+          <span>Windows 11 &amp; macOS 13+ · Offline desktop utility</span>
         </div>
       </div>
 
