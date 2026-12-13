@@ -39,7 +39,9 @@ export function PricingSection({
           ? "Replacer_0.1.0_x64-setup.exe"
           : "Replacer_0.1.0_universal.dmg";
       navigator.clipboard?.writeText(targetName);
-      setActionMsg(`Installer ready (${targetName}) — point this button to your GitHub Release URL before publishing.`);
+      setActionMsg(
+        `Copied installer filename (${targetName}). Direct CDN download links go live as soon as public release hosting is attached.`
+      );
       return;
     }
     if (!buyerEmail.includes("@")) {
@@ -47,7 +49,7 @@ export function PricingSection({
       return;
     }
     setActionMsg(
-      `Ready for checkout (${openModalTier.price}) for ${buyerEmail}. Attach your Stripe or LemonSqueezy checkout link to process live payments.`
+      `Reserved ${openModalTier.name} (${openModalTier.price}) for ${buyerEmail}. Email support@replacer.space with this address for direct offline RPL1 key checkout.`
     );
   }
 
@@ -203,12 +205,12 @@ export function PricingSection({
               <div className="hero-card-code" style={{ marginTop: 16 }}>
                 {osTab === "windows" ? (
                   <>
-                    <div>Installer (NSIS): Replacer_0.1.0_x64-setup.exe (3.50 MiB)</div>
-                    <div>Enterprise MSI: Replacer_0.1.0_x64_en-US.msi (5.01 MiB)</div>
+                    <div>Installer (NSIS): Replacer_0.1.0_x64-setup.exe (3.64 MiB)</div>
+                    <div>Enterprise MSI: Replacer_0.1.0_x64_en-US.msi (5.55 MiB)</div>
                   </>
                 ) : (
                   <>
-                    <div>Apple Silicon &amp; Intel: Replacer_0.1.0_universal.dmg</div>
+                    <div>Apple Silicon &amp; Intel: Replacer_0.1.0_universal.dmg (9.39 MiB)</div>
                     <div>Guided Onboarding: Accessibility + Input Monitoring check</div>
                   </>
                 )}
