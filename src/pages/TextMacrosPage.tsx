@@ -20,6 +20,7 @@ export function TextMacrosPage() {
   const upsertMacro = useReplacerStore((s) => s.upsertMacro);
   const deleteMacro = useReplacerStore((s) => s.deleteMacro);
   const previewMacro = useReplacerStore((s) => s.previewMacro);
+  const license = useReplacerStore((s) => s.license);
   const pushToast = useReplacerStore((s) => s.pushToast);
 
   const [search, setSearch] = useState("");
@@ -193,9 +194,16 @@ export function TextMacrosPage() {
             Type a short trigger to expand snippets with case adaptation, variables, and caret placement.
           </p>
         </div>
-        <button type="button" className="btn primary" onClick={startNewMacro}>
-          + New macro
-        </button>
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          {!license.active && (
+            <span className="badge tnum" title="Core Free tier includes 20 custom macros">
+              {macros.length} / 20 free
+            </span>
+          )}
+          <button type="button" className="btn primary" onClick={startNewMacro}>
+            + New macro
+          </button>
+        </div>
       </header>
 
       <div className="macro-split">

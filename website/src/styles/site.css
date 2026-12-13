@@ -209,11 +209,11 @@ a {
 .nav-brand-icon {
   width: 28px;
   height: 28px;
-  border-radius: 8px;
+  border-radius: 7px;
+  overflow: hidden;
   display: grid;
   place-items: center;
-  border: 1px solid var(--line-bright);
-  background: var(--bg-card);
+  flex: none;
 }
 
 .nav-brand-word {

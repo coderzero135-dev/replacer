@@ -9,6 +9,7 @@ export function AppRulesPage() {
   const rules = useReplacerStore((s) => s.appRules);
   const upsertAppRule = useReplacerStore((s) => s.upsertAppRule);
   const deleteAppRule = useReplacerStore((s) => s.deleteAppRule);
+  const license = useReplacerStore((s) => s.license);
   const pushToast = useReplacerStore((s) => s.pushToast);
 
   const [appIdInput, setAppIdInput] = useState("");
@@ -34,6 +35,11 @@ export function AppRulesPage() {
             Override expansion and autocorrect behavior per executable or bundle identifier.
           </p>
         </div>
+        {!license.active && (
+          <span className="badge tnum" title="Core Free tier includes 2 per-app rules">
+            {rules.length} / 2 free rules
+          </span>
+        )}
       </header>
 
       <form className="inline-add-bar" onSubmit={(e) => void handleAdd(e)}>

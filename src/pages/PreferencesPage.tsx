@@ -76,7 +76,10 @@ export function PreferencesPage() {
                     style={{ background: p.color }}
                     aria-hidden="true"
                   />
-                  <span>{p.label}</span>
+                  <span>
+                    {p.label}
+                    {!license.active && p.id !== "emerald" ? " · Pro" : ""}
+                  </span>
                 </button>
               ))}
             </div>
@@ -225,9 +228,22 @@ export function PreferencesPage() {
           title="Check for updates"
           description={`Running v0.1.0 (Build ${license.build_date}). Opens releases in your browser with zero background network calls.`}
           control={
-            <button type="button" className="btn" onClick={() => void handleCheckUpdates()}>
-              Open releases page
-            </button>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              {!license.active && (
+                <button
+                  type="button"
+                  className="btn primary"
+                  onClick={() =>
+                    window.open("https://replacer.space/#pricing", "_blank", "noopener")
+                  }
+                >
+                  Get Pro — $19
+                </button>
+              )}
+              <button type="button" className="btn" onClick={() => void handleCheckUpdates()}>
+                Open releases page
+              </button>
+            </div>
           }
         />
       </SettingsSection>

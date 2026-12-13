@@ -58,9 +58,7 @@ export function Hero({ onOpenDownload, onSelectPro }: HeroProps) {
 
         <div className="hero-guarantees">
           <span>Windows (.exe / .msi · 3.64 MiB)</span>
-          <span>·</span>
           <span>macOS Universal (.dmg · 9.39 MiB)</span>
-          <span>·</span>
           <span>No account required</span>
         </div>
 

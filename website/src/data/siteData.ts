@@ -273,10 +273,10 @@ export const PRICING_TIERS: PricingTier[] = [
     cta: "Download Free",
     features: [
       "SymSpell autocorrect & casing cleanup across all apps",
-      "Local text snippets with case adaptation",
+      "Up to 20 custom macros + 2 per-app rules",
       "Non-focus Caret Pill with Tab & Alt+1..3",
       "Password field protection & AltGr safety",
-      "JSON backup & Espanso YAML import",
+      "Emerald dark/light theme & JSON backup",
     ],
   },
   {
@@ -289,10 +289,10 @@ export const PRICING_TIERS: PricingTier[] = [
     cta: "Buy Pro — $19",
     highlighted: true,
     features: [
-      "Everything in Core Free for Windows 11 & macOS 13+",
-      "Per-app automation profiles (On / Suggest only / Off)",
-      "Date math {{date+3d}}, {{cursor}}, & prompt variables",
-      "Collective fast paste for multi-paragraph templates",
+      "Unlimited text macros & unlimited per-app rules",
+      "Midnight & Ember palettes across app and caret pill",
+      "Espanso YAML bulk migration + JSON backup/restore",
+      "Dynamic variables, date math, & multi-line fast paste",
       "v1.x updates & direct support from nips",
     ],
   },

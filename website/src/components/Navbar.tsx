@@ -53,18 +53,15 @@ export function Navbar({ palette, onPaletteChange, onOpenDownload }: NavbarProps
 
         <a className="nav-brand" href="#top" aria-label="Replacer home">
           <span className="nav-brand-icon" aria-hidden="true">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-              <path
-                d="M6 19V5h7.2a4.3 4.3 0 0 1 0 8.6H6m6.2 0L18 19"
-                stroke="var(--accent)"
-                strokeWidth="2.4"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
+            <img
+              src="/replacer-icon.png"
+              alt=""
+              width={28}
+              height={28}
+              style={{ width: "100%", height: "100%", objectFit: "cover", borderRadius: 7 }}
+            />
           </span>
           <span className="nav-brand-word">Replacer</span>
-          <span className="nav-creator-tag">by nips</span>
         </a>
 
         <div className="nav-right">

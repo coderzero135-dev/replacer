@@ -9,6 +9,8 @@ export function BackupImportPage() {
   const exportBackupJson = useReplacerStore((s) => s.exportBackupJson);
   const importBackupJson = useReplacerStore((s) => s.importBackupJson);
   const importEspansoYaml = useReplacerStore((s) => s.importEspansoYaml);
+  const license = useReplacerStore((s) => s.license);
+  const setActivePage = useReplacerStore((s) => s.setActivePage);
   const pushToast = useReplacerStore((s) => s.pushToast);
 
   const [exportedJson, setExportedJson] = useState("");
@@ -48,6 +50,14 @@ export function BackupImportPage() {
   }
 
   async function handleImportEspanso() {
+    if (!license.active) {
+      pushToast({
+        message: "Espanso YAML import is included with Replacer Pro ($19 once).",
+        actionLabel: "Activate",
+        onAction: () => setActivePage("preferences"),
+      });
+      return;
+    }
     if (!espansoYamlText.trim()) return;
     const report = await importEspansoYaml(espansoYamlText);
     if (report) {
@@ -144,7 +154,13 @@ export function BackupImportPage() {
         </div>
       </SettingsSection>
 
-      <SettingsSection caption="One-way import from Espanso YAML">
+      <SettingsSection
+        caption={
+          license.active
+            ? "One-way import from Espanso YAML"
+            : "One-way import from Espanso YAML (Pro)"
+        }
+      >
         <div style={{ padding: "12px 16px", display: "flex", flexDirection: "column", gap: 10 }}>
           <input
             type="file"

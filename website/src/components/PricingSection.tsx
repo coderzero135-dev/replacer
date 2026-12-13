@@ -7,6 +7,14 @@ interface PricingSectionProps {
   onClearExternalAction: () => void;
 }
 
+const DOWNLOAD_BASE =
+  "https://github.com/coderzero135-dev/replacer-downloads/releases/latest/download";
+
+const CHECKOUT_URLS: Record<"pro" | "team", string> = {
+  pro: import.meta.env.VITE_CHECKOUT_PRO_URL ?? "",
+  team: import.meta.env.VITE_CHECKOUT_TEAM_URL ?? "",
+};
+
 export function PricingSection({
   externalAction,
   onClearExternalAction,
@@ -38,18 +46,30 @@ export function PricingSection({
         osTab === "windows"
           ? "Replacer_0.1.0_x64-setup.exe"
           : "Replacer_0.1.0_universal.dmg";
-      navigator.clipboard?.writeText(targetName);
-      setActionMsg(
-        `Copied installer filename (${targetName}). Direct CDN download links go live as soon as public release hosting is attached.`
-      );
+      const downloadUrl = `${DOWNLOAD_BASE}/${targetName}`;
+      window.open(downloadUrl, "_blank", "noopener,noreferrer");
+      setActionMsg(`Starting download: ${targetName}`);
       return;
     }
     if (!buyerEmail.includes("@")) {
       setActionMsg("Enter a valid email address for offline license key delivery.");
       return;
     }
+    const checkoutBase = CHECKOUT_URLS[openModalTier.id];
+    if (checkoutBase) {
+      const sep = checkoutBase.includes("?") ? "&" : "?";
+      const url = `${checkoutBase}${sep}checkout[email]=${encodeURIComponent(buyerEmail)}`;
+      window.open(url, "_blank", "noopener,noreferrer");
+      setActionMsg(`Opening checkout for ${buyerEmail}...`);
+      return;
+    }
+    const subject = encodeURIComponent(`Replacer ${openModalTier.name} License (${openModalTier.price})`);
+    const body = encodeURIComponent(
+      `Hi nips,\n\nI'd like to purchase ${openModalTier.name} (${openModalTier.price}) for:\nEmail: ${buyerEmail}\nOS: ${osTab}\n`
+    );
+    window.location.href = `mailto:support@replacer.space?subject=${subject}&body=${body}`;
     setActionMsg(
-      `Reserved ${openModalTier.name} (${openModalTier.price}) for ${buyerEmail}. Email support@replacer.space with this address for direct offline RPL1 key checkout.`
+      `Prepared license request for ${buyerEmail} via support@replacer.space.`
     );
   }
 
@@ -268,11 +288,23 @@ export function PricingSection({
                     justifyContent: "space-between",
                   }}
                 >
-                  <button type="submit" className="btn-white">
-                    {openModalTier.id === "free"
-                      ? `Prepare ${osTab === "windows" ? "Windows" : "macOS"} Download`
-                      : `Continue to ${openModalTier.price} Checkout`}
-                  </button>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                    <button type="submit" className="btn-white">
+                      {openModalTier.id === "free"
+                        ? `Download ${osTab === "windows" ? "Windows (.exe)" : "macOS (.dmg)"}`
+                        : `Continue to ${openModalTier.price} Checkout`}
+                    </button>
+                    {openModalTier.id === "free" && osTab === "windows" && (
+                      <a
+                        className="btn-ghost"
+                        href={`${DOWNLOAD_BASE}/Replacer_0.1.0_x64_en-US.msi`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        Enterprise .msi
+                      </a>
+                    )}
+                  </div>
                   <button type="button" className="btn-ghost" onClick={closeModal}>
                     Cancel
                   </button>

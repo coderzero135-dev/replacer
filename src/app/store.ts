@@ -98,6 +98,10 @@ export const EMPTY_LICENSE_STATUS: LicenseStatus = {
   error: null,
 };
 
+export function isTauriRuntime(): boolean {
+  return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+}
+
 export async function invokeSafe<T>(
   command: string,
   args?: Record<string, unknown>
@@ -107,6 +111,10 @@ export async function invokeSafe<T>(
   } catch {
     return null;
   }
+}
+
+function errorMessage(err: unknown): string {
+  return typeof err === "string" ? err : err instanceof Error ? err.message : String(err);
 }
 
 interface ReplacerStore {
@@ -237,11 +245,20 @@ export const useReplacerStore = create<ReplacerStore>((set, get) => ({
   },
 
   saveSettings: async (next) => {
-    set({ settings: next });
-    const persisted = await invokeSafe<AppSettings>("update_settings", { settings: next });
-    if (persisted) {
-      set({ settings: persisted });
+    if (isTauriRuntime()) {
+      try {
+        const persisted = await invoke<AppSettings>("update_settings", { settings: next });
+        set({ settings: persisted });
+      } catch (err) {
+        get().pushToast({
+          message: errorMessage(err),
+          actionLabel: "License",
+          onAction: () => get().setActivePage("preferences"),
+        });
+      }
+      return;
     }
+    set({ settings: next });
   },
 
   setPalette: async (palette) => {
@@ -272,11 +289,20 @@ export const useReplacerStore = create<ReplacerStore>((set, get) => ({
   },
 
   upsertMacro: async (input) => {
-    const saved = await invokeSafe<MacroRow>("upsert_macro", { input });
-    if (saved) {
-      await get().loadMacros();
-      await get().refreshOverviewAndDiagnostics();
-      return saved;
+    if (isTauriRuntime()) {
+      try {
+        const saved = await invoke<MacroRow>("upsert_macro", { input });
+        await get().loadMacros();
+        await get().refreshOverviewAndDiagnostics();
+        return saved;
+      } catch (err) {
+        get().pushToast({
+          message: errorMessage(err),
+          actionLabel: "Upgrade",
+          onAction: () => get().setActivePage("preferences"),
+        });
+        return null;
+      }
     }
     // Browser preview fallback
     const now = Math.floor(Date.now() / 1000);
@@ -375,11 +401,20 @@ export const useReplacerStore = create<ReplacerStore>((set, get) => ({
   upsertAppRule: async (appId, mode) => {
     const clean = appId.trim().toLowerCase();
     if (!clean) return null;
-    const saved = await invokeSafe<AppRuleRow>("upsert_app_rule", { appId: clean, mode });
-    if (saved) {
-      await get().loadAppRules();
-      await get().refreshOverviewAndDiagnostics();
-      return saved;
+    if (isTauriRuntime()) {
+      try {
+        const saved = await invoke<AppRuleRow>("upsert_app_rule", { appId: clean, mode });
+        await get().loadAppRules();
+        await get().refreshOverviewAndDiagnostics();
+        return saved;
+      } catch (err) {
+        get().pushToast({
+          message: errorMessage(err),
+          actionLabel: "Upgrade",
+          onAction: () => get().setActivePage("preferences"),
+        });
+        return null;
+      }
     }
     const local: AppRuleRow = { id: Date.now(), app_id: clean, mode };
     set((s) => ({
@@ -436,9 +471,21 @@ export const useReplacerStore = create<ReplacerStore>((set, get) => ({
   },
 
   importEspansoYaml: async (yamlStr) => {
-    const rep = await invokeSafe<ImportReport>("import_espanso_yaml_cmd", { yamlStr });
-    if (rep) await get().bootstrap();
-    return rep;
+    if (isTauriRuntime()) {
+      try {
+        const rep = await invoke<ImportReport>("import_espanso_yaml_cmd", { yamlStr });
+        await get().bootstrap();
+        return rep;
+      } catch (err) {
+        get().pushToast({
+          message: errorMessage(err),
+          actionLabel: "Upgrade",
+          onAction: () => get().setActivePage("preferences"),
+        });
+        return null;
+      }
+    }
+    return null;
   },
 
   activateLicense: async (key) => {

@@ -14,7 +14,7 @@ use replacer_engine::sink::{AppRuleMode, FixKind};
 use replacer_storage::{
     export_backup_json, import_backup_json, import_espanso_yaml, now_unix_secs, AppRuleRow,
     AppSettings, DiagnosticsInfo, FixRow, ImportReport, LicenseStatus, MacroRow, OverviewStats,
-    Storage, SuggestionStats, UpsertMacroInput, WordGuardRow,
+    Storage, SuggestionStats, ThemePalette, UpsertMacroInput, WordGuardRow,
 };
 use serde::{Deserialize, Serialize};
 use tauri::{Emitter, State};
@@ -163,12 +163,30 @@ pub fn get_settings(state: State<'_, AppState>) -> Result<AppSettings, String> {
     storage.get_settings().map_err(|e| e.to_string())
 }
 
+const FREE_MACRO_LIMIT: usize = 20;
+const FREE_APP_RULE_LIMIT: usize = 2;
+
 #[tauri::command]
 pub fn update_settings(
     app: tauri::AppHandle,
     state: State<'_, AppState>,
     settings: AppSettings,
 ) -> Result<AppSettings, String> {
+    {
+        let storage = lock_storage(&state)?;
+        if settings.palette != ThemePalette::Emerald {
+            let license = storage.get_license_status().map_err(|e| e.to_string())?;
+            if !license.active {
+                return Err(
+                    "Midnight and Ember palettes are included with Replacer Pro ($19 once). Activate your key in Preferences."
+                        .to_string(),
+                );
+            }
+        }
+        storage
+            .update_settings(&settings)
+            .map_err(|e| e.to_string())?;
+    }
     state.paused.store(settings.paused, Ordering::Release);
     #[cfg(windows)]
     {
@@ -179,12 +197,6 @@ pub fn update_settings(
     {
         state.push_mac_control(MacEngineControl::SetPaused(settings.paused));
         state.push_mac_control(MacEngineControl::UpdateConfig(settings.engine.clone()));
-    }
-    {
-        let storage = lock_storage(&state)?;
-        storage
-            .update_settings(&settings)
-            .map_err(|e| e.to_string())?;
     }
     let _ = app.emit("replacer://settings-changed", &settings);
     crate::tray::refresh_tray_menu(&app);
@@ -272,6 +284,21 @@ pub fn upsert_macro(
     input: UpsertMacroInput,
 ) -> Result<MacroRow, String> {
     let storage = lock_storage(&state)?;
+    if input.id.is_none() {
+        let license = storage.get_license_status().map_err(|e| e.to_string())?;
+        if !license.active {
+            let existing = storage.list_macros(None, None).map_err(|e| e.to_string())?;
+            let clean_trig = input.trigger.trim();
+            let updates_existing = existing
+                .iter()
+                .any(|m| m.trigger.eq_ignore_ascii_case(clean_trig));
+            if !updates_existing && existing.len() >= FREE_MACRO_LIMIT {
+                return Err(format!(
+                    "Core Free includes up to {FREE_MACRO_LIMIT} macros. Activate Pro ($19 once) in Preferences for unlimited macros."
+                ));
+            }
+        }
+    }
     let row = storage.upsert_macro(&input).map_err(|e| e.to_string())?;
     state.sync_macros_from_db(&storage);
     Ok(row)
@@ -378,6 +405,17 @@ pub fn upsert_app_rule(
     mode: AppRuleMode,
 ) -> Result<AppRuleRow, String> {
     let storage = lock_storage(&state)?;
+    let license = storage.get_license_status().map_err(|e| e.to_string())?;
+    if !license.active {
+        let existing = storage.list_app_rules().map_err(|e| e.to_string())?;
+        let clean = app_id.trim().to_lowercase();
+        let updates_existing = existing.iter().any(|r| r.app_id == clean);
+        if !updates_existing && existing.len() >= FREE_APP_RULE_LIMIT {
+            return Err(format!(
+                "Core Free includes up to {FREE_APP_RULE_LIMIT} per-app rules. Activate Pro ($19 once) in Preferences for unlimited rules."
+            ));
+        }
+    }
     let row = storage
         .upsert_app_rule(&app_id, mode)
         .map_err(|e| e.to_string())?;
@@ -486,6 +524,13 @@ pub fn import_espanso_yaml_cmd(
     yaml_str: String,
 ) -> Result<ImportReport, String> {
     let mut storage = lock_storage(&state)?;
+    let license = storage.get_license_status().map_err(|e| e.to_string())?;
+    if !license.active {
+        return Err(
+            "Espanso YAML import is included with Replacer Pro ($19 once). Activate your key in Preferences."
+                .to_string(),
+        );
+    }
     let report = import_espanso_yaml(&mut storage, &yaml_str).map_err(|e| e.to_string())?;
     state.sync_macros_from_db(&storage);
     Ok(report)
