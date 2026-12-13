@@ -41,7 +41,7 @@ export function PreferencesPage() {
     if (opened) {
       pushToast({ message: "Opened releases page in your default browser." });
     } else {
-      window.open("https://github.com/coderzero135-dev/replacer/releases?current=0.1.0", "_blank", "noopener");
+      window.open("https://replacer.space/#pricing?current=0.1.0", "_blank", "noopener");
     }
   }
 

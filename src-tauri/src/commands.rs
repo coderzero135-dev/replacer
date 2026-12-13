@@ -570,7 +570,7 @@ pub fn deactivate_license(state: State<'_, AppState>) -> Result<LicenseStatus, S
     storage.get_license_status().map_err(|e| e.to_string())
 }
 
-const RELEASES_URL: &str = "https://github.com/coderzero135-dev/replacer/releases";
+const RELEASES_URL: &str = "https://replacer.space/#pricing";
 
 #[tauri::command]
 pub fn open_updates_page() -> Result<String, String> {

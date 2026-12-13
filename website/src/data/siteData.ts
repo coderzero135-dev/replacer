@@ -441,7 +441,7 @@ export const LEGAL_DOCS: Record<"privacy" | "terms" | "refund", LegalDocSpec> = 
     points: [
       "Full 30-Day Window: If Pro Lifetime or Team 5-Pack does not fit your workflow on Windows 11 or macOS 13+, request a full refund within 30 days of purchase.",
       "Core Free Always Works Offline: Your exported JSON macros and local backups remain yours forever even if you downgrade.",
-      "Direct Creator Support: Contact support@replacer.app with your order ID for priority troubleshooting or refund processing.",
+      "Direct Creator Support: Contact support@replacer.space with your order ID for priority troubleshooting or refund processing.",
     ],
   },
 };

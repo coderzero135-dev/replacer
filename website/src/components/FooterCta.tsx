@@ -117,7 +117,7 @@ export function FooterCta({ onOpenDownload, onSelectPro }: FooterCtaProps) {
                 <a href="#faq">General &amp; Technical FAQ</a>
               </li>
               <li>
-                <a href="mailto:support@replacer.app">support@replacer.app</a>
+                <a href="mailto:support@replacer.space">support@replacer.space</a>
               </li>
               <li>
                 <a href="#pricing">Windows NSIS / MSI</a>

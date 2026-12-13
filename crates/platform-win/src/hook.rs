@@ -1,18 +1,27 @@
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+#[cfg(windows)]
+use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, AtomicU32};
 use std::sync::Arc;
+#[cfg(windows)]
 use std::thread::{self, JoinHandle};
 
-use crossbeam_channel::{bounded, Receiver, Sender};
+#[cfg(windows)]
+use crossbeam_channel::Sender;
+use crossbeam_channel::{bounded, Receiver};
 
+#[cfg(windows)]
 use crate::altgr::{
     is_altgr_chord, layout_supports_altgr, should_trigger_pause_shortcut, KeyboardModifiers,
 };
 use crate::error::WinPlatformError;
+use crate::events::{HookMessage, VK_A_U32};
+#[cfg(windows)]
 use crate::events::{
-    HookMessage, SELF_INJECTED_EXTRA_INFO, VK_1_U32, VK_2_U32, VK_3_U32, VK_A_U32, VK_BACK_U32,
-    VK_CONTROL_U32, VK_LCONTROL_U32, VK_LMENU_U32, VK_LSHIFT_U32, VK_LWIN_U32, VK_MENU_U32,
-    VK_RCONTROL_U32, VK_RMENU_U32, VK_RSHIFT_U32, VK_RWIN_U32, VK_SHIFT_U32, VK_TAB_U32,
+    SELF_INJECTED_EXTRA_INFO, VK_1_U32, VK_2_U32, VK_3_U32, VK_BACK_U32, VK_CONTROL_U32,
+    VK_LCONTROL_U32, VK_LMENU_U32, VK_LSHIFT_U32, VK_LWIN_U32, VK_MENU_U32, VK_RCONTROL_U32,
+    VK_RMENU_U32, VK_RSHIFT_U32, VK_RWIN_U32, VK_SHIFT_U32, VK_TAB_U32,
 };
+#[cfg(windows)]
 use crate::uia::{foreground_hkl_raw, translate_vk_to_chars};
 
 pub const HOOK_CHANNEL_CAPACITY: usize = 4096;
@@ -93,7 +102,7 @@ impl WinHookHandle {
 
         #[cfg(not(windows))]
         {
-            let _ = tx;
+            let _ = (&shared, tx, rx);
             Err(WinPlatformError::UnsupportedPlatform)
         }
     }
@@ -124,6 +133,7 @@ impl Drop for WinHookHandle {
 }
 
 /// Evaluates whether a modifier state keystroke should update lock-free modifier flags.
+#[cfg(windows)]
 pub(crate) fn update_modifier_state(mods: &mut KeyboardModifiers, vk: u32, is_down: bool) -> bool {
     match vk {
         VK_LCONTROL_U32 => {

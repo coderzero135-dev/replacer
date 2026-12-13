@@ -5,8 +5,8 @@
 
 !define MUI_FINISHPAGE_TITLE "Replacer is installed"
 !define MUI_FINISHPAGE_TEXT "Replacer is ready to accelerate your typing across every app.$\r$\n$\r$\nGlobal pause shortcut: Ctrl + Alt + A.$\r$\nLaunch Replacer now to view your dashboard or manage macros."
-!define MUI_FINISHPAGE_LINK "Built by nips · Offline Edition v0.1.0"
-!define MUI_FINISHPAGE_LINK_LOCATION "https://github.com/coderzero135-dev/replacer"
+!define MUI_FINISHPAGE_LINK "replacer.space · Built by nips · v0.1.0"
+!define MUI_FINISHPAGE_LINK_LOCATION "https://replacer.space"
 
 !macro NSIS_HOOK_PREFINISHPAGE
   !define MUI_FINISHPAGE_RUN_TEXT "Launch Replacer now"

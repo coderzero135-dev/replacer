@@ -8,7 +8,12 @@ all-features = false
 
 [advisories]
 version = 2
-ignore = []
+ignore = [
+    # chrono 0.4.x is marked unmaintained upstream; we only use NaiveDate/Local date formatting.
+    "RUSTSEC-2026-0543",
+    # Transitive via ed25519-dalek 2.2 / tray-icon 0.27; no semver-compatible upstream patch yet.
+    "RUSTSEC-2026-0620",
+]
 
 [licenses]
 version = 2
@@ -32,6 +37,7 @@ confidence-threshold = 0.8
 [bans]
 multiple-versions = "warn"
 wildcards = "deny"
+allow-wildcard-paths = true
 deny = [
     { name = "reqwest" },
     { name = "ureq" },
