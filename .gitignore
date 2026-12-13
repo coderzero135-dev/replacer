@@ -7,6 +7,8 @@
 **/node_modules/
 src-tauri/gen/
 *.tsbuildinfo
+.vercel
+**/.vercel
 
 # Secrets & local signing keys
 /.keys/
