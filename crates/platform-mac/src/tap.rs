@@ -145,8 +145,8 @@ fn run_cg_event_tap_loop(
         fn CGEventTapEnable(tap: CFMachPortRef, enable: bool);
         fn CGEventKeyboardGetUnicodeString(
             event: *const c_void,
-            max_len: libc::c_ulong,
-            actual_len: *mut libc::c_ulong,
+            max_len: core::ffi::c_ulong,
+            actual_len: *mut core::ffi::c_ulong,
             unicode_str: *mut u16,
         );
     }
@@ -246,12 +246,12 @@ fn run_cg_event_tap_loop(
             let suppress_now = is_suggestion_accept || is_immediate_undo;
 
             let mut utf16 = [0u16; 8];
-            let mut actual_len: libc::c_ulong = 0;
+            let mut actual_len: core::ffi::c_ulong = 0;
             unsafe {
                 use foreign_types::ForeignType;
                 CGEventKeyboardGetUnicodeString(
                     ev.as_ptr() as *const c_void,
-                    utf16.len() as libc::c_ulong,
+                    utf16.len() as core::ffi::c_ulong,
                     &mut actual_len,
                     utf16.as_mut_ptr(),
                 );
