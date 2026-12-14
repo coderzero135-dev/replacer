@@ -153,11 +153,28 @@ export function OnboardingModal() {
           </>
         ) : (
           <>
-            <p style={{ margin: "10px 0 16px", color: "var(--muted)", fontSize: 13 }}>
-              Replacer runs locally in the background with zero network calls. Password fields are
-              skipped automatically, Backspace within 2 seconds reverts any fix, and{" "}
-              <span className="kbd-chip">{formatShortcut("pause")}</span> pauses or resumes anytime.
+            <p style={{ margin: "10px 0 12px", color: "var(--muted)", fontSize: 13 }}>
+              Everything is installed locally with zero internet access or extra runtimes needed.
+              Password fields are skipped automatically, Backspace within 2 seconds reverts any fix,
+              and <span className="kbd-chip">{formatShortcut("pause")}</span> toggles Pause/Resume
+              with a quick HUD check.
             </p>
+            <div className="settings-group" style={{ marginBottom: 16 }}>
+              <div className="settings-row">
+                <div>
+                  <div className="row-title">9 languages offline</div>
+                  <div className="row-desc">Switch languages anytime under Typo and casing.</div>
+                </div>
+                <span className="badge accent">Ready</span>
+              </div>
+              <div className="settings-row">
+                <div>
+                  <div className="row-title">1-click Starter macro packs</div>
+                  <div className="row-desc">Open Text macros -&gt; Starter packs for instant replies.</div>
+                </div>
+                <span className="badge">Included</span>
+              </div>
+            </div>
             <div style={{ display: "flex", justifyContent: "flex-end" }}>
               <button
                 type="button"

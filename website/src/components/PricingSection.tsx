@@ -246,11 +246,35 @@ export function PricingSection({
                   <>
                     <div>Installer (NSIS): Replacer_0.1.2_x64-setup.exe</div>
                     <div>Enterprise MSI: Replacer_0.1.2_x64_en-US.msi</div>
+                    <div style={{ marginTop: 6, fontSize: 11.5, color: "var(--muted)" }}>
+                      Includes WebView2 bootstrapper · No admin or C++ redistributable needed. If
+                      SmartScreen asks: More info &rarr; Run anyway.{" "}
+                      <a
+                        href={`${DOWNLOAD_BASE}/SHA256SUMS-x86_64-pc-windows-msvc.txt`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        style={{ color: "var(--accent)", textDecoration: "underline" }}
+                      >
+                        SHA-256
+                      </a>
+                    </div>
                   </>
                 ) : (
                   <>
                     <div>Apple Silicon &amp; Intel: Replacer_0.1.2_universal.dmg</div>
                     <div>Guided Onboarding: Accessibility + Input Monitoring check</div>
+                    <div style={{ marginTop: 6, fontSize: 11.5, color: "var(--muted)" }}>
+                      Drag Replacer to Applications · First open: Privacy &amp; Security &rarr; Open
+                      Anyway.{" "}
+                      <a
+                        href={`${DOWNLOAD_BASE}/SHA256SUMS-universal-apple-darwin.txt`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        style={{ color: "var(--accent)", textDecoration: "underline" }}
+                      >
+                        SHA-256
+                      </a>
+                    </div>
                   </>
                 )}
               </div>

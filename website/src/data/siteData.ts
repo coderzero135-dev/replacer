@@ -427,6 +427,11 @@ export const FAQ_DATA: Record<"general" | "technical", FaqItem[]> = {
       q: "What if it autocorrects a slang word or someone's name?",
       a: "Press Backspace once within 2 seconds to undo the fix right away. If you undo the same word twice, Replacer adds it to your personal Word Guard list automatically so it won't touch it again.",
     },
+    {
+      id: "06",
+      q: "Does Replacer require extra downloads on a fresh Windows PC or Mac?",
+      a: "No extra dependencies. Windows 11 and macOS 13+ run it immediately out of the box (SQLite, dictionaries, and UI assets are bundled inside, with zero C++ Redistributable required). On fresh Windows 10 PCs, the installer automatically sets up Microsoft WebView2 via an embedded bootstrapper.",
+    },
   ],
   technical: [
     {
