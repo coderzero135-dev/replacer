@@ -43,8 +43,11 @@ pub struct AppState {
     pub paused: Arc<AtomicBool>,
     pub db_path: PathBuf,
     pub log_dir: PathBuf,
+    pub last_keystroke_ms: Arc<std::sync::atomic::AtomicU64>,
+    pub expiry_notified: Arc<AtomicBool>,
+    pub entitlement_scheduler: crate::entitlement::EntitlementScheduler,
     #[cfg(windows)]
-    pub win_runtime: Option<WinEngineRuntime>,
+    pub win_runtime: Mutex<Option<WinEngineRuntime>>,
     #[cfg(target_os = "macos")]
     pub mac_runtime: Mutex<Option<MacEngineRuntime>>,
 }
@@ -52,11 +55,24 @@ pub struct AppState {
 impl AppState {
     #[cfg(windows)]
     pub(crate) fn push_control(&self, cmd: EngineControl) {
-        if let Some(ref rt) = self.win_runtime {
-            if let Err(err) = rt.send_control(cmd) {
-                tracing::warn!("failed to push live engine control update: {err}");
+        if let Ok(guard) = self.win_runtime.lock() {
+            if let Some(ref rt) = *guard {
+                if let Err(err) = rt.send_control(cmd) {
+                    tracing::warn!("failed to push live engine control update: {err}");
+                }
             }
         }
+    }
+
+    pub(crate) fn sync_entitlement_runtime(&self, app: &tauri::AppHandle, status: &LicenseStatus) {
+        let user_paused = self
+            .storage
+            .lock()
+            .ok()
+            .and_then(|s| s.get_settings().ok())
+            .map(|s| s.paused)
+            .unwrap_or(false);
+        sync_effective_pause(app, self, user_paused, status.is_unlocked());
     }
 
     #[cfg(target_os = "macos")]
@@ -614,13 +630,15 @@ pub fn activate_license(
     state: State<'_, AppState>,
     key: String,
 ) -> Result<LicenseStatus, String> {
-    let (status, user_paused) = {
+    let status = {
         let storage = lock_storage(&state)?;
-        let status = storage.activate_license(&key).map_err(|e| e.to_string())?;
-        let user_paused = storage.get_settings().map(|s| s.paused).unwrap_or(false);
-        (status, user_paused)
+        storage.activate_license(&key).map_err(|e| e.to_string())?
     };
-    sync_effective_pause(&app, &state, user_paused, status.is_unlocked());
+    state.sync_entitlement_runtime(&app, &status);
+    let _ = app.emit("entitlement_changed", &status);
+    state
+        .entitlement_scheduler
+        .trigger_now(crate::entitlement::ReevalTrigger::Manual);
     Ok(status)
 }
 
@@ -629,15 +647,29 @@ pub fn deactivate_license(
     app: tauri::AppHandle,
     state: State<'_, AppState>,
 ) -> Result<LicenseStatus, String> {
-    let (status, user_paused) = {
+    let status = {
         let storage = lock_storage(&state)?;
         storage.deactivate_license().map_err(|e| e.to_string())?;
-        let status = storage.get_license_status().map_err(|e| e.to_string())?;
-        let user_paused = storage.get_settings().map(|s| s.paused).unwrap_or(false);
-        (status, user_paused)
+        storage.get_license_status().map_err(|e| e.to_string())?
     };
-    sync_effective_pause(&app, &state, user_paused, status.is_unlocked());
+    state.sync_entitlement_runtime(&app, &status);
+    let _ = app.emit("entitlement_changed", &status);
+    state
+        .entitlement_scheduler
+        .trigger_now(crate::entitlement::ReevalTrigger::Manual);
     Ok(status)
+}
+
+#[tauri::command]
+pub fn forget_everything(app: tauri::AppHandle, state: State<'_, AppState>) -> Result<(), String> {
+    let storage = lock_storage(&state)?;
+    storage.forget_everything().map_err(|e| e.to_string())?;
+    state.sync_macros_from_db(&storage);
+    state.sync_word_guard_from_db(&storage);
+    state.sync_app_rules_from_db(&storage);
+    let _ = app.emit("replacer://fix", serde_json::json!({ "cleared": true }));
+    crate::tray::refresh_tray_menu(&app);
+    Ok(())
 }
 
 const RELEASES_URL: &str = "https://replacer.space/#pricing";

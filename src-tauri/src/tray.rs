@@ -164,8 +164,10 @@ fn handle_tray_menu_event(app: &AppHandle, id: &str) {
         let next = !state.paused.load(Ordering::Acquire);
         state.paused.store(next, Ordering::Release);
         #[cfg(windows)]
-        if let Some(ref rt) = state.win_runtime {
-            let _ = rt.send_control(EngineControl::SetPaused(next));
+        if let Ok(guard) = state.win_runtime.lock() {
+            if let Some(ref rt) = *guard {
+                let _ = rt.send_control(EngineControl::SetPaused(next));
+            }
         }
         #[cfg(target_os = "macos")]
         if let Ok(guard) = state.mac_runtime.lock() {

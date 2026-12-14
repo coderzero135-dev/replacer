@@ -111,6 +111,10 @@ pub fn handle_deeplink(app: &tauri::AppHandle, raw_uri: &str) {
                     ));
                     let _ = app.emit("replacer://pause-changed", effective_paused);
                     crate::tray::refresh_tray_menu(app);
+                    let _ = app.emit("entitlement_changed", &status);
+                    state
+                        .entitlement_scheduler
+                        .trigger_now(crate::entitlement::ReevalTrigger::Manual);
                     let _ = app.emit("replacer://deep-link-license", &status);
                     let _ = app.emit("replacer://navigate", "preferences");
                 }

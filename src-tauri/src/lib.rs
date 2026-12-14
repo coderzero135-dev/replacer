@@ -3,6 +3,7 @@
 pub mod autostart;
 pub mod commands;
 pub mod deeplink;
+pub mod entitlement;
 pub mod overlay;
 pub mod tray;
 
@@ -332,6 +333,7 @@ pub fn run() -> anyhow::Result<()> {
             commands::get_license_status,
             commands::activate_license,
             commands::deactivate_license,
+            commands::forget_everything,
             commands::open_updates_page,
             commands::open_portal_page,
         ])
@@ -376,24 +378,27 @@ pub fn run() -> anyhow::Result<()> {
 
             #[cfg(windows)]
             let win_runtime = {
-                storage
-                    .lock()
-                    .ok()
-                    .and_then(|s| build_engine_from_storage(&s))
-                    .and_then(|(engine, init_paused, app_rules)| {
-                        let observer = Arc::new(TauriPlatformObserver {
-                            app_handle: app.handle().clone(),
-                            storage: Arc::clone(&storage),
-                            paused: Arc::clone(&paused),
-                        });
-                        match WinEngineRuntime::start(engine, init_paused, app_rules, observer) {
-                            Ok(rt) => Some(rt),
-                            Err(err) => {
-                                warn!("Windows keyboard hook failed to start cleanly: {err}");
-                                None
+                Mutex::new(
+                    storage
+                        .lock()
+                        .ok()
+                        .and_then(|s| build_engine_from_storage(&s))
+                        .and_then(|(engine, init_paused, app_rules)| {
+                            let observer = Arc::new(TauriPlatformObserver {
+                                app_handle: app.handle().clone(),
+                                storage: Arc::clone(&storage),
+                                paused: Arc::clone(&paused),
+                            });
+                            match WinEngineRuntime::start(engine, init_paused, app_rules, observer)
+                            {
+                                Ok(rt) => Some(rt),
+                                Err(err) => {
+                                    warn!("Windows keyboard hook failed to start cleanly: {err}");
+                                    None
+                                }
                             }
-                        }
-                    })
+                        }),
+                )
             };
 
             #[cfg(target_os = "macos")]
@@ -407,16 +412,23 @@ pub fn run() -> anyhow::Result<()> {
                 }
             };
 
+            let entitlement_scheduler = entitlement::EntitlementScheduler::new();
+
             app.manage(AppState {
                 storage,
                 paused,
                 db_path,
                 log_dir,
+                last_keystroke_ms: Arc::new(std::sync::atomic::AtomicU64::new(0)),
+                expiry_notified: Arc::new(AtomicBool::new(false)),
+                entitlement_scheduler: entitlement_scheduler.clone(),
                 #[cfg(windows)]
                 win_runtime,
                 #[cfg(target_os = "macos")]
                 mac_runtime,
             });
+
+            entitlement::start_entitlement_monitor(app.handle().clone(), entitlement_scheduler);
 
             let start_minimized = std::env::args().any(|a| a == "--minimized");
             if let Some(win) = app.get_webview_window("main") {
