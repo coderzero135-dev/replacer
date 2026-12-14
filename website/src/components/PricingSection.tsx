@@ -50,8 +50,8 @@ export function PricingSection({
     if (openModalTier.id === "free") {
       const targetName =
         osTab === "windows"
-          ? "Replacer_0.1.1_x64-setup.exe"
-          : "Replacer_0.1.1_universal.dmg";
+          ? "Replacer_0.1.2_x64-setup.exe"
+          : "Replacer_0.1.2_universal.dmg";
       const downloadUrl = `${DOWNLOAD_BASE}/${targetName}`;
       window.open(downloadUrl, "_blank", "noopener,noreferrer");
       setActionMsg(`Starting download: ${targetName}`);
@@ -244,12 +244,12 @@ export function PricingSection({
               <div className="hero-card-code" style={{ marginTop: 16 }}>
                 {osTab === "windows" ? (
                   <>
-                    <div>Installer (NSIS): Replacer_0.1.1_x64-setup.exe</div>
-                    <div>Enterprise MSI: Replacer_0.1.1_x64_en-US.msi</div>
+                    <div>Installer (NSIS): Replacer_0.1.2_x64-setup.exe</div>
+                    <div>Enterprise MSI: Replacer_0.1.2_x64_en-US.msi</div>
                   </>
                 ) : (
                   <>
-                    <div>Apple Silicon &amp; Intel: Replacer_0.1.1_universal.dmg</div>
+                    <div>Apple Silicon &amp; Intel: Replacer_0.1.2_universal.dmg</div>
                     <div>Guided Onboarding: Accessibility + Input Monitoring check</div>
                   </>
                 )}
@@ -308,7 +308,7 @@ export function PricingSection({
                     {openModalTier.id === "free" && osTab === "windows" && (
                       <a
                         className="btn-ghost"
-                        href={`${DOWNLOAD_BASE}/Replacer_0.1.1_x64_en-US.msi`}
+                        href={`${DOWNLOAD_BASE}/Replacer_0.1.2_x64_en-US.msi`}
                         target="_blank"
                         rel="noopener noreferrer"
                       >

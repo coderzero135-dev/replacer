@@ -10,6 +10,7 @@ import { LivePlayground } from "./components/LivePlayground";
 import { Navbar } from "./components/Navbar";
 import { PortalSection } from "./components/PortalSection";
 import { PricingSection } from "./components/PricingSection";
+import { TimeSavedCalculator } from "./components/TimeSavedCalculator";
 import { WalkthroughStage } from "./components/WalkthroughStage";
 import { WorkflowGrid } from "./components/WorkflowGrid";
 import { PALETTES, SitePalette } from "./data/siteData";
@@ -50,7 +51,7 @@ export function App() {
             }}
           >
             Update check from Replacer v{installedVersion}: latest release is{" "}
-            <strong style={{ color: "var(--accent)" }}>v0.1.1</strong> — your local SQLite
+            <strong style={{ color: "var(--accent)" }}>v0.1.2</strong> — your local SQLite
             macros &amp; RPL1 Pro license stay intact across upgrades.
           </div>
         )}
@@ -65,6 +66,11 @@ export function App() {
           <LivePlayground palette={palette} onPaletteChange={setPalette} />
           <WorkflowGrid />
           <ComparisonSection />
+          <section className="section" style={{ paddingTop: 0, paddingBottom: 16 }}>
+            <div className="container">
+              <TimeSavedCalculator />
+            </div>
+          </section>
           <PricingSection
             externalAction={modalAction}
             onClearExternalAction={() => setModalAction(null)}

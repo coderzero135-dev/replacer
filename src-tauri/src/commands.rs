@@ -226,6 +226,7 @@ pub fn toggle_paused(app: tauri::AppHandle, state: State<'_, AppState>) -> Resul
             .map_err(|e| e.to_string())?;
     }
     let _ = app.emit("replacer://pause-changed", next);
+    crate::overlay::show_pause_hud_window(&app);
     crate::tray::refresh_tray_menu(&app);
     Ok(next)
 }

@@ -1,8 +1,11 @@
-use std::time::Instant;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{Duration, Instant};
 
 use replacer_storage::{AppSettings, CaretPlacement};
 use tauri::{AppHandle, Manager, PhysicalPosition, WebviewWindow};
 use tracing::warn;
+
+static OVERLAY_HUD_SEQ: AtomicU64 = AtomicU64::new(0);
 
 pub const PILL_WIDTH: i32 = 340;
 pub const PILL_HEIGHT: i32 = 54;
@@ -96,11 +99,13 @@ pub fn update_pill_window(
     };
 
     if !settings.caret_pill.enabled || !has_items {
+        OVERLAY_HUD_SEQ.fetch_add(1, Ordering::AcqRel);
         let _ = pill.hide();
         return;
     }
 
     let Some(caret_rect) = caret else {
+        OVERLAY_HUD_SEQ.fetch_add(1, Ordering::AcqRel);
         let _ = pill.hide();
         return;
     };
@@ -114,6 +119,7 @@ pub fn update_pill_window(
         work_area,
     );
 
+    OVERLAY_HUD_SEQ.fetch_add(1, Ordering::AcqRel);
     let app_clone = app.clone();
     let t0 = Instant::now();
     let _ = app.run_on_main_thread(move || {
@@ -126,6 +132,55 @@ pub fn update_pill_window(
             }
         }
     });
+}
+
+/// Briefly flashes the non-activating overlay near bottom-center when toggling Pause/Resume.
+pub fn show_pause_hud_window(app: &AppHandle) {
+    if app.get_webview_window("pill").is_none() {
+        return;
+    }
+    let work_area = app
+        .primary_monitor()
+        .ok()
+        .flatten()
+        .map(|m| {
+            let wa = m.work_area();
+            (
+                wa.position.x,
+                wa.position.y,
+                i32::try_from(wa.size.width).unwrap_or(1920),
+                i32::try_from(wa.size.height).unwrap_or(1080),
+            )
+        })
+        .unwrap_or((0, 0, 1920, 1080));
+
+    let px = work_area.0 + (work_area.2 - PILL_WIDTH) / 2;
+    let py = work_area.1 + (work_area.3 - PILL_HEIGHT - 64).max(16);
+
+    let seq = OVERLAY_HUD_SEQ.fetch_add(1, Ordering::AcqRel) + 1;
+    let app_show = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        if let Some(win) = app_show.get_webview_window("pill") {
+            let _ = win.set_position(PhysicalPosition::new(px, py));
+            let _ = win.show();
+        }
+    });
+
+    let app_hide = app.clone();
+    std::thread::Builder::new()
+        .name("replacer-hud-hide".to_string())
+        .spawn(move || {
+            std::thread::sleep(Duration::from_millis(950));
+            if OVERLAY_HUD_SEQ.load(Ordering::Acquire) == seq {
+                let app_inner = app_hide.clone();
+                let _ = app_hide.run_on_main_thread(move || {
+                    if let Some(win) = app_inner.get_webview_window("pill") {
+                        let _ = win.hide();
+                    }
+                });
+            }
+        })
+        .ok();
 }
 
 fn find_monitor_work_area(app: &AppHandle, x: i32, y: i32) -> Option<(i32, i32, i32, i32)> {

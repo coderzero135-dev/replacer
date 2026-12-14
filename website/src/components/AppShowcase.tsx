@@ -35,6 +35,7 @@ export function AppShowcase({ palette, onPaletteChange }: AppShowcaseProps) {
   const [screenId, setScreenId] = useState<
     "typo" | "macros" | "overview" | "pill" | "rules"
   >("typo");
+  const [surfaceMode, setSurfaceMode] = useState<"dark" | "light">("dark");
 
   const activeScreen =
     SHOWCASE_SCREENS.find((s) => s.id === screenId) ?? SHOWCASE_SCREENS[0];
@@ -59,12 +60,20 @@ export function AppShowcase({ palette, onPaletteChange }: AppShowcaseProps) {
                 {PALETTES[id].label} UI
               </button>
             ))}
+            <button
+              type="button"
+              className="pg-chip-btn"
+              aria-pressed={surfaceMode === "light"}
+              onClick={() => setSurfaceMode((m) => (m === "dark" ? "light" : "dark"))}
+            >
+              {surfaceMode === "dark" ? "Light mode" : "Dark mode"}
+            </button>
           </div>
         </div>
 
-        <div className="app-frame">
+        <div className={`app-frame${surfaceMode === "light" ? " is-light-preview" : ""}`}>
           <div className="app-titlebar">
-            <span>Replacer · v0.1.1</span>
+            <span>Replacer · v0.1.2</span>
             <span>Pause shortcut: Ctrl+Alt+A</span>
           </div>
 

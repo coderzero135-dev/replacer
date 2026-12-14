@@ -132,6 +132,7 @@ impl TauriPlatformObserver {
             }
         }
         let _ = self.app_handle.emit("replacer://pause-changed", paused);
+        overlay::show_pause_hud_window(&self.app_handle);
         tray::refresh_tray_menu(&self.app_handle);
     }
 
