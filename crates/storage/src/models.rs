@@ -113,7 +113,7 @@ impl Default for AppSettings {
             #[cfg(not(target_os = "macos"))]
             pause_shortcut: "Ctrl+Alt+A".to_string(),
             store_typed_text: false,
-            launch_at_login: false,
+            launch_at_login: true,
             onboarding_completed: false,
             paused: false,
         }

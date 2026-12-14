@@ -1,5 +1,6 @@
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
 
+pub mod autostart;
 pub mod commands;
 pub mod overlay;
 pub mod tray;
@@ -335,6 +336,9 @@ pub fn run() -> anyhow::Result<()> {
                 .with_context(|| format!("failed to open SQLite store at {}", db_path.display()))?;
 
             let initial_settings = raw_storage.get_settings().unwrap_or_default();
+            if let Err(err) = autostart::sync_launch_at_login(initial_settings.launch_at_login) {
+                warn!("failed to synchronize OS auto-startup: {err}");
+            }
             let initial_fixes = raw_storage.list_fixes(5, 0).unwrap_or_default();
 
             let storage = Arc::new(Mutex::new(raw_storage));
@@ -384,8 +388,12 @@ pub fn run() -> anyhow::Result<()> {
                 mac_runtime,
             });
 
+            let start_minimized = std::env::args().any(|a| a == "--minimized");
             if let Some(win) = app.get_webview_window("main") {
                 apply_window_effects(&win);
+                if start_minimized {
+                    let _ = win.hide();
+                }
             }
             if let Some(pill) = app.get_webview_window("pill") {
                 overlay::apply_pill_native_flags(&pill);

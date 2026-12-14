@@ -187,6 +187,7 @@ pub fn update_settings(
             .update_settings(&settings)
             .map_err(|e| e.to_string())?;
     }
+    crate::autostart::sync_launch_at_login(settings.launch_at_login)?;
     state.paused.store(settings.paused, Ordering::Release);
     #[cfg(windows)]
     {

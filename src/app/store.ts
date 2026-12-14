@@ -62,7 +62,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   theme_mode: "system",
   pause_shortcut: isMacPlatform() ? "Ctrl+Option+A" : "Ctrl+Alt+A",
   store_typed_text: false,
-  launch_at_login: false,
+  launch_at_login: true,
   onboarding_completed: false,
   paused: false,
 };
