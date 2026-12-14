@@ -479,6 +479,7 @@ export const LEGAL_DOCS: Record<"privacy" | "terms" | "refund", LegalDocSpec> = 
       "Password protection: Focused password inputs (Windows UIA & macOS Secure Input) are skipped automatically.",
       "Local SQLite control: Original typed text is stored only if you opt in; clearing history deletes rows and runs SQLite VACUUM.",
       "Manual backups only: Your macros, Word Guard, and rules stay on your computer unless you export a JSON file.",
+      "Trial anchor: Replacer keeps a small trial record separate from your data so reinstalling doesn't restart the trial.",
     ],
   },
   terms: {

@@ -2927,9 +2927,11 @@ name = "replacer"
 version = "0.1.6"
 dependencies = [
  "anyhow",
+ "block2",
  "chrono",
  "objc2",
  "objc2-app-kit",
+ "objc2-foundation",
  "replacer-engine",
  "replacer-platform-mac",
  "replacer-platform-win",

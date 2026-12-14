@@ -21,18 +21,25 @@ export function PreferencesPage() {
   const license = useReplacerStore((s) => s.license);
   const activateLicense = useReplacerStore((s) => s.activateLicense);
   const deactivateLicense = useReplacerStore((s) => s.deactivateLicense);
+  const forgetEverything = useReplacerStore((s) => s.forgetEverything);
   const pushToast = useReplacerStore((s) => s.pushToast);
 
   const [licenseInput, setLicenseInput] = useState("");
+  const [licenseError, setLicenseError] = useState<string | null>(null);
 
   async function handleActivate() {
-    if (!licenseInput.trim()) return;
+    if (!licenseInput.trim()) {
+      setLicenseError("Enter a license key first");
+      return;
+    }
+    setLicenseError(null);
     const res = await activateLicense(licenseInput);
     if (res.ok) {
       setLicenseInput("");
-      pushToast({ message: "Offline Pro license activated cleanly." });
+      pushToast({ message: "Autocorrect, snippets, and predictions are back on. No restart needed." });
     } else {
-      pushToast({ message: res.error ?? "Invalid license key." });
+      const msg = res.error ?? "That key isn't valid. Check for typos and try again.";
+      setLicenseError(msg);
     }
   }
 
@@ -87,7 +94,7 @@ export function PreferencesPage() {
                   />
                   <span>
                     {p.label}
-                    {!license.active && p.id !== "emerald" ? " · Pro" : ""}
+                    {!license.active && !license.trial_active && p.id !== "emerald" ? " · Pro" : ""}
                   </span>
                 </button>
               ))}
@@ -197,8 +204,12 @@ export function PreferencesPage() {
                 ? `Team ${license.seats}-Pack`
                 : "Pro License"
               : license.trial_active
-              ? "14-day Free Trial"
-              : "14-day Trial Ended"
+              ? `Trial: ${license.trial_days_remaining} day${
+                  license.trial_days_remaining === 1 ? "" : "s"
+                } left`
+              : license.tampered
+              ? "System date looks incorrect"
+              : "Your 14-day trial has ended"
           }
           description={
             license.active
@@ -208,13 +219,10 @@ export function PreferencesPage() {
                     : "Lifetime updates"
                 } (Build ${license.build_date})`
               : license.trial_active
-              ? `Full Pro unlocked (${license.trial_days_remaining} day${
-                  license.trial_days_remaining === 1 ? "" : "s"
-                } left${
-                  license.trial_ends_at ? ` · ends ${license.trial_ends_at}` : ""
-                }). Build ${license.build_date}.`
-              : license.error ??
-                `Your 14-day trial ended (Build ${license.build_date}). Activate Pro ($10/yr or $25 lifetime) to resume expansions and autocorrect.`
+              ? "Replacer keeps a small trial record separate from your data so reinstalling doesn't restart the trial."
+              : license.tampered
+              ? "Set your clock to the correct date and time to continue your trial."
+              : "Autocorrect, snippets, and predictions are paused. Your data is safe and nothing was deleted."
           }
           control={
             <span
@@ -224,6 +232,8 @@ export function PreferencesPage() {
                 ? "Active"
                 : license.trial_active
                 ? `${license.trial_days_remaining}d left`
+                : license.tampered
+                ? "Check clock"
                 : "Expired"}
             </span>
           }
@@ -244,21 +254,47 @@ export function PreferencesPage() {
                 Deactivate
               </button>
             ) : (
-              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <input
-                  type="text"
-                  className="text-input mono"
-                  aria-label="Offline license key"
-                  placeholder="RPL1...."
-                  value={licenseInput}
-                  onChange={(e) => setLicenseInput(e.target.value)}
-                  style={{ width: 220 }}
-                />
-                <button type="button" className="btn primary" onClick={() => void handleActivate()}>
-                  Activate
-                </button>
+              <div style={{ display: "flex", flexDirection: "column", gap: 6, alignItems: "flex-end" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <input
+                    type="text"
+                    className="text-input mono"
+                    aria-label="Offline license key"
+                    placeholder="RPL1-..."
+                    value={licenseInput}
+                    onChange={(e) => {
+                      setLicenseInput(e.target.value);
+                      if (licenseError) setLicenseError(null);
+                    }}
+                    style={{ width: 220 }}
+                  />
+                  <button type="button" className="btn primary" onClick={() => void handleActivate()}>
+                    Activate
+                  </button>
+                </div>
+                {licenseError && (
+                  <div role="alert" style={{ fontSize: 12, color: "#f87171" }}>
+                    {licenseError}
+                  </div>
+                )}
               </div>
             )
+          }
+        />
+        <SettingsRow
+          title="Forget everything"
+          description="Delete all macros, Word Guard words, App Rules, settings, and fix history from this computer."
+          control={
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                void forgetEverything();
+                pushToast({ message: "Local data deleted." });
+              }}
+            >
+              Forget everything
+            </button>
           }
         />
         <SettingsRow

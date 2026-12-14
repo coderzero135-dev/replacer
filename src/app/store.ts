@@ -98,8 +98,11 @@ export const EMPTY_LICENSE_STATUS: LicenseStatus = {
   build_date: "2026-12-15",
   trial_active: true,
   trial_expired: false,
+  tampered: false,
   trial_days_remaining: 14,
+  trial_started_utc: null,
   trial_ends_at: null,
+  error_kind: null,
   error: null,
 };
 
@@ -166,6 +169,7 @@ interface ReplacerStore {
   loadFixes: () => Promise<void>;
   deleteFix: (id: number) => Promise<void>;
   clearHistory: () => Promise<void>;
+  forgetEverything: () => Promise<void>;
 
   clearLearnedSuggestions: () => Promise<void>;
   exportBackupJson: () => Promise<string | null>;
@@ -455,6 +459,11 @@ export const useReplacerStore = create<ReplacerStore>((set, get) => ({
   clearHistory: async () => {
     await invokeSafe<void>("clear_history");
     await get().refreshOverviewAndDiagnostics();
+  },
+
+  forgetEverything: async () => {
+    await invokeSafe<void>("forget_everything");
+    await get().bootstrap();
   },
 
   clearLearnedSuggestions: async () => {

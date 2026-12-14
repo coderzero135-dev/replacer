@@ -50,7 +50,7 @@ export function BackupImportPage() {
   }
 
   async function handleImportEspanso() {
-    if (!license.active) {
+    if (!license.active && !license.trial_active) {
       pushToast({
         message: "Espanso YAML import is included with Replacer Pro ($10/yr or $25 lifetime).",
         actionLabel: "Activate",
@@ -156,7 +156,7 @@ export function BackupImportPage() {
 
       <SettingsSection
         caption={
-          license.active
+          license.active || license.trial_active
             ? "One-way import from Espanso YAML"
             : "One-way import from Espanso YAML (Pro)"
         }

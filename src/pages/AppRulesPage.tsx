@@ -35,18 +35,9 @@ export function AppRulesPage() {
             Override expansion and autocorrect behavior per executable or bundle identifier.
           </p>
         </div>
-        {!license.active && (
-          <span
-            className={`badge tnum ${license.trial_active ? "accent" : ""}`}
-            title={
-              license.trial_active
-                ? "Unlimited per-app rules unlocked during your 14-day free trial"
-                : "14-day free trial ended — activate Pro in Preferences"
-            }
-          >
-            {license.trial_active
-              ? `Trial · ${license.trial_days_remaining}d left`
-              : "Trial ended"}
+        {!license.active && !license.trial_active && (
+          <span className="badge tnum" title="Trial ended — activate Pro in Preferences">
+            Trial ended
           </span>
         )}
       </header>

@@ -182,8 +182,11 @@ export interface LicenseStatus {
   build_date: string;
   trial_active: boolean;
   trial_expired: boolean;
+  tampered: boolean;
   trial_days_remaining: number;
+  trial_started_utc: number | null;
   trial_ends_at: string | null;
+  error_kind: string | null;
   error: string | null;
 }
 
