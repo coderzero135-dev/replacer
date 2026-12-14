@@ -36,8 +36,17 @@ export function AppRulesPage() {
           </p>
         </div>
         {!license.active && (
-          <span className="badge tnum" title="Core Free tier includes 2 per-app rules">
-            {rules.length} / 2 free rules
+          <span
+            className={`badge tnum ${license.trial_active ? "accent" : ""}`}
+            title={
+              license.trial_active
+                ? "Unlimited per-app rules unlocked during your 14-day free trial"
+                : "14-day free trial ended — activate Pro in Preferences"
+            }
+          >
+            {license.trial_active
+              ? `Trial · ${license.trial_days_remaining}d left`
+              : "Trial ended"}
           </span>
         )}
       </header>

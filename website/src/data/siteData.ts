@@ -345,18 +345,18 @@ export interface PricingTier {
 export const PRICING_TIERS: PricingTier[] = [
   {
     id: "free",
-    badge: "Free forever",
-    name: "Core Free",
+    badge: "14-day full access",
+    name: "14-Day Free Trial",
     price: "$0",
-    cadence: "No account or credit card required",
-    description: "Fast offline autocorrect, smart casing, and everyday snippets.",
-    cta: "Download Free",
+    cadence: "14 days free · no card or account required",
+    description: "Every Pro feature unlocked for 14 days on Windows 11 or macOS 13+.",
+    cta: "Start 14-Day Free Trial",
     features: [
-      "SymSpell autocorrect & 9 languages across all apps",
-      "Up to 20 custom macros + 2 per-app rules",
-      "Non-focus Caret Pill with Tab & Alt+1..3",
-      "Password field protection & AltGr safety",
-      "Emerald dark/light theme & JSON backup",
+      "Full SymSpell autocorrect & all 9 languages across apps",
+      "Unlimited custom macros & per-app rules during trial",
+      "Emerald, Midnight & Ember themes + Caret Pill overlay",
+      "Espanso YAML migration, Starter Packs & JSON export",
+      "Upgrade anytime for $10/yr or $25 lifetime — data stays yours",
     ],
   },
   {
@@ -486,7 +486,7 @@ export const LEGAL_DOCS: Record<"privacy" | "terms" | "refund", LegalDocSpec> = 
     title: "Software license terms",
     tag: "Simple ownership",
     points: [
-      "Core Free: Free for personal daily use on Windows 11 and macOS 13+ with no expiration.",
+      "14-Day Free Trial: Includes full Pro features for 14 days with no card or account required. After day 14, automation pauses until you activate Pro; your saved SQLite macros and JSON export stay yours.",
       "Pro Yearly ($10/year): All Pro features on up to 3 computers with 12 months of app & dictionary updates (versions built within your year stay active permanently).",
       "Pro Lifetime ($25 once): All Pro features plus lifetime updates on up to 3 personal or work computers.",
       "Authorship: Independently designed and built in Rust & Tauri 2 by nips.",
@@ -498,7 +498,7 @@ export const LEGAL_DOCS: Record<"privacy" | "terms" | "refund", LegalDocSpec> = 
     tag: "Refund policy",
     points: [
       "Full 30-day refunds: If Pro or Team doesn't fit your setup on Windows or macOS, write within 30 days for a full refund.",
-      "Your data stays yours: Exported JSON backups and Core Free continue working offline regardless.",
+      "Your data stays yours: Your saved SQLite vault and exported JSON backups stay on your machine regardless.",
       "Direct support: Email support@replacer.space with your order details and I'll sort it out directly.",
     ],
   },

@@ -188,7 +188,7 @@ export function PortalSection() {
       : account.licensePayload.tier === "team"
       ? `Team ${account.licensePayload.seats}-Pack · Lifetime`
       : "Pro Lifetime"
-    : "Core Free";
+    : "14-day Free Trial";
 
   return (
     <section id="portal" className="section">

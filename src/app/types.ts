@@ -180,6 +180,10 @@ export interface LicenseStatus {
   issued_at: string | null;
   updates_until: string | null;
   build_date: string;
+  trial_active: boolean;
+  trial_expired: boolean;
+  trial_days_remaining: number;
+  trial_ends_at: string | null;
   error: string | null;
 }
 

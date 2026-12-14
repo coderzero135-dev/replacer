@@ -41,7 +41,7 @@ export function PreferencesPage() {
     if (opened) {
       pushToast({ message: "Opened releases page in your default browser." });
     } else {
-      window.open("https://replacer.space/#pricing?current=0.1.5", "_blank", "noopener");
+      window.open("https://replacer.space/#pricing?current=0.1.6", "_blank", "noopener");
     }
   }
 
@@ -196,7 +196,9 @@ export function PreferencesPage() {
               ? license.tier === "team"
                 ? `Team ${license.seats}-Pack`
                 : "Pro License"
-              : "Core Free"
+              : license.trial_active
+              ? "14-day Free Trial"
+              : "14-day Trial Ended"
           }
           description={
             license.active
@@ -205,11 +207,24 @@ export function PreferencesPage() {
                     ? `Updates through ${license.updates_until}`
                     : "Lifetime updates"
                 } (Build ${license.build_date})`
-              : `Build ${license.build_date} · Verified cryptographically offline via Ed25519.`
+              : license.trial_active
+              ? `Full Pro unlocked (${license.trial_days_remaining} day${
+                  license.trial_days_remaining === 1 ? "" : "s"
+                } left${
+                  license.trial_ends_at ? ` · ends ${license.trial_ends_at}` : ""
+                }). Build ${license.build_date}.`
+              : license.error ??
+                `Your 14-day trial ended (Build ${license.build_date}). Activate Pro ($10/yr or $25 lifetime) to resume expansions and autocorrect.`
           }
           control={
-            <span className={`badge ${license.active ? "accent" : ""}`}>
-              {license.active ? "Active" : "Free Tier"}
+            <span
+              className={`badge ${license.active || license.trial_active ? "accent" : ""}`}
+            >
+              {license.active
+                ? "Active"
+                : license.trial_active
+                ? `${license.trial_days_remaining}d left`
+                : "Expired"}
             </span>
           }
         />
@@ -248,7 +263,7 @@ export function PreferencesPage() {
         />
         <SettingsRow
           title="Check for updates & account portal"
-          description={`Running v0.1.5 (Build ${license.build_date}). Opens replacer.space in your browser with zero background network calls.`}
+          description={`Running v0.1.6 (Build ${license.build_date}). Opens replacer.space in your browser with zero background network calls.`}
           control={
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
               {!license.active && (

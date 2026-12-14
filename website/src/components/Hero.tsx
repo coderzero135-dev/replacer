@@ -42,7 +42,8 @@ export function Hero({ season, onOpenDownload, onSelectPro }: HeroProps) {
           transition={{ duration: 0.44, delay: 0.08, ease: [0.32, 0.72, 0, 1] }}
         >
           Automatic spellcheck, smart capitalization, and reusable text shortcuts across every app on
-          your PC or Mac — fast, private on your device, and free to start ($10/yr or $25 lifetime).
+          your PC or Mac — fast, private on your device, with a 14-day free trial ($10/yr or $25
+          lifetime after).
         </motion.p>
 
         <motion.div
@@ -52,9 +53,9 @@ export function Hero({ season, onOpenDownload, onSelectPro }: HeroProps) {
           transition={{ duration: 0.44, delay: 0.12, ease: [0.32, 0.72, 0, 1] }}
         >
           <button type="button" className="btn-white" onClick={onOpenDownload}>
-            <span>Download Free</span>
+            <span>Start 14-Day Free Trial</span>
             <span className="mono" style={{ fontSize: 11.5, opacity: 0.65 }}>
-              v0.1.5
+              v0.1.6
             </span>
           </button>
           <button type="button" className="btn-ghost" onClick={onSelectPro}>

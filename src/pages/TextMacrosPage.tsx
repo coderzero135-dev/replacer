@@ -214,8 +214,17 @@ export function TextMacrosPage() {
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           {!license.active && (
-            <span className="badge tnum" title="Core Free tier includes 20 custom macros">
-              {macros.length} / 20 free
+            <span
+              className={`badge tnum ${license.trial_active ? "accent" : ""}`}
+              title={
+                license.trial_active
+                  ? "Full Pro macros unlocked during your 14-day free trial"
+                  : "14-day free trial ended — activate Pro in Preferences"
+              }
+            >
+              {license.trial_active
+                ? `Trial · ${license.trial_days_remaining}d left`
+                : "Trial ended"}
             </span>
           )}
           <button

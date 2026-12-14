@@ -124,14 +124,23 @@ impl TauriPlatformObserver {
     }
 
     fn emit_pause_changed(&self, paused: bool) {
-        self.paused.store(paused, Ordering::Release);
+        let mut effective_paused = paused;
         if let Ok(store) = self.storage.lock() {
-            if let Ok(mut settings) = store.get_settings() {
+            let unlocked = store
+                .get_license_status()
+                .map(|l| l.is_unlocked())
+                .unwrap_or(false);
+            if !paused && !unlocked {
+                effective_paused = true;
+            } else if let Ok(mut settings) = store.get_settings() {
                 settings.paused = paused;
                 let _ = store.update_settings(&settings);
             }
         }
-        let _ = self.app_handle.emit("replacer://pause-changed", paused);
+        self.paused.store(effective_paused, Ordering::Release);
+        let _ = self
+            .app_handle
+            .emit("replacer://pause-changed", effective_paused);
         overlay::show_pause_hud_window(&self.app_handle);
         tray::refresh_tray_menu(&self.app_handle);
     }
@@ -246,7 +255,11 @@ fn build_engine_from_storage(
     if let Ok(sug) = storage.load_suggestion_engine(settings.engine.suggestions_enabled) {
         *engine.suggestions_mut() = sug;
     }
-    Some((engine, settings.paused, app_rules))
+    let unlocked = storage
+        .get_license_status()
+        .map(|l| l.is_unlocked())
+        .unwrap_or(false);
+    Some((engine, settings.paused || !unlocked, app_rules))
 }
 
 #[cfg(target_os = "macos")]
@@ -345,6 +358,11 @@ pub fn run() -> anyhow::Result<()> {
                 .with_context(|| format!("failed to open SQLite store at {}", db_path.display()))?;
 
             let initial_settings = raw_storage.get_settings().unwrap_or_default();
+            let initial_unlocked = raw_storage
+                .get_license_status()
+                .map(|l| l.is_unlocked())
+                .unwrap_or(false);
+            let initial_effective_paused = initial_settings.paused || !initial_unlocked;
             if let Err(err) = autostart::sync_launch_at_login(initial_settings.launch_at_login) {
                 warn!("failed to synchronize OS auto-startup: {err}");
             }
@@ -354,7 +372,7 @@ pub fn run() -> anyhow::Result<()> {
             let initial_fixes = raw_storage.list_fixes(5, 0).unwrap_or_default();
 
             let storage = Arc::new(Mutex::new(raw_storage));
-            let paused = Arc::new(AtomicBool::new(initial_settings.paused));
+            let paused = Arc::new(AtomicBool::new(initial_effective_paused));
 
             #[cfg(windows)]
             let win_runtime = {
@@ -410,7 +428,8 @@ pub fn run() -> anyhow::Result<()> {
             if let Some(pill) = app.get_webview_window("pill") {
                 overlay::apply_pill_native_flags(&pill);
             }
-            if let Err(err) = tray::init_tray(app.handle(), initial_settings.paused, &initial_fixes)
+            if let Err(err) =
+                tray::init_tray(app.handle(), initial_effective_paused, &initial_fixes)
             {
                 warn!("system tray unavailable: {err}");
             }

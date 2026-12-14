@@ -51,7 +51,7 @@ pub struct AppState {
 
 impl AppState {
     #[cfg(windows)]
-    fn push_control(&self, cmd: EngineControl) {
+    pub(crate) fn push_control(&self, cmd: EngineControl) {
         if let Some(ref rt) = self.win_runtime {
             if let Err(err) = rt.send_control(cmd) {
                 tracing::warn!("failed to push live engine control update: {err}");
@@ -60,7 +60,7 @@ impl AppState {
     }
 
     #[cfg(target_os = "macos")]
-    fn push_mac_control(&self, cmd: MacEngineControl) {
+    pub(crate) fn push_mac_control(&self, cmd: MacEngineControl) {
         if let Ok(guard) = self.mac_runtime.lock() {
             if let Some(ref rt) = *guard {
                 if let Err(err) = rt.send_control(cmd) {
@@ -163,8 +163,23 @@ pub fn get_settings(state: State<'_, AppState>) -> Result<AppSettings, String> {
     storage.get_settings().map_err(|e| e.to_string())
 }
 
-const FREE_MACRO_LIMIT: usize = 20;
-const FREE_APP_RULE_LIMIT: usize = 2;
+const TRIAL_ENDED_MSG: &str = "Your 14-day free trial has ended. Activate Pro ($10/yr or $25 lifetime) in Preferences -> Offline license to continue.";
+
+fn sync_effective_pause(
+    app: &tauri::AppHandle,
+    state: &AppState,
+    user_paused: bool,
+    unlocked: bool,
+) {
+    let effective = user_paused || !unlocked;
+    state.paused.store(effective, Ordering::Release);
+    #[cfg(windows)]
+    state.push_control(EngineControl::SetPaused(effective));
+    #[cfg(target_os = "macos")]
+    state.push_mac_control(MacEngineControl::SetPaused(effective));
+    let _ = app.emit("replacer://pause-changed", effective);
+    crate::tray::refresh_tray_menu(app);
+}
 
 #[tauri::command]
 pub fn update_settings(
@@ -172,34 +187,33 @@ pub fn update_settings(
     state: State<'_, AppState>,
     settings: AppSettings,
 ) -> Result<AppSettings, String> {
-    {
+    let unlocked = {
         let storage = lock_storage(&state)?;
-        if settings.palette != ThemePalette::Emerald {
-            let license = storage.get_license_status().map_err(|e| e.to_string())?;
-            if !license.active {
-                return Err(
-                    "Midnight and Ember palettes are included with Replacer Pro ($10/yr or $25 lifetime). Activate your key in Preferences."
-                        .to_string(),
-                );
-            }
+        let license = storage.get_license_status().map_err(|e| e.to_string())?;
+        let unlocked = license.is_unlocked();
+        if settings.palette != ThemePalette::Emerald && !unlocked {
+            return Err(TRIAL_ENDED_MSG.to_string());
         }
         storage
             .update_settings(&settings)
             .map_err(|e| e.to_string())?;
-    }
+        unlocked
+    };
     crate::autostart::sync_launch_at_login(settings.launch_at_login)?;
-    state.paused.store(settings.paused, Ordering::Release);
+    let effective_paused = settings.paused || !unlocked;
+    state.paused.store(effective_paused, Ordering::Release);
     #[cfg(windows)]
     {
-        state.push_control(EngineControl::SetPaused(settings.paused));
+        state.push_control(EngineControl::SetPaused(effective_paused));
         state.push_control(EngineControl::UpdateConfig(settings.engine.clone()));
     }
     #[cfg(target_os = "macos")]
     {
-        state.push_mac_control(MacEngineControl::SetPaused(settings.paused));
+        state.push_mac_control(MacEngineControl::SetPaused(effective_paused));
         state.push_mac_control(MacEngineControl::UpdateConfig(settings.engine.clone()));
     }
     let _ = app.emit("replacer://settings-changed", &settings);
+    let _ = app.emit("replacer://pause-changed", effective_paused);
     crate::tray::refresh_tray_menu(&app);
     Ok(settings)
 }
@@ -212,19 +226,27 @@ pub fn get_paused(state: State<'_, AppState>) -> bool {
 #[tauri::command]
 pub fn toggle_paused(app: tauri::AppHandle, state: State<'_, AppState>) -> Result<bool, String> {
     let next = !state.paused.load(Ordering::Acquire);
-    state.paused.store(next, Ordering::Release);
-    #[cfg(windows)]
-    state.push_control(EngineControl::SetPaused(next));
-    #[cfg(target_os = "macos")]
-    state.push_mac_control(MacEngineControl::SetPaused(next));
     {
         let storage = lock_storage(&state)?;
+        let unlocked = storage
+            .get_license_status()
+            .map(|l| l.is_unlocked())
+            .unwrap_or(false);
+        if !next && !unlocked {
+            sync_effective_pause(&app, &state, true, false);
+            return Err(TRIAL_ENDED_MSG.to_string());
+        }
         let mut settings = storage.get_settings().map_err(|e| e.to_string())?;
         settings.paused = next;
         storage
             .update_settings(&settings)
             .map_err(|e| e.to_string())?;
     }
+    state.paused.store(next, Ordering::Release);
+    #[cfg(windows)]
+    state.push_control(EngineControl::SetPaused(next));
+    #[cfg(target_os = "macos")]
+    state.push_mac_control(MacEngineControl::SetPaused(next));
     let _ = app.emit("replacer://pause-changed", next);
     crate::overlay::show_pause_hud_window(&app);
     crate::tray::refresh_tray_menu(&app);
@@ -286,20 +308,9 @@ pub fn upsert_macro(
     input: UpsertMacroInput,
 ) -> Result<MacroRow, String> {
     let storage = lock_storage(&state)?;
-    if input.id.is_none() {
-        let license = storage.get_license_status().map_err(|e| e.to_string())?;
-        if !license.active {
-            let existing = storage.list_macros(None, None).map_err(|e| e.to_string())?;
-            let clean_trig = input.trigger.trim();
-            let updates_existing = existing
-                .iter()
-                .any(|m| m.trigger.eq_ignore_ascii_case(clean_trig));
-            if !updates_existing && existing.len() >= FREE_MACRO_LIMIT {
-                return Err(format!(
-                    "Core Free includes up to {FREE_MACRO_LIMIT} macros. Activate Pro ($10/yr or $25 lifetime) in Preferences for unlimited macros."
-                ));
-            }
-        }
+    let license = storage.get_license_status().map_err(|e| e.to_string())?;
+    if !license.is_unlocked() {
+        return Err(TRIAL_ENDED_MSG.to_string());
     }
     let row = storage.upsert_macro(&input).map_err(|e| e.to_string())?;
     state.sync_macros_from_db(&storage);
@@ -408,15 +419,8 @@ pub fn upsert_app_rule(
 ) -> Result<AppRuleRow, String> {
     let storage = lock_storage(&state)?;
     let license = storage.get_license_status().map_err(|e| e.to_string())?;
-    if !license.active {
-        let existing = storage.list_app_rules().map_err(|e| e.to_string())?;
-        let clean = app_id.trim().to_lowercase();
-        let updates_existing = existing.iter().any(|r| r.app_id == clean);
-        if !updates_existing && existing.len() >= FREE_APP_RULE_LIMIT {
-            return Err(format!(
-                "Core Free includes up to {FREE_APP_RULE_LIMIT} per-app rules. Activate Pro ($10/yr or $25 lifetime) in Preferences for unlimited rules."
-            ));
-        }
+    if !license.is_unlocked() {
+        return Err(TRIAL_ENDED_MSG.to_string());
     }
     let row = storage
         .upsert_app_rule(&app_id, mode)
@@ -605,16 +609,35 @@ pub fn get_license_status(state: State<'_, AppState>) -> Result<LicenseStatus, S
 }
 
 #[tauri::command]
-pub fn activate_license(state: State<'_, AppState>, key: String) -> Result<LicenseStatus, String> {
-    let storage = lock_storage(&state)?;
-    storage.activate_license(&key).map_err(|e| e.to_string())
+pub fn activate_license(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    key: String,
+) -> Result<LicenseStatus, String> {
+    let (status, user_paused) = {
+        let storage = lock_storage(&state)?;
+        let status = storage.activate_license(&key).map_err(|e| e.to_string())?;
+        let user_paused = storage.get_settings().map(|s| s.paused).unwrap_or(false);
+        (status, user_paused)
+    };
+    sync_effective_pause(&app, &state, user_paused, status.is_unlocked());
+    Ok(status)
 }
 
 #[tauri::command]
-pub fn deactivate_license(state: State<'_, AppState>) -> Result<LicenseStatus, String> {
-    let storage = lock_storage(&state)?;
-    storage.deactivate_license().map_err(|e| e.to_string())?;
-    storage.get_license_status().map_err(|e| e.to_string())
+pub fn deactivate_license(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+) -> Result<LicenseStatus, String> {
+    let (status, user_paused) = {
+        let storage = lock_storage(&state)?;
+        storage.deactivate_license().map_err(|e| e.to_string())?;
+        let status = storage.get_license_status().map_err(|e| e.to_string())?;
+        let user_paused = storage.get_settings().map(|s| s.paused).unwrap_or(false);
+        (status, user_paused)
+    };
+    sync_effective_pause(&app, &state, user_paused, status.is_unlocked());
+    Ok(status)
 }
 
 const RELEASES_URL: &str = "https://replacer.space/#pricing";

@@ -90,6 +90,27 @@ pub fn handle_deeplink(app: &tauri::AppHandle, raw_uri: &str) {
             };
             match outcome {
                 Ok(status) => {
+                    let user_paused = state
+                        .storage
+                        .lock()
+                        .ok()
+                        .and_then(|s| s.get_settings().ok())
+                        .map(|s| s.paused)
+                        .unwrap_or(false);
+                    let effective_paused = user_paused || !status.is_unlocked();
+                    state
+                        .paused
+                        .store(effective_paused, std::sync::atomic::Ordering::Release);
+                    #[cfg(windows)]
+                    state.push_control(replacer_platform_win::EngineControl::SetPaused(
+                        effective_paused,
+                    ));
+                    #[cfg(target_os = "macos")]
+                    state.push_mac_control(replacer_platform_mac::MacEngineControl::SetPaused(
+                        effective_paused,
+                    ));
+                    let _ = app.emit("replacer://pause-changed", effective_paused);
+                    crate::tray::refresh_tray_menu(app);
                     let _ = app.emit("replacer://deep-link-license", &status);
                     let _ = app.emit("replacer://navigate", "preferences");
                 }

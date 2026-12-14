@@ -21,7 +21,10 @@ use rusqlite::{params, Connection, OptionalExtension};
 pub use error::StorageError;
 use import_export::{app_mode_to_str, expand_on_to_str};
 pub use import_export::{export_backup_json, import_backup_json, import_espanso_yaml};
-pub use license::{verify_license_key, LicensePayload, LicenseStatus, LicenseTier, BUILD_DATE};
+pub use license::{
+    current_utc_date, evaluate_trial_with_dates, verify_license_key, LicensePayload, LicenseStatus,
+    LicenseTier, TrialState, BUILD_DATE, TRIAL_DAYS,
+};
 use migrations::{apply_migrations, CURRENT_SCHEMA_VERSION};
 pub use models::*;
 
@@ -683,10 +686,39 @@ impl Storage {
                 |row| row.get(0),
             )
             .optional()?;
-        match raw {
-            Some(token) => Ok(verify_license_key(&token)),
-            None => Ok(LicenseStatus::free(BUILD_DATE, None)),
+        let mut license_err = None;
+        if let Some(token) = raw {
+            let status = verify_license_key(&token);
+            if status.active {
+                return Ok(status);
+            }
+            license_err = status.error;
         }
+
+        let raw_trial: Option<String> = self
+            .conn
+            .query_row(
+                "SELECT value FROM settings WHERE key = 'trial_state'",
+                [],
+                |row| row.get(0),
+            )
+            .optional()?;
+        let stored_trial = raw_trial.and_then(|s| serde_json::from_str::<TrialState>(&s).ok());
+        let (next_trial, dirty, mut trial_status) =
+            evaluate_trial_with_dates(stored_trial, current_utc_date(), BUILD_DATE);
+        if dirty {
+            if let Ok(json) = serde_json::to_string(&next_trial) {
+                let _ = self.conn.execute(
+                    "INSERT INTO settings (key, value) VALUES ('trial_state', ?1)
+                     ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                    params![json],
+                );
+            }
+        }
+        if trial_status.error.is_none() && license_err.is_some() {
+            trial_status.error = license_err;
+        }
+        Ok(trial_status)
     }
 
     pub fn activate_license(&self, key: &str) -> Result<LicenseStatus, StorageError> {

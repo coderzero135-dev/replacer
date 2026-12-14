@@ -95,7 +95,11 @@ export const EMPTY_LICENSE_STATUS: LicenseStatus = {
   seats: 1,
   issued_at: null,
   updates_until: null,
-  build_date: "2026-12-13",
+  build_date: "2026-12-15",
+  trial_active: true,
+  trial_expired: false,
+  trial_days_remaining: 14,
+  trial_ends_at: null,
   error: null,
 };
 

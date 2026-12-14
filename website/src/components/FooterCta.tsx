@@ -24,7 +24,7 @@ export function FooterCta({ onOpenDownload, onSelectPro }: FooterCtaProps) {
             </p>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
               <button type="button" className="btn-white" onClick={onOpenDownload}>
-                Download Free
+                Start 14-Day Free Trial
               </button>
               <button type="button" className="btn-ghost" onClick={onSelectPro}>
                 Pro — $10/yr or $25 lifetime
