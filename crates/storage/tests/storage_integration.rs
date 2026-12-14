@@ -183,3 +183,86 @@ matches:
         3
     );
 }
+
+#[test]
+fn trial_anchors_survive_db_deletion_and_forget_everything_and_stay_out_of_exports() {
+    use replacer_storage::{FileAnchorStore, TrialAnchorStore};
+
+    let pid = std::process::id();
+    let nonce = now_unix_secs();
+    let base_dir = std::env::temp_dir().join(format!("replacer_anchor_test_{pid}_{nonce}"));
+    std::fs::create_dir_all(&base_dir).expect("create temp test dir");
+    let db_path = base_dir.join("replacer.db");
+    let anchor_a = base_dir.join("anchor_a.bin");
+    let anchor_b = base_dir.join("anchor_b.bin");
+
+    let t0 = 1_800_000_000_i64;
+    let t10 = t0 + 10 * 86_400;
+    {
+        let stores: Vec<Box<dyn TrialAnchorStore>> = vec![
+            Box::new(FileAnchorStore::new(anchor_a.clone())),
+            Box::new(FileAnchorStore::new(anchor_b.clone())),
+        ];
+        let store = Storage::open_with_custom_stores(&db_path, stores).expect("open store");
+        let st0 = store.get_license_status_at(t0).expect("day 0 trial");
+        assert!(st0.trial_active);
+        assert_eq!(st0.trial_days_remaining, 14);
+
+        store
+            .upsert_macro(&UpsertMacroInput {
+                id: None,
+                trigger: "sig".to_string(),
+                body: "Best regards".to_string(),
+                group: "Work".to_string(),
+                expand_on: ExpandOn::Space,
+            })
+            .expect("insert macro");
+
+        let st10 = store.get_license_status_at(t10).expect("day 10 trial");
+        assert!(st10.trial_active);
+        assert_eq!(st10.trial_days_remaining, 4);
+
+        let exported = export_backup_json(&store).expect("export json works in trial");
+        assert!(exported.contains("Best regards"));
+        assert!(!exported.contains("hmac"));
+        assert!(!exported.contains("trial_state"));
+
+        // Forget everything wipes user data but preserves trial anchors & DB trial state.
+        store.forget_everything().expect("forget everything");
+        assert!(store
+            .list_macros(None, None)
+            .expect("macros wiped")
+            .is_empty());
+        let after_forget = store.get_license_status_at(t10).expect("trial preserved");
+        assert_eq!(after_forget.trial_days_remaining, 4);
+    }
+
+    // Delete SQLite DB entirely and open fresh DB at t10 - 1h: anchors preserve started_utc and last_seen_utc!
+    let _ = std::fs::remove_file(&db_path);
+    let _ = std::fs::remove_file(db_path.with_extension("db-wal"));
+    let _ = std::fs::remove_file(db_path.with_extension("db-shm"));
+    {
+        let stores: Vec<Box<dyn TrialAnchorStore>> = vec![
+            Box::new(FileAnchorStore::new(anchor_a)),
+            Box::new(FileAnchorStore::new(anchor_b)),
+        ];
+        let reopened =
+            Storage::open_with_custom_stores(&db_path, stores).expect("reopen after db delete");
+        let status = reopened
+            .get_license_status_at(t10 - 3_600)
+            .expect("recovered trial from anchors");
+        assert!(status.trial_active);
+        assert_eq!(status.trial_days_remaining, 4);
+
+        // Even expired (Day 15), JSON export & forget_everything still succeed cleanly.
+        let expired = reopened
+            .get_license_status_at(t0 + 15 * 86_400)
+            .expect("expired state");
+        assert!(!expired.is_unlocked());
+        assert!(expired.trial_expired);
+        assert!(export_backup_json(&reopened).is_ok());
+        assert!(reopened.forget_everything().is_ok());
+    }
+
+    let _ = std::fs::remove_dir_all(&base_dir);
+}

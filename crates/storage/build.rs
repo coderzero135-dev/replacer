@@ -17,13 +17,19 @@ fn days_to_ymd(days_since_epoch: i64) -> (i64, u32, u32) {
 
 fn main() {
     println!("cargo:rerun-if-env-changed=REPLACER_BUILD_DATE");
+    println!("cargo:rerun-if-env-changed=SOURCE_DATE_EPOCH");
     let date_str = match std::env::var("REPLACER_BUILD_DATE") {
         Ok(val) if !val.trim().is_empty() => val.trim().to_string(),
         _ => {
-            let secs = SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .map(|d| d.as_secs() as i64)
-                .unwrap_or(0);
+            let secs = std::env::var("SOURCE_DATE_EPOCH")
+                .ok()
+                .and_then(|v| v.trim().parse::<i64>().ok())
+                .unwrap_or_else(|| {
+                    SystemTime::now()
+                        .duration_since(UNIX_EPOCH)
+                        .map(|d| d.as_secs() as i64)
+                        .unwrap_or(0)
+                });
             let days = secs.div_euclid(86_400);
             let (year, month, day) = days_to_ymd(days);
             format!("{year:04}-{month:02}-{day:02}")

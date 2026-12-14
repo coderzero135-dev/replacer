@@ -106,6 +106,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let now_secs = replacer_storage::now_unix_secs();
     let payload = LicensePayload {
         v: 1,
+        product: Some("replacer".to_string()),
         id: format!("lic_{now_secs}"),
         email,
         tier,

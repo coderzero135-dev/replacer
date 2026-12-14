@@ -22,8 +22,10 @@ pub use error::StorageError;
 use import_export::{app_mode_to_str, expand_on_to_str};
 pub use import_export::{export_backup_json, import_backup_json, import_espanso_yaml};
 pub use license::{
-    current_utc_date, evaluate_trial_with_dates, verify_license_key, LicensePayload, LicenseStatus,
-    LicenseTier, TrialState, BUILD_DATE, TRIAL_DAYS,
+    build_os_anchor_stores, current_utc_secs, evaluate, parse_ymd_start_utc, resolve_trial_anchors,
+    sign_anchor, verify_anchor_hmac, verify_license_key, Anchor, Clock, Entitlement,
+    FileAnchorStore, LicensePayload, LicenseStatus, LicenseTier, SystemClock, TokenErrorKind,
+    TrialAnchorStore, BUILD_DATE, TRIAL_DAYS, TRIAL_SECONDS,
 };
 use migrations::{apply_migrations, CURRENT_SCHEMA_VERSION};
 pub use models::*;
@@ -44,11 +46,22 @@ pub struct Storage {
     conn: Connection,
     db_path: String,
     schema_version: i64,
+    anchor_stores: Vec<Box<dyn TrialAnchorStore>>,
 }
 
 impl Storage {
     /// Opens (or creates) the SQLite database at `path` and applies pending migrations.
     pub fn open(path: impl AsRef<Path>) -> Result<Self, StorageError> {
+        let path_ref: &Path = path.as_ref();
+        let anchor_stores = build_os_anchor_stores(path_ref);
+        Self::open_with_custom_stores(path_ref, anchor_stores)
+    }
+
+    /// Opens a disk database with caller-provided trial anchor stores (useful for isolated tests).
+    pub fn open_with_custom_stores(
+        path: impl AsRef<Path>,
+        anchor_stores: Vec<Box<dyn TrialAnchorStore>>,
+    ) -> Result<Self, StorageError> {
         let path_ref: &Path = path.as_ref();
         if let Some(parent) = path_ref.parent() {
             if !parent.as_os_str().is_empty() {
@@ -63,6 +76,7 @@ impl Storage {
             conn,
             db_path: display_path.to_string_lossy().into_owned(),
             schema_version,
+            anchor_stores,
         })
     }
 
@@ -75,6 +89,7 @@ impl Storage {
             conn,
             db_path: ":memory:".to_string(),
             schema_version,
+            anchor_stores: Vec::new(),
         })
     }
 
@@ -461,6 +476,22 @@ impl Storage {
         Ok(())
     }
 
+    /// Wipes all personal user data (macros, Word Guard, App Rules, fix history, learned n-grams,
+    /// and settings) while keeping trial anchors and license state intact so reinstalling or clearing
+    /// data never resets the trial clock.
+    pub fn forget_everything(&self) -> Result<(), StorageError> {
+        self.conn.execute_batch(
+            "DELETE FROM macros;
+             DELETE FROM words;
+             DELETE FROM app_rules;
+             DELETE FROM fixes;
+             DELETE FROM learned_ngrams;
+             DELETE FROM settings WHERE key NOT IN ('trial_state', 'license_key');
+             VACUUM;",
+        )?;
+        Ok(())
+    }
+
     /// Computes live Overview telemetry directly from SQLite tables (zero hardcoded constants).
     pub fn get_overview_stats(&self, now_ts: i64) -> Result<OverviewStats, StorageError> {
         let day_secs = 86_400_i64;
@@ -678,6 +709,10 @@ impl Storage {
     // --- Offline Ed25519 License Management ---
 
     pub fn get_license_status(&self) -> Result<LicenseStatus, StorageError> {
+        self.get_license_status_at(now_unix_secs())
+    }
+
+    pub fn get_license_status_at(&self, now_utc: i64) -> Result<LicenseStatus, StorageError> {
         let raw: Option<String> = self
             .conn
             .query_row(
@@ -687,12 +722,14 @@ impl Storage {
             )
             .optional()?;
         let mut license_err = None;
+        let mut license_err_kind = None;
         if let Some(token) = raw {
             let status = verify_license_key(&token);
             if status.active {
                 return Ok(status);
             }
             license_err = status.error;
+            license_err_kind = status.error_kind;
         }
 
         let raw_trial: Option<String> = self
@@ -703,11 +740,19 @@ impl Storage {
                 |row| row.get(0),
             )
             .optional()?;
-        let stored_trial = raw_trial.and_then(|s| serde_json::from_str::<TrialState>(&s).ok());
-        let (next_trial, dirty, mut trial_status) =
-            evaluate_trial_with_dates(stored_trial, current_utc_date(), BUILD_DATE);
-        if dirty {
-            if let Ok(json) = serde_json::to_string(&next_trial) {
+        let db_anchor = raw_trial.and_then(|s| serde_json::from_str::<Anchor>(&s).ok());
+        let store_refs: Vec<&dyn TrialAnchorStore> =
+            self.anchor_stores.iter().map(|s| s.as_ref()).collect();
+        let floor_utc = parse_ymd_start_utc(BUILD_DATE);
+        let (resolved, db_dirty, mut trial_status) = resolve_trial_anchors(
+            &store_refs,
+            db_anchor.as_ref(),
+            now_utc,
+            BUILD_DATE,
+            floor_utc,
+        );
+        if db_dirty {
+            if let Ok(json) = serde_json::to_string(&resolved) {
                 let _ = self.conn.execute(
                     "INSERT INTO settings (key, value) VALUES ('trial_state', ?1)
                      ON CONFLICT(key) DO UPDATE SET value = excluded.value",
@@ -717,6 +762,7 @@ impl Storage {
         }
         if trial_status.error.is_none() && license_err.is_some() {
             trial_status.error = license_err;
+            trial_status.error_kind = license_err_kind;
         }
         Ok(trial_status)
     }
