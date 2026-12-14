@@ -178,7 +178,7 @@ pub fn update_settings(
             let license = storage.get_license_status().map_err(|e| e.to_string())?;
             if !license.active {
                 return Err(
-                    "Midnight and Ember palettes are included with Replacer Pro ($19 once). Activate your key in Preferences."
+                    "Midnight and Ember palettes are included with Replacer Pro ($10/yr or $25 lifetime). Activate your key in Preferences."
                         .to_string(),
                 );
             }
@@ -295,7 +295,7 @@ pub fn upsert_macro(
                 .any(|m| m.trigger.eq_ignore_ascii_case(clean_trig));
             if !updates_existing && existing.len() >= FREE_MACRO_LIMIT {
                 return Err(format!(
-                    "Core Free includes up to {FREE_MACRO_LIMIT} macros. Activate Pro ($19 once) in Preferences for unlimited macros."
+                    "Core Free includes up to {FREE_MACRO_LIMIT} macros. Activate Pro ($10/yr or $25 lifetime) in Preferences for unlimited macros."
                 ));
             }
         }
@@ -413,7 +413,7 @@ pub fn upsert_app_rule(
         let updates_existing = existing.iter().any(|r| r.app_id == clean);
         if !updates_existing && existing.len() >= FREE_APP_RULE_LIMIT {
             return Err(format!(
-                "Core Free includes up to {FREE_APP_RULE_LIMIT} per-app rules. Activate Pro ($19 once) in Preferences for unlimited rules."
+                "Core Free includes up to {FREE_APP_RULE_LIMIT} per-app rules. Activate Pro ($10/yr or $25 lifetime) in Preferences for unlimited rules."
             ));
         }
     }
@@ -528,7 +528,7 @@ pub fn import_espanso_yaml_cmd(
     let license = storage.get_license_status().map_err(|e| e.to_string())?;
     if !license.active {
         return Err(
-            "Espanso YAML import is included with Replacer Pro ($19 once). Activate your key in Preferences."
+            "Espanso YAML import is included with Replacer Pro ($10/yr or $25 lifetime). Activate your key in Preferences."
                 .to_string(),
         );
     }
@@ -617,6 +617,32 @@ pub fn deactivate_license(state: State<'_, AppState>) -> Result<LicenseStatus, S
 }
 
 const RELEASES_URL: &str = "https://replacer.space/#pricing";
+const PORTAL_URL: &str = "https://replacer.space/#portal";
+
+fn open_browser_url(url: &str) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        std::process::Command::new("rundll32")
+            .args(["url.dll,FileProtocolHandler", url])
+            .spawn()
+            .map_err(|e| e.to_string())?;
+    }
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open")
+            .arg(url)
+            .spawn()
+            .map_err(|e| e.to_string())?;
+    }
+    #[cfg(target_os = "linux")]
+    {
+        std::process::Command::new("xdg-open")
+            .arg(url)
+            .spawn()
+            .map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
 
 #[tauri::command]
 pub fn open_updates_page() -> Result<String, String> {
@@ -625,26 +651,12 @@ pub fn open_updates_page() -> Result<String, String> {
         env!("CARGO_PKG_VERSION"),
         replacer_storage::BUILD_DATE
     );
-    #[cfg(windows)]
-    {
-        std::process::Command::new("rundll32")
-            .args(["url.dll,FileProtocolHandler", &url])
-            .spawn()
-            .map_err(|e| e.to_string())?;
-    }
-    #[cfg(target_os = "macos")]
-    {
-        std::process::Command::new("open")
-            .arg(&url)
-            .spawn()
-            .map_err(|e| e.to_string())?;
-    }
-    #[cfg(target_os = "linux")]
-    {
-        std::process::Command::new("xdg-open")
-            .arg(&url)
-            .spawn()
-            .map_err(|e| e.to_string())?;
-    }
+    open_browser_url(&url)?;
     Ok(url)
+}
+
+#[tauri::command]
+pub fn open_portal_page() -> Result<String, String> {
+    open_browser_url(PORTAL_URL)?;
+    Ok(PORTAL_URL.to_string())
 }

@@ -48,7 +48,7 @@ export function Hero({ onOpenDownload, onSelectPro }: HeroProps) {
           <button type="button" className="btn-white" onClick={onOpenDownload}>
             <span>Download Free</span>
             <span className="mono" style={{ fontSize: 11.5, opacity: 0.65 }}>
-              v0.1.0
+              v0.1.1
             </span>
           </button>
           <button type="button" className="btn-ghost" onClick={onSelectPro}>
@@ -57,9 +57,9 @@ export function Hero({ onOpenDownload, onSelectPro }: HeroProps) {
         </motion.div>
 
         <div className="hero-guarantees">
-          <span>Windows (.exe / .msi · 3.64 MiB)</span>
-          <span>macOS Universal (.dmg · 9.39 MiB)</span>
-          <span>No account required</span>
+          <span>Windows (.exe / .msi)</span>
+          <span>macOS Universal (.dmg)</span>
+          <span>9 languages · 82k words offline</span>
         </div>
 
         <motion.div

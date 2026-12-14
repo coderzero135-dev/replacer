@@ -25,6 +25,7 @@ export function App() {
     new URLSearchParams(window.location.search).get("view") === "pill";
 
   const activePage = useReplacerStore((s) => s.activePage);
+  const setActivePage = useReplacerStore((s) => s.setActivePage);
   const settings = useReplacerStore((s) => s.settings);
   const bootstrap = useReplacerStore((s) => s.bootstrap);
   const refreshOverviewAndDiagnostics = useReplacerStore(
@@ -54,12 +55,43 @@ export function App() {
           void refreshOverviewAndDiagnostics();
           pushToast({ message: `Auto-added "${ev.payload}" to Word Guard` });
         });
+        const u4 = await listen<{ active?: boolean }>("replacer://deep-link-license", (ev) => {
+          void bootstrap();
+          pushToast({
+            message: ev.payload?.active
+              ? "Pro license activated via replacer.space."
+              : "License key received from replacer.space.",
+          });
+        });
+        const u5 = await listen<string>("replacer://deep-link-error", (ev) => {
+          pushToast({ message: ev.payload || "Deep-link activation failed." });
+        });
+        const u6 = await listen<string>("replacer://navigate", (ev) => {
+          const valid = new Set([
+            "overview",
+            "typo_casing",
+            "suggestions",
+            "macros",
+            "word_guard",
+            "app_rules",
+            "caret_pill",
+            "diagnostics",
+            "preferences",
+            "backup",
+          ]);
+          if (valid.has(ev.payload)) {
+            setActivePage(ev.payload as Parameters<typeof setActivePage>[0]);
+          }
+        });
         if (active) {
-          unlisteners.push(u1, u2, u3);
+          unlisteners.push(u1, u2, u3, u4, u5, u6);
         } else {
           u1();
           u2();
           u3();
+          u4();
+          u5();
+          u6();
         }
       } catch {
         // Browser preview mode
@@ -71,7 +103,7 @@ export function App() {
       active = false;
       for (const unlisten of unlisteners) unlisten();
     };
-  }, [bootstrap, pushToast, refreshOverviewAndDiagnostics]);
+  }, [bootstrap, isPillView, pushToast, refreshOverviewAndDiagnostics, setActivePage]);
 
   useEffect(() => {
     if (isPillView) return;

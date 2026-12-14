@@ -7,6 +7,7 @@ import { FooterCta } from "./components/FooterCta";
 import { Hero } from "./components/Hero";
 import { LivePlayground } from "./components/LivePlayground";
 import { Navbar } from "./components/Navbar";
+import { PortalSection } from "./components/PortalSection";
 import { PricingSection } from "./components/PricingSection";
 import { WalkthroughStage } from "./components/WalkthroughStage";
 import { WorkflowGrid } from "./components/WorkflowGrid";
@@ -48,7 +49,7 @@ export function App() {
             }}
           >
             Update check from Replacer v{installedVersion}: latest release is{" "}
-            <strong style={{ color: "var(--accent)" }}>v0.1.0</strong> — your local SQLite
+            <strong style={{ color: "var(--accent)" }}>v0.1.1</strong> — your local SQLite
             macros &amp; RPL1 Pro license stay intact across upgrades.
           </div>
         )}
@@ -66,6 +67,7 @@ export function App() {
             externalAction={modalAction}
             onClearExternalAction={() => setModalAction(null)}
           />
+          <PortalSection />
           <FaqSection />
         </main>
         <FooterCta

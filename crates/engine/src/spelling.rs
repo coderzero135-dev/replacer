@@ -324,30 +324,65 @@ impl SpellChecker {
         }
 
         let (max_dist, min_len) = config.aggressiveness.params();
-        if word.chars().count() < min_len {
+        let chars: Vec<char> = lower.chars().collect();
+        if chars.len() < min_len {
             return None;
         }
 
-        // Query up to SymSpell Levenshtein 2 so adjacent transpositions (OSA distance 1)
-        // are still discovered even under Conservative mode, then filter & rank by OSA distance.
-        let lookup_dist = max_dist.max(2);
-        let candidates = self.symspell.lookup(&lower, Verbosity::All, lookup_dist);
-        let best = candidates
-            .into_iter()
-            .filter_map(|c| {
-                if c.term == lower {
-                    return None;
-                }
-                let osa = damerau_osa_distance(&lower, &c.term);
-                if osa <= max_dist {
-                    Some((osa, std::cmp::Reverse(c.count), c.term))
-                } else {
-                    None
-                }
-            })
-            .min()?;
+        // Pass 1 (ultra-fast): check Levenshtein-1 edits via SymSpell AND adjacent
+        // single-character transpositions (OSA distance 1) via O(1) frequency lookups.
+        let mut best_dist1: Option<(i64, String)> = None;
+        for c in self.symspell.lookup(&lower, Verbosity::Closest, 1) {
+            if c.term != lower
+                && best_dist1
+                    .as_ref()
+                    .is_none_or(|(freq, term)| (c.count, &c.term) > (*freq, term))
+            {
+                best_dist1 = Some((c.count, c.term));
+            }
+        }
 
-        Some(preserve_case(word, &best.2))
+        let mut swapped = String::with_capacity(lower.len() + 4);
+        for idx in 0..chars.len().saturating_sub(1) {
+            if chars[idx] == chars[idx + 1] {
+                continue;
+            }
+            swapped.clear();
+            for &ch in &chars[..idx] {
+                swapped.push(ch);
+            }
+            swapped.push(chars[idx + 1]);
+            swapped.push(chars[idx]);
+            for &ch in &chars[idx + 2..] {
+                swapped.push(ch);
+            }
+            if let Some(&freq) = self.frequencies.get(&swapped) {
+                let replace = best_dist1.as_ref().is_none_or(|(best_freq, best_term)| {
+                    (freq, &swapped) > (*best_freq, best_term)
+                });
+                if replace {
+                    best_dist1 = Some((freq, swapped.clone()));
+                }
+            }
+        }
+
+        if let Some((_, term)) = best_dist1 {
+            return Some(preserve_case(word, &term));
+        }
+
+        // Pass 2 (edit distance 2 when aggressiveness permits): fetch single closest highest-frequency hit.
+        if max_dist >= 2 {
+            if let Some(best) = self
+                .symspell
+                .lookup(&lower, Verbosity::Top, max_dist)
+                .into_iter()
+                .find(|c| c.term != lower)
+            {
+                return Some(preserve_case(word, &best.term));
+            }
+        }
+
+        None
     }
 
     fn is_known_contraction(&self, lower: &str) -> bool {
@@ -496,43 +531,4 @@ pub fn preserve_case(source: &str, target_lower: &str) -> String {
         }
     }
     target_lower.to_string()
-}
-
-/// Optimal String Alignment (restricted Damerau-Levenshtein) distance treating adjacent
-/// character swaps like `"teh" <-> "the"` as distance 1.
-fn damerau_osa_distance(a: &str, b: &str) -> i64 {
-    let ac: Vec<char> = a.chars().collect();
-    let bc: Vec<char> = b.chars().collect();
-    let n = ac.len();
-    let m = bc.len();
-    if n == 0 {
-        return m as i64;
-    }
-    if m == 0 {
-        return n as i64;
-    }
-
-    let w = m + 1;
-    let mut dp = vec![0i64; (n + 1) * w];
-    for i in 0..=n {
-        dp[i * w] = i as i64;
-    }
-    for (j, cell) in dp.iter_mut().enumerate().take(m + 1) {
-        *cell = j as i64;
-    }
-
-    for i in 1..=n {
-        for j in 1..=m {
-            let cost = i64::from(ac[i - 1] != bc[j - 1]);
-            let mut val = (dp[(i - 1) * w + j] + 1)
-                .min(dp[i * w + (j - 1)] + 1)
-                .min(dp[(i - 1) * w + (j - 1)] + cost);
-            if i > 1 && j > 1 && ac[i - 1] == bc[j - 2] && ac[i - 2] == bc[j - 1] {
-                val = val.min(dp[(i - 2) * w + (j - 2)] + 1);
-            }
-            dp[i * w + j] = val;
-        }
-    }
-
-    dp[n * w + m]
 }

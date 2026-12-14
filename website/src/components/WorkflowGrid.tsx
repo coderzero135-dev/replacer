@@ -92,7 +92,7 @@ export function WorkflowGrid() {
           <div style={{ marginTop: 20 }} className="metrics-band">
             <div className="surface-card metric-card">
               <div className="metric-num tnum">
-                2.52 <span className="unit">µs</span>
+                3.30 <span className="unit">µs</span>
               </div>
               <div className="metric-label">Mean key-path latency</div>
             </div>
@@ -104,9 +104,9 @@ export function WorkflowGrid() {
             </div>
             <div className="surface-card metric-card">
               <div className="metric-num tnum">
-                3.64 <span className="unit">MiB</span>
+                9 <span className="unit">langs</span>
               </div>
-              <div className="metric-label">Windows setup download</div>
+              <div className="metric-label">82k+ offline dictionary words</div>
             </div>
             <div className="surface-card metric-card">
               <div className="metric-num tnum">

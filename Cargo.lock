@@ -2924,7 +2924,7 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
 name = "replacer"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "chrono",
@@ -2947,7 +2947,7 @@ dependencies = [
 
 [[package]]
 name = "replacer-engine"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "chrono",
  "criterion",
@@ -2958,7 +2958,7 @@ dependencies = [
 
 [[package]]
 name = "replacer-platform-mac"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "chrono",
  "core-foundation",
@@ -2976,7 +2976,7 @@ dependencies = [
 
 [[package]]
 name = "replacer-platform-win"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "chrono",
  "crossbeam-channel",
@@ -2988,7 +2988,7 @@ dependencies = [
 
 [[package]]
 name = "replacer-storage"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "base64 0.23.1",
  "chrono",

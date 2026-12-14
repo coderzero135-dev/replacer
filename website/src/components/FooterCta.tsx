@@ -50,6 +50,9 @@ export function FooterCta({ onOpenDownload, onSelectPro }: FooterCtaProps) {
               <li>
                 <a href="#pricing">Pricing</a>
               </li>
+              <li>
+                <a href="#portal">Account &amp; Vault</a>
+              </li>
             </ul>
           </div>
 

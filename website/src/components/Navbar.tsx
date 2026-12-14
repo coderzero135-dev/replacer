@@ -36,6 +36,9 @@ export function Navbar({ palette, onPaletteChange, onOpenDownload }: NavbarProps
           <a className="nav-link" href="#pricing">
             Pricing
           </a>
+          <a className="nav-link" href="#portal">
+            Account
+          </a>
           <a className="nav-link" href="#faq">
             FAQ
           </a>
@@ -112,6 +115,9 @@ export function Navbar({ palette, onPaletteChange, onOpenDownload }: NavbarProps
             </a>
             <a href="#pricing" onClick={() => setMobileOpen(false)}>
               Pricing &amp; Licenses
+            </a>
+            <a href="#portal" onClick={() => setMobileOpen(false)}>
+              Account &amp; Vault
             </a>
             <a href="#faq" onClick={() => setMobileOpen(false)}>
               FAQ

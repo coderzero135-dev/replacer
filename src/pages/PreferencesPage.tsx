@@ -41,7 +41,16 @@ export function PreferencesPage() {
     if (opened) {
       pushToast({ message: "Opened releases page in your default browser." });
     } else {
-      window.open("https://replacer.space/#pricing?current=0.1.0", "_blank", "noopener");
+      window.open("https://replacer.space/#pricing?current=0.1.1", "_blank", "noopener");
+    }
+  }
+
+  async function handleOpenPortal() {
+    const opened = await invokeSafe<string>("open_portal_page");
+    if (opened) {
+      pushToast({ message: "Opened Replacer account portal in your browser." });
+    } else {
+      window.open("https://replacer.space/#portal", "_blank", "noopener");
     }
   }
 
@@ -225,23 +234,24 @@ export function PreferencesPage() {
           }
         />
         <SettingsRow
-          title="Check for updates"
-          description={`Running v0.1.0 (Build ${license.build_date}). Opens releases in your browser with zero background network calls.`}
+          title="Check for updates & account portal"
+          description={`Running v0.1.1 (Build ${license.build_date}). Opens replacer.space in your browser with zero background network calls.`}
           control={
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
               {!license.active && (
                 <button
                   type="button"
                   className="btn primary"
-                  onClick={() =>
-                    window.open("https://replacer.space/#pricing", "_blank", "noopener")
-                  }
+                  onClick={() => void handleCheckUpdates()}
                 >
                   Get Pro — from $10/yr
                 </button>
               )}
+              <button type="button" className="btn" onClick={() => void handleOpenPortal()}>
+                Account &amp; cloud vault
+              </button>
               <button type="button" className="btn" onClick={() => void handleCheckUpdates()}>
-                Open releases page
+                Releases
               </button>
             </div>
           }

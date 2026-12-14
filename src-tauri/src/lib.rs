@@ -2,6 +2,7 @@
 
 pub mod autostart;
 pub mod commands;
+pub mod deeplink;
 pub mod overlay;
 pub mod tray;
 
@@ -273,9 +274,15 @@ pub fn start_macos_engine(
 }
 
 pub fn run() -> anyhow::Result<()> {
+    let start_minimized = std::env::args().any(|a| a == "--minimized");
+    let startup_deeplink = deeplink::extract_deeplink_from_args();
+    if deeplink::try_forward_to_running_instance(startup_deeplink.as_deref(), start_minimized) {
+        return Ok(());
+    }
+
     let guard_slot: Mutex<Option<tracing_appender::non_blocking::WorkerGuard>> = Mutex::new(None);
 
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             phase0_runtime_info,
             commands::get_overview_stats,
@@ -312,6 +319,7 @@ pub fn run() -> anyhow::Result<()> {
             commands::activate_license,
             commands::deactivate_license,
             commands::open_updates_page,
+            commands::open_portal_page,
         ])
         .on_window_event(|window, event| {
             if window.label() == "main" {
@@ -338,6 +346,9 @@ pub fn run() -> anyhow::Result<()> {
             let initial_settings = raw_storage.get_settings().unwrap_or_default();
             if let Err(err) = autostart::sync_launch_at_login(initial_settings.launch_at_login) {
                 warn!("failed to synchronize OS auto-startup: {err}");
+            }
+            if let Err(err) = autostart::sync_url_protocol() {
+                warn!("failed to synchronize replacer:// URL protocol: {err}");
             }
             let initial_fixes = raw_storage.list_fixes(5, 0).unwrap_or_default();
 
@@ -402,12 +413,27 @@ pub fn run() -> anyhow::Result<()> {
             {
                 warn!("system tray unavailable: {err}");
             }
+            deeplink::spawn_ipc_listener(app.handle().clone());
+            if let Some(ref uri) = startup_deeplink {
+                deeplink::handle_deeplink(app.handle(), uri);
+            }
 
             info!("Replacer Phase 7 overlay, tray, and platform runtime initialized cleanly");
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .context("failed while running Replacer Tauri application")?;
+        .build(tauri::generate_context!())
+        .context("failed while building Replacer Tauri application")?;
+
+    app.run(|app_handle, event| {
+        #[cfg(target_os = "macos")]
+        if let tauri::RunEvent::Opened { urls } = event {
+            for url in urls {
+                deeplink::handle_deeplink(app_handle, url.as_str());
+            }
+        }
+        #[cfg(not(target_os = "macos"))]
+        let _ = (app_handle, event);
+    });
 
     Ok(())
 }

@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { get, put } from "@vercel/blob";
 
 // RFC 8410 PKCS#8 wrapper prefix for a 32-byte Ed25519 private seed.
 const ED25519_PKCS8_PREFIX = Buffer.from("302e020100300506032b657004220420", "hex");
@@ -108,6 +109,35 @@ export default async function handler(req: any, res: any) {
     };
 
     const licenseKey = signRpl1License(seedHex, payload);
+    if (process.env.BLOB_READ_WRITE_TOKEN) {
+      const cleanEmail = email.toLowerCase();
+      const hash = crypto.createHash("sha256").update(cleanEmail).digest("hex");
+      const blobPath = `portal/accounts/${hash}.json`;
+      const existing = await get(blobPath, { access: "private", useCache: false }).catch(
+        () => null
+      );
+      const prev =
+        existing && existing.statusCode === 200
+          ? await new Response(existing.stream).json().catch(() => ({}))
+          : {};
+      await put(
+        blobPath,
+        JSON.stringify({
+          ...prev,
+          email: cleanEmail,
+          createdAt: prev?.createdAt ?? new Date().toISOString(),
+          licenseKey,
+          licensePayload: payload,
+          devices: Array.isArray(prev?.devices) ? prev.devices : [],
+        }),
+        {
+          access: "private",
+          allowOverwrite: true,
+          addRandomSuffix: false,
+          contentType: "application/json",
+        }
+      );
+    }
     return res.status(200).json({ ok: true, license_key: licenseKey, payload });
   } catch (err) {
     return res.status(400).json({
