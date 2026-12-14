@@ -912,10 +912,11 @@ a {
   inset: 0;
   border-radius: 7px;
   background: var(--accent-soft);
+  pointer-events: none;
   z-index: 0;
 }
 
-.app-nav-item > span {
+.app-nav-item > span:not(.showcase-nav-pill) {
   position: relative;
   z-index: 1;
 }
