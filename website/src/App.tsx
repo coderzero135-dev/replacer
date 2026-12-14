@@ -51,7 +51,7 @@ export function App() {
             }}
           >
             Update check from Replacer v{installedVersion}: latest release is{" "}
-            <strong style={{ color: "var(--accent)" }}>v0.1.4</strong> — your local SQLite
+            <strong style={{ color: "var(--accent)" }}>v0.1.5</strong> — your local SQLite
             macros &amp; RPL1 Pro license stay intact across upgrades.
           </div>
         )}

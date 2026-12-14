@@ -262,6 +262,7 @@ fn engine_worker_loop(
                         observer.on_pause_changed(paused);
                     }
                     Ok(HookMessage::MouseOrFocusReset) => {
+                        inspector.reset_caret_cache();
                         let state = RuntimeState {
                             paused: shared.paused.load(Ordering::Relaxed),
                             local_datetime: Local::now().naive_local(),
