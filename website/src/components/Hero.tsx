@@ -1,12 +1,14 @@
 import { motion } from "motion/react";
 import { LiveTypingReel } from "./LiveTypingReel";
+import { SeasonMode } from "../data/seasonalTheme";
 
 interface HeroProps {
+  season: SeasonMode;
   onOpenDownload: () => void;
   onSelectPro: () => void;
 }
 
-export function Hero({ onOpenDownload, onSelectPro }: HeroProps) {
+export function Hero({ season, onOpenDownload, onSelectPro }: HeroProps) {
   return (
     <section id="top" className="hero">
       <div className="container hero-stage">
@@ -17,6 +19,9 @@ export function Hero({ onOpenDownload, onSelectPro }: HeroProps) {
           transition={{ duration: 0.36, ease: [0.32, 0.72, 0, 1] }}
         >
           <span className="kicker-dot" />
+          {season === "christmas" && (
+            <span className="hero-season-pill">Winter · Holiday Release</span>
+          )}
           <span>Windows 11 &amp; macOS 13+ · 100% Offline &amp; Private</span>
         </motion.div>
 

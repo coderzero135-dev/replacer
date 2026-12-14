@@ -10,13 +10,20 @@ import { LivePlayground } from "./components/LivePlayground";
 import { Navbar } from "./components/Navbar";
 import { PortalSection } from "./components/PortalSection";
 import { PricingSection } from "./components/PricingSection";
+import { SeasonalAtmosphere } from "./components/SeasonalAtmosphere";
 import { TimeSavedCalculator } from "./components/TimeSavedCalculator";
 import { WalkthroughStage } from "./components/WalkthroughStage";
 import { WorkflowGrid } from "./components/WorkflowGrid";
 import { PALETTES, SitePalette } from "./data/siteData";
+import {
+  resolveInitialSeason,
+  saveSeasonPreference,
+  SeasonMode,
+} from "./data/seasonalTheme";
 
 export function App() {
   const [palette, setPalette] = useState<SitePalette>("emerald");
+  const [season, setSeason] = useState<SeasonMode>(() => resolveInitialSeason());
   const [modalAction, setModalAction] = useState<"download" | "pro" | null>(null);
   const [installedVersion] = useState<string | null>(() => {
     if (typeof window === "undefined") return null;
@@ -31,12 +38,22 @@ export function App() {
     root.style.setProperty("--accent-glow", spec.accentGlow);
   }, [palette]);
 
+  useEffect(() => {
+    document.documentElement.dataset.season = season;
+    saveSeasonPreference(season);
+  }, [season]);
+
   return (
     <MotionConfig reducedMotion="user">
       <div className="site-shell">
+        <SeasonalAtmosphere active={season === "christmas"} />
         <Navbar
           palette={palette}
           onPaletteChange={setPalette}
+          season={season}
+          onToggleSeason={() =>
+            setSeason((prev) => (prev === "christmas" ? "none" : "christmas"))
+          }
           onOpenDownload={() => setModalAction("download")}
         />
         {installedVersion && (
@@ -57,6 +74,7 @@ export function App() {
         )}
         <main>
           <Hero
+            season={season}
             onOpenDownload={() => setModalAction("download")}
             onSelectPro={() => setModalAction("pro")}
           />

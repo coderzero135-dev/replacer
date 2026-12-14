@@ -1,14 +1,30 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
 import { PALETTES, SitePalette } from "../data/siteData";
+import { SeasonMode } from "../data/seasonalTheme";
 
 interface NavbarProps {
   palette: SitePalette;
   onPaletteChange: (next: SitePalette) => void;
+  season: SeasonMode;
+  onToggleSeason: () => void;
   onOpenDownload: () => void;
 }
 
-export function Navbar({ palette, onPaletteChange, onOpenDownload }: NavbarProps) {
+function SnowflakeIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <line x1="2" y1="12" x2="22" y2="12" />
+      <line x1="12" y1="2" x2="12" y2="22" />
+      <path d="m20 16-4-4 4-4" />
+      <path d="m4 8 4 4-4 4" />
+      <path d="m16 4-4 4-4-4" />
+      <path d="m8 20 4-4 4 4" />
+    </svg>
+  );
+}
+
+export function Navbar({ palette, onPaletteChange, season, onToggleSeason, onOpenDownload }: NavbarProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
@@ -68,6 +84,20 @@ export function Navbar({ palette, onPaletteChange, onOpenDownload }: NavbarProps
         </a>
 
         <div className="nav-right">
+          <button
+            type="button"
+            className="season-toggle-btn"
+            aria-pressed={season === "christmas"}
+            title={
+              season === "christmas"
+                ? "Christmas winter theme active — click to switch off"
+                : "Enable Christmas winter theme"
+            }
+            onClick={onToggleSeason}
+          >
+            <SnowflakeIcon />
+            <span>Winter</span>
+          </button>
           <div className="palette-switch" role="group" aria-label="Accent palette">
             {(Object.keys(PALETTES) as SitePalette[]).map((id) => {
               const p = PALETTES[id];
@@ -134,6 +164,14 @@ export function Navbar({ palette, onPaletteChange, onOpenDownload }: NavbarProps
                   {PALETTES[id].label}
                 </button>
               ))}
+              <button
+                type="button"
+                className="pg-chip-btn"
+                aria-pressed={season === "christmas"}
+                onClick={onToggleSeason}
+              >
+                Winter
+              </button>
             </div>
           </motion.div>
         )}
