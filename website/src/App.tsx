@@ -5,6 +5,7 @@ import { ComparisonSection } from "./components/ComparisonSection";
 import { FaqSection } from "./components/FaqSection";
 import { FooterCta } from "./components/FooterCta";
 import { Hero } from "./components/Hero";
+import { HowItWorksStrip } from "./components/HowItWorksStrip";
 import { LivePlayground } from "./components/LivePlayground";
 import { Navbar } from "./components/Navbar";
 import { PortalSection } from "./components/PortalSection";
@@ -58,6 +59,7 @@ export function App() {
             onOpenDownload={() => setModalAction("download")}
             onSelectPro={() => setModalAction("pro")}
           />
+          <HowItWorksStrip />
           <WalkthroughStage />
           <AppShowcase palette={palette} onPaletteChange={setPalette} />
           <LivePlayground palette={palette} onPaletteChange={setPalette} />

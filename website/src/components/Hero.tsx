@@ -16,7 +16,7 @@ export function Hero({ onOpenDownload, onSelectPro }: HeroProps) {
           transition={{ duration: 0.36, ease: [0.32, 0.72, 0, 1] }}
         >
           <span className="kicker-dot" />
-          <span>Windows 11 &amp; macOS 13+ · Works completely offline</span>
+          <span>Windows 11 &amp; macOS 13+ · 100% Offline &amp; Private</span>
         </motion.div>
 
         <motion.h1
@@ -35,8 +35,8 @@ export function Hero({ onOpenDownload, onSelectPro }: HeroProps) {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.44, delay: 0.08, ease: [0.32, 0.72, 0, 1] }}
         >
-          System-wide autocorrect, smart casing fixes, and text shortcuts for every app on your
-          computer. Built in Rust by nips — fast, local, and $10/yr or $25 lifetime.
+          Automatic spellcheck, smart capitalization, and reusable text shortcuts across every app on
+          your PC or Mac — fast, private on your device, and free to start ($10/yr or $25 lifetime).
         </motion.p>
 
         <motion.div
@@ -126,16 +126,16 @@ export function Hero({ onOpenDownload, onSelectPro }: HeroProps) {
 
             <div className="hero-notes-stack">
               <div className="hero-note-item">
-                <strong>Offline SymSpell autocorrect</strong>
-                <span>Fixes spelling, standalone &quot;i&quot;, double caps, and punctuation spacing.</span>
+                <strong>Fixes spelling &amp; capitalization in 9 languages</strong>
+                <span>Repairs typos, lowercase &quot;i&quot;, double caps like THis, and stray spaces.</span>
               </div>
               <div className="hero-note-item">
-                <strong>Dynamic text snippets</strong>
-                <span>Adapts case automatically with &#123;date&#125;, &#123;&#123;cursor&#125;&#125;, and fast paste.</span>
+                <strong>Expands shortcuts in Discord, Gmail &amp; Word</strong>
+                <span>Turn short triggers into full paragraphs with dates, clipboard &amp; cursor placement.</span>
               </div>
               <div className="hero-note-item">
-                <strong>Undo &amp; learn in 2 seconds</strong>
-                <span>Press Backspace right after a fix to revert; twice teaches Word Guard.</span>
+                <strong>1-tap undo &amp; automatic password privacy</strong>
+                <span>Hit Backspace within 2s to revert; undo twice to teach Word Guard permanently.</span>
               </div>
             </div>
           </div>

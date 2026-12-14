@@ -36,6 +36,86 @@ export const PALETTES: Record<SitePalette, PaletteSpec> = {
   },
 };
 
+export interface HowItWorksStep {
+  step: string;
+  tag: string;
+  title: string;
+  body: string;
+}
+
+export const HOW_IT_WORKS_STEPS: HowItWorksStep[] = [
+  {
+    step: "01",
+    tag: "Windows & macOS",
+    title: "Install in 10 seconds",
+    body: "Run the lightweight installer once. Replacer sits quietly in your system tray (or menu bar), auto-starts when you log in, and pauses anytime with Ctrl+Alt+A.",
+  },
+  {
+    step: "02",
+    tag: "Works in any app",
+    title: "Type normally — get instant fixes",
+    body: "As you finish a word, Replacer fixes typos across 9 languages, repairs messy capitalization, and expands short triggers into full replies right inside Discord, Slack, Word, or Chrome.",
+  },
+  {
+    step: "03",
+    tag: "Zero-network privacy",
+    title: "Manage license & backups online",
+    body: "Your typing stays 100% on your PC. When you upgrade to Pro or switch computers, sign in on replacer.space/#portal to activate with one click or download your saved backup.",
+  },
+];
+
+export interface CompleteFeatureCard {
+  category: string;
+  title: string;
+  example?: string;
+  description: string;
+}
+
+export const COMPLETE_FEATURE_CARDS: CompleteFeatureCard[] = [
+  {
+    category: "Autocorrect",
+    title: "9-language offline spelling",
+    example: "definately -> definitely",
+    description:
+      "Over 82,000 English words plus Spanish, French, German, Portuguese, Italian, Dutch, Polish, and Turkish. Pick Gentle, Balanced, or Bold strength.",
+  },
+  {
+    category: "Smart Casing",
+    title: "Fixes Caps Lock & lowercase \"i\"",
+    example: "hELLO -> Hello",
+    description:
+      "Automatically fixes accidental Caps Lock inversions, double-capital starts like \"THis\", standalone \"i\", and extra spaces before periods or commas.",
+  },
+  {
+    category: "Text Snippets",
+    title: "Expand triggers into full replies",
+    example: "sig + Space -> signature",
+    description:
+      "Trigger on Space, Tab, or Immediately. Supports {date}, {time}, {clipboard}, date math ({{date+3d}}), interactive fill-in prompts, and cursor placement.",
+  },
+  {
+    category: "Cursor Pill",
+    title: "Quiet next-word suggestions",
+    example: "Tab or Alt+1..3",
+    description:
+      "A subtle floating pill near your text cursor completes long words and learns phrases you accept — without ever stealing window focus while you type.",
+  },
+  {
+    category: "Safety Controls",
+    title: "Password protection & App Rules",
+    example: "1x Undo · 2x Guard",
+    description:
+      "Automatically skips password fields and Windows AltGr keys. Set any app to On, Suggest Only, or Off, and press Backspace within 2s to undo any change.",
+  },
+  {
+    category: "Portability",
+    title: "Web vault, JSON & Espanso import",
+    example: "replacer:// activate",
+    description:
+      "Export your macros, Word Guard, and rules as JSON, import Espanso YAML packs in one click, and store backups safely in your replacer.space account vault.",
+  },
+];
+
 export interface WalkthroughStageItem {
   id: "autocorrect" | "expand" | "protect" | "suggest";
   title: string;
@@ -48,39 +128,39 @@ export interface WalkthroughStageItem {
 export const WALKTHROUGH_STAGES: WalkthroughStageItem[] = [
   {
     id: "autocorrect",
-    title: "Autocorrect",
+    title: "Autocorrect & casing",
     eyebrow: "Spelling, capitalization, and spacing",
     summary:
-      "Catches common typos as you finish each word, fixes standalone 'i', repairs double capitals like 'THis' and Caps Lock slips like 'hELLO', and tidies punctuation spacing.",
-    footerLeft: "SymSpell en_US dictionary · 3 aggressiveness levels",
+      "Fixes misspellings as soon as you press Space, repairs standalone \"i\", fixes double capitals like \"THis\" and Caps Lock slips like \"hELLO\", and removes stray spaces before punctuation.",
+    footerLeft: "82k+ English words + 8 European languages",
     footerRight: "Press Backspace within 2s to undo",
   },
   {
     id: "expand",
-    title: "Text snippets",
-    eyebrow: "Case-adaptive macros and variables",
+    title: "Text shortcuts",
+    eyebrow: "Reusable replies, dates & variables",
     summary:
-      "Turn short triggers into full replies, signatures, or steps on Space, Tab, or immediately. Adapts lowercase, Title Case, and ALL CAPS automatically and supports dates, clipboard, and cursor placement.",
+      "Turn 2–4 letters into emails, links, or multi-paragraph answers. Matches lowercase, Title Case, or ALL CAPS automatically and pastes long paragraphs cleanly in one shot.",
     footerLeft: "Supports {date}, {time}, {clipboard}, {{cursor}}",
-    footerRight: "Pastes long paragraphs cleanly at once",
+    footerRight: "Trigger on Space, Tab, or Immediately",
   },
   {
     id: "protect",
-    title: "Privacy & safety",
-    eyebrow: "Password detection and app rules",
+    title: "Privacy & App Rules",
+    eyebrow: "Password boxes stay untouched",
     summary:
-      "Your keystrokes stay on your machine. Replacer checks OS accessibility flags to skip password fields automatically, respects AltGr shortcuts, and can stay Off inside terminals or games.",
-    footerLeft: "No keystroke cloud sync · Local SQLite file",
-    footerRight: "Windows UIA + macOS Secure Input checks",
+      "Replacer checks OS accessibility signals to pause inside password fields automatically, never interferes with international AltGr keys, and lets you disable corrections inside code editors or games.",
+    footerLeft: "Works completely offline — never uploads keystrokes",
+    footerRight: "Per-app rules: Active, Suggest Only, or Off",
   },
   {
     id: "suggest",
-    title: "Next-word pill",
-    eyebrow: "Quiet completions near your cursor",
+    title: "Cursor suggestions",
+    eyebrow: "Accept completions with Tab",
     summary:
-      "A borderless pill shows word completions and next-word picks from words you accept, without ever stealing focus from what you're writing. Hit Tab or Alt+1..3, or keep typing to ignore it.",
-    footerLeft: "Never steals window focus",
-    footerRight: "Accept with Tab or Alt+1..3",
+      "A small unobtrusive pill near your cursor suggests word completions and next words from phrases you've accepted. Hit Tab or Alt+1..3 to accept, or just keep typing to ignore.",
+    footerLeft: "Never steals focus from your active app",
+    footerRight: "Revert twice with Backspace -> added to Word Guard",
   },
 ];
 
@@ -129,32 +209,32 @@ export interface EngineeringTile {
 
 export const ENGINEERING_GRID: EngineeringTile[] = [
   {
-    label: "Responsiveness",
-    title: "Off-hook worker thread",
+    label: "Instant Speed",
+    title: "Runs independently from your keyboard",
     subtitle:
-      "The OS keyboard hook forwards key events over a lock-free channel and returns immediately, so dictionary checks and SQLite never slow down your typing.",
-    metric: "~2.5 µs mean",
+      "Keystrokes pass to a background worker in microseconds, so spellchecking never freezes your cursor or slows down gaming and fast typing.",
+    metric: "< 0.01 ms response",
   },
   {
-    label: "Privacy",
-    title: "Completely offline by design",
+    label: "100% Offline",
+    title: "Physically cannot touch the internet",
     subtitle:
-      "No analytics, no account required, no background network requests. History cleanup deletes rows and vacuums the local database.",
-    metric: "0 network crates",
+      "Your desktop app contains zero tracking, zero analytics, and zero background network access — clearing history permanently compacts your local file.",
+    metric: "No internet access",
   },
   {
-    label: "Native UI",
-    title: "Built for Windows 11 & macOS",
+    label: "Native Windows & Mac",
+    title: "Feels like a built-in OS app",
     subtitle:
-      "Uses Windows Mica and macOS vibrancy alongside Emerald, Midnight, and Ember palettes in both dark and light mode.",
-    metric: "Tauri 2 + Rust",
+      "Clean translucent window styling with dark/light modes and 3 themes (Emerald, Midnight, Ember), matching your computer automatically.",
+    metric: "5 MB installer",
   },
   {
-    label: "Portability",
-    title: "JSON backups & Espanso import",
+    label: "Easy Migration",
+    title: "Move setups in 10 seconds",
     subtitle:
-      "Move your macros, Word Guard, and App Rules anytime with full JSON backup/restore or one-click Espanso YAML import.",
-    metric: "Local SQLite",
+      "Save a full JSON backup to your replacer.space account vault or import existing Espanso YAML snippet collections whenever you switch PCs.",
+    metric: "Cloud vault + JSON",
   },
 ];
 
@@ -324,55 +404,55 @@ export const FAQ_DATA: Record<"general" | "technical", FaqItem[]> = {
   general: [
     {
       id: "01",
-      q: "Does Replacer do both autocorrect and text expansion?",
-      a: "Yes. You get real-time spelling and capitalization cleanup alongside custom text snippets in one lightweight desktop app.",
+      q: "Does Replacer handle both autocorrect and text expansion?",
+      a: "Yes. Replacer fixes spelling mistakes and messy capitalization as you type, and turns short custom triggers (like 'omw' or 'sig') into full replies or paragraphs anywhere on your computer.",
     },
     {
       id: "02",
-      q: "Does it work inside Discord, WhatsApp, Chrome, and VS Code?",
-      a: "Yes. Because Replacer runs at the OS input level on Windows and macOS, it works everywhere you type — and App Rules let you turn it to Suggest Only or Off in code editors, terminals, and games.",
+      q: "Does it work inside Discord, WhatsApp, Chrome, Word, and VS Code?",
+      a: "Yes. Because Replacer works directly at the system level on Windows 11 and macOS 13+, it works across desktop apps and websites alike — and App Rules let you switch it to Suggest Only or Off in code editors and games.",
     },
     {
       id: "03",
-      q: "What if it autocorrects a slang word or teammate's name?",
-      a: "Press Backspace within 2 seconds to revert any fix right away. After two undos on the same word, Replacer adds it to Word Guard so it won't touch it again.",
+      q: "How do accounts and Pro licenses work if the app is offline?",
+      a: "The desktop app itself never connects to the internet. You sign into replacer.space/#portal in your browser to view your plan, upload config backups, and click 'Activate in Replacer' to unlock Pro locally in one click.",
     },
     {
       id: "04",
-      q: "Can I move my snippets from Espanso or JSON backups?",
-      a: "Yes. Open Backup and import inside the app to bring in your Espanso YAML files or Replacer JSON backups in one click.",
+      q: "What languages are built in?",
+      a: "Replacer includes an 82,700+ word English dictionary plus Spanish, French, German, Portuguese, Italian, Dutch, Polish, and Turkish — you can enable multiple languages together in Typo and casing.",
     },
     {
       id: "05",
-      q: "How do Pro keys work without internet access?",
-      a: "Your key uses an offline Ed25519 signature (RPL1) verified directly against the app binary's build date — no activation servers, no periodic license pings, and no clock-tampering issues.",
+      q: "What if it autocorrects a slang word or someone's name?",
+      a: "Press Backspace once within 2 seconds to undo the fix right away. If you undo the same word twice, Replacer adds it to your personal Word Guard list automatically so it won't touch it again.",
     },
   ],
   technical: [
     {
       id: "01",
       q: "Will a keyboard hook slow down typing or gaming?",
-      a: "No. The OS hook forwards compact key events over a lock-free channel to a background worker thread and returns immediately, and App Rules can disable Replacer completely inside games.",
+      a: "No. The OS hook forwards compact key events over a lock-free channel to a background Rust worker (< 0.01 ms in benchmarks), and App Rules disable Replacer completely inside fullscreen games or terminals.",
     },
     {
       id: "02",
-      q: "How can I trust that nothing is sent over the network?",
-      a: "Replacer's Tauri permissions grant no network access, the UI enforces strict self-only CSP, and CI verifies zero HTTP client crates exist in desktop dependency trees.",
+      q: "How can I verify nothing leaves my computer?",
+      a: "Replacer's Tauri capability config grants zero network permissions, the UI enforces strict self-only CSP, and CI fails the build if any HTTP client crate exists in desktop dependencies.",
     },
     {
       id: "03",
-      q: "How are password boxes protected?",
-      a: "Windows uses UI Automation password control detection and macOS checks IsSecureEventInputEnabled() and AXSecureTextField so sensitive fields are skipped automatically.",
+      q: "How are password boxes and AltGr protected?",
+      a: "Windows uses UI Automation password control checks plus active keyboard layout checks for AltGr; macOS checks IsSecureEventInputEnabled() and AXSecureTextField so sensitive fields are always skipped.",
     },
     {
       id: "04",
-      q: "Why doesn't the suggestion pill steal focus from my window?",
-      a: "It's a separate borderless overlay with WS_EX_NOACTIVATE | WS_EX_TRANSPARENT on Windows and a non-activating NSPanel on macOS, anchored to the live UIA/AX caret rectangle.",
+      q: "How does replacer:// deep-link activation work without HTTP?",
+      a: "When you click 'Activate in Replacer' on replacer.space, your OS hands the signed Ed25519 RPL1 token locally to the running Replacer app via Named Pipe / Unix socket IPC and verifies updates_until against compile-time REPLACER_BUILD_DATE.",
     },
     {
       id: "05",
-      q: "Why do long multi-line snippets paste cleanly as a single block?",
-      a: "Short snippets type via tagged Unicode key events, while multi-line or 200+ character snippets paste atomically through the clipboard and restore your previous clipboard right afterward.",
+      q: "Why do multi-line snippets paste cleanly as a single block?",
+      a: "Short snippets expand via tagged Unicode keystrokes, while multi-line or 200+ character snippets paste atomically through the clipboard and restore your previous clipboard right afterward.",
     },
   ],
 };

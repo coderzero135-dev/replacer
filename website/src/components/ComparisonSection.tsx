@@ -25,9 +25,9 @@ export function ComparisonSection() {
                 fontWeight: 600,
               }}
             >
-              <span>Replacer native Rust worker</span>
+              <span>Replacer (runs locally on your computer)</span>
               <span className="mono" style={{ color: "var(--accent)" }}>
-                ~2.52 µs local
+                0.003 ms (instant)
               </span>
             </div>
             <div className="latency-bar-track">

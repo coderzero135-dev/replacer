@@ -24,14 +24,14 @@ export function Navbar({ palette, onPaletteChange, onOpenDownload }: NavbarProps
           >
             ☰
           </button>
+          <a className="nav-link" href="#how-it-works">
+            How it works
+          </a>
           <a className="nav-link" href="#walkthrough">
             Features
           </a>
           <a className="nav-link" href="#playground">
-            Playground
-          </a>
-          <a className="nav-link" href="#architecture">
-            Engine
+            Try live
           </a>
           <a className="nav-link" href="#pricing">
             Pricing
@@ -104,14 +104,14 @@ export function Navbar({ palette, onPaletteChange, onOpenDownload }: NavbarProps
             exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.2, ease: [0.32, 0.72, 0, 1] }}
           >
+            <a href="#how-it-works" onClick={() => setMobileOpen(false)}>
+              How it works
+            </a>
             <a href="#walkthrough" onClick={() => setMobileOpen(false)}>
-              Features
+              All Features
             </a>
             <a href="#playground" onClick={() => setMobileOpen(false)}>
               Live Playground
-            </a>
-            <a href="#architecture" onClick={() => setMobileOpen(false)}>
-              Architecture &amp; Benchmarks
             </a>
             <a href="#pricing" onClick={() => setMobileOpen(false)}>
               Pricing &amp; Licenses

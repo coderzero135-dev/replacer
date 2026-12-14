@@ -65,12 +65,12 @@ export function WorkflowGrid() {
         <div className="container">
           <div className="section-head">
             <div>
-              <div className="eyebrow">Under the hood</div>
-              <h2 className="section-title">Built in Rust to stay invisible while you type</h2>
+              <div className="eyebrow">Speed &amp; Privacy</div>
+              <h2 className="section-title">Fast enough to forget it&apos;s even running</h2>
             </div>
             <p className="section-sub">
-              Clean separation between the tiny OS keyboard hook, dictionary engine, local SQLite
-              vault, and Tauri desktop window.
+              Everything happens on your computer in under a hundredth of a millisecond — no
+              waiting for servers and no cloud keystroke logging.
             </p>
           </div>
 
@@ -92,15 +92,15 @@ export function WorkflowGrid() {
           <div style={{ marginTop: 20 }} className="metrics-band">
             <div className="surface-card metric-card">
               <div className="metric-num tnum">
-                3.30 <span className="unit">µs</span>
+                0.003 <span className="unit">ms</span>
               </div>
-              <div className="metric-label">Mean key-path latency</div>
+              <div className="metric-label">Response per keystroke</div>
             </div>
             <div className="surface-card metric-card">
               <div className="metric-num tnum">
-                0 <span className="unit">HTTP</span>
+                100% <span className="unit">offline</span>
               </div>
-              <div className="metric-label">Network crates or telemetry</div>
+              <div className="metric-label">Zero background network calls</div>
             </div>
             <div className="surface-card metric-card">
               <div className="metric-num tnum">

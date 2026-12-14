@@ -128,29 +128,29 @@ export function WalkthroughStage() {
                     <div className="stack-layer">
                       <div>
                         <div style={{ fontSize: 12, color: "var(--accent)", marginBottom: 2 }}>
-                          Non-blocking input listener
+                          Zero typing lag
                         </div>
-                        <strong>WH_KEYBOARD_LL on Windows · CGEventTap on macOS</strong>
+                        <strong>Runs quietly in the background across Windows &amp; macOS</strong>
                       </div>
-                      <span className="kbd-chip">Off-thread worker</span>
+                      <span className="kbd-chip">&lt; 0.01 ms</span>
                     </div>
                     <div className="stack-layer">
                       <div>
                         <div style={{ fontSize: 12, color: "var(--accent)", marginBottom: 2 }}>
-                          Sensitive fields skipped automatically
+                          Password boxes skipped automatically
                         </div>
-                        <strong>UI Automation password check &amp; macOS Secure Input</strong>
+                        <strong>Detects login fields and pauses before any correction runs</strong>
                       </div>
                       <span className="kbd-chip">AltGr safe</span>
                     </div>
                     <div className="stack-layer">
                       <div>
                         <div style={{ fontSize: 12, color: "var(--accent)", marginBottom: 2 }}>
-                          Local-only data storage
+                          Saved only on your computer
                         </div>
-                        <strong>Single SQLite file · zero network requests</strong>
+                        <strong>No internet access inside the app · manage backups online</strong>
                       </div>
-                      <span className="kbd-chip">Offline</span>
+                      <span className="kbd-chip">100% Offline</span>
                     </div>
                   </div>
                 )}
