@@ -391,6 +391,7 @@ pub fn foreground_hkl_raw() -> isize {
 
 /// Validates whether a candidate `(x, y, w, h)` looks like an actual text caret or character box
 /// inside `fg_bounds` (rejecting empty rects, full-pane heights, and origin sentinel rects).
+#[cfg(any(windows, test))]
 pub(crate) fn is_plausible_caret_rect(
     x: i32,
     y: i32,
@@ -422,6 +423,7 @@ pub(crate) fn is_plausible_caret_rect(
 /// Picks the best character/caret rectangle from UIA `GetBoundingRectangles` flat `[x, y, w, h, ...]`
 /// tuples, rejecting giant multi-line containers and trailing non-text widgets (such as emoji/send
 /// buttons included by Chromium/WebView2 `ExpandToEnclosingUnit`).
+#[cfg(any(windows, test))]
 pub(crate) fn select_best_rect_from_slice(
     coords: &[f64],
     fg_bounds: Option<(i32, i32, i32, i32)>,
@@ -468,6 +470,7 @@ pub(crate) fn select_best_rect_from_slice(
 
 /// Accepts fallback bounding rectangle ONLY for compact input boxes (`Edit` / `ComboBox`),
 /// never full panes, documents, or windows (which would anchor the pill to window bottom-left).
+#[cfg(any(windows, test))]
 pub(crate) fn compact_edit_fallback_rect(
     control_type: i32,
     left: i32,

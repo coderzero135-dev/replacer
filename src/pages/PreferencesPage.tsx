@@ -48,7 +48,7 @@ export function PreferencesPage() {
     if (opened) {
       pushToast({ message: "Opened releases page in your default browser." });
     } else {
-      window.open("https://replacer.space/#pricing?current=0.1.6", "_blank", "noopener");
+      window.open("https://replacer.space/#pricing?current=0.1.7", "_blank", "noopener");
     }
   }
 
@@ -299,7 +299,7 @@ export function PreferencesPage() {
         />
         <SettingsRow
           title="Check for updates & account portal"
-          description={`Running v0.1.6 (Build ${license.build_date}). Opens replacer.space in your browser with zero background network calls.`}
+          description={`Running v0.1.7 (Build ${license.build_date}). Opens replacer.space in your browser with zero background network calls.`}
           control={
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
               {!license.active && (
