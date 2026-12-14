@@ -1,17 +1,6 @@
+import { DICTIONARY_LANGUAGES, nextLanguageList } from "../app/starterPacks";
 import { useReplacerStore } from "../app/store";
 import { Aggressiveness, DictionaryLanguage } from "../app/types";
-
-const DICTIONARY_LANGUAGES: Array<{ id: DictionaryLanguage; label: string }> = [
-  { id: "en", label: "English (82k)" },
-  { id: "es", label: "Spanish" },
-  { id: "fr", label: "French" },
-  { id: "de", label: "German" },
-  { id: "pt", label: "Portuguese" },
-  { id: "it", label: "Italian" },
-  { id: "nl", label: "Dutch" },
-  { id: "pl", label: "Polish" },
-  { id: "tr", label: "Turkish" },
-];
 import { PageIcon } from "../components/Icons";
 import { Segmented } from "../components/Segmented";
 import { SettingsRow, SettingsSection } from "../components/SettingsGroup";
@@ -40,13 +29,8 @@ export function TypoCasingPage() {
       : ["en"];
 
   function toggleLanguage(lang: DictionaryLanguage) {
-    const exists = activeLanguages.includes(lang);
-    if (exists && activeLanguages.length === 1) {
-      return;
-    }
-    const next = exists
-      ? activeLanguages.filter((l) => l !== lang)
-      : [...activeLanguages, lang];
+    const next = nextLanguageList(settings.engine.spell.languages, lang);
+    if (!next) return;
     updateSpell("languages", next);
   }
 

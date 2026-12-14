@@ -174,6 +174,19 @@ export function PreferencesPage() {
             </div>
           }
         />
+        <SettingsRow
+          title="First-run tutorial"
+          description="Walk through autocorrect, macros, starter packs, languages, and privacy shortcuts."
+          control={
+            <button
+              type="button"
+              className="btn"
+              onClick={() => void saveSettings({ ...settings, onboarding_completed: false })}
+            >
+              Replay tutorial
+            </button>
+          }
+        />
       </SettingsSection>
 
       <SettingsSection caption="Offline license (Ed25519 · zero network)">
