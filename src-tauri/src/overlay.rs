@@ -133,6 +133,46 @@ pub fn compute_clamped_pill_position(
     )
 }
 
+/// Destroys the Caret Pill overlay window when the app transitions to Expired / Tampered.
+pub fn destroy_pill_window(app: &AppHandle) {
+    OVERLAY_HUD_SEQ.fetch_add(1, Ordering::AcqRel);
+    let app_clone = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        if let Some(win) = app_clone.get_webview_window("pill") {
+            let _ = win.hide();
+            let _ = win.destroy();
+        }
+    });
+}
+
+/// Recreates the Caret Pill overlay window when hooks and features are restored on activation.
+pub fn recreate_pill_window(app: &AppHandle) {
+    if app.get_webview_window("pill").is_some() {
+        return;
+    }
+    let Some(cfg) = app
+        .config()
+        .app
+        .windows
+        .iter()
+        .find(|w| w.label == "pill")
+        .cloned()
+    else {
+        return;
+    };
+    let app_clone = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        if app_clone.get_webview_window("pill").is_some() {
+            return;
+        }
+        if let Ok(win) =
+            tauri::WebviewWindowBuilder::from_config(&app_clone, &cfg).and_then(|b| b.build())
+        {
+            apply_pill_native_flags(&win);
+        }
+    });
+}
+
 /// Positions or hides the Caret Pill overlay window on main-thread UI dispatch.
 pub fn update_pill_window(
     app: &AppHandle,

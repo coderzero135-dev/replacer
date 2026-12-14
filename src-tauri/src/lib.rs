@@ -105,6 +105,7 @@ struct TauriPlatformObserver {
     app_handle: tauri::AppHandle,
     storage: Arc<Mutex<Storage>>,
     paused: Arc<AtomicBool>,
+    last_keystroke_ms: Arc<std::sync::atomic::AtomicU64>,
 }
 
 #[cfg(any(windows, target_os = "macos"))]
@@ -196,6 +197,13 @@ impl RuntimeObserver for TauriPlatformObserver {
     fn on_prompt_requested(&self, prompt: PendingPrompt) {
         self.emit_prompt_requested(prompt);
     }
+    fn on_key_activity(&self, _timestamp_ms: u64) {
+        let now_ms = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX))
+            .unwrap_or(0);
+        self.last_keystroke_ms.store(now_ms, Ordering::Release);
+    }
 }
 
 #[cfg(target_os = "macos")]
@@ -219,6 +227,13 @@ impl MacRuntimeObserver for TauriPlatformObserver {
         let _ = self
             .app_handle
             .emit("replacer://mac-tap-reenabled", format!("{reason:?}"));
+    }
+    fn on_key_activity(&self, _timestamp_ms: u64) {
+        let now_ms = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX))
+            .unwrap_or(0);
+        self.last_keystroke_ms.store(now_ms, Ordering::Release);
     }
 }
 
@@ -263,11 +278,39 @@ fn build_engine_from_storage(
     Some((engine, settings.paused || !unlocked, app_rules))
 }
 
+#[cfg(windows)]
+pub fn start_windows_engine(
+    app_handle: &tauri::AppHandle,
+    storage: &Arc<Mutex<Storage>>,
+    paused: &Arc<AtomicBool>,
+    last_keystroke_ms: &Arc<std::sync::atomic::AtomicU64>,
+) -> Option<WinEngineRuntime> {
+    let built = storage
+        .lock()
+        .ok()
+        .and_then(|s| build_engine_from_storage(&s));
+    let (engine, init_paused, app_rules) = built?;
+    let observer = Arc::new(TauriPlatformObserver {
+        app_handle: app_handle.clone(),
+        storage: Arc::clone(storage),
+        paused: Arc::clone(paused),
+        last_keystroke_ms: Arc::clone(last_keystroke_ms),
+    });
+    match WinEngineRuntime::start(engine, init_paused, app_rules, observer) {
+        Ok(rt) => Some(rt),
+        Err(err) => {
+            warn!("Windows keyboard hook failed to start cleanly: {err}");
+            None
+        }
+    }
+}
+
 #[cfg(target_os = "macos")]
 pub fn start_macos_engine(
     app_handle: &tauri::AppHandle,
     storage: &Arc<Mutex<Storage>>,
     paused: &Arc<AtomicBool>,
+    last_keystroke_ms: &Arc<std::sync::atomic::AtomicU64>,
 ) -> Option<MacEngineRuntime> {
     let built = storage
         .lock()
@@ -278,6 +321,7 @@ pub fn start_macos_engine(
         app_handle: app_handle.clone(),
         storage: Arc::clone(storage),
         paused: Arc::clone(paused),
+        last_keystroke_ms: Arc::clone(last_keystroke_ms),
     });
     match MacEngineRuntime::start(engine, initial_paused, app_rules, observer) {
         Ok(rt) => Some(rt),
@@ -286,6 +330,50 @@ pub fn start_macos_engine(
             None
         }
     }
+}
+
+pub fn unload_runtime_hooks(state: &AppState) {
+    #[cfg(windows)]
+    if let Ok(mut guard) = state.win_runtime.lock() {
+        let dropped = guard.take();
+        drop(dropped);
+    }
+    #[cfg(target_os = "macos")]
+    if let Ok(mut guard) = state.mac_runtime.lock() {
+        let dropped = guard.take();
+        drop(dropped);
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    let _ = state;
+}
+
+pub fn ensure_runtime_hooks_started(app_handle: &tauri::AppHandle, state: &AppState) {
+    #[cfg(windows)]
+    if let Ok(mut guard) = state.win_runtime.lock() {
+        if guard.is_none() {
+            *guard = start_windows_engine(
+                app_handle,
+                &state.storage,
+                &state.paused,
+                &state.last_keystroke_ms,
+            );
+        }
+    }
+    #[cfg(target_os = "macos")]
+    if let Ok(mut guard) = state.mac_runtime.lock() {
+        if guard.is_none()
+            && replacer_platform_mac::permissions::check_permissions(false).all_granted
+        {
+            *guard = start_macos_engine(
+                app_handle,
+                &state.storage,
+                &state.paused,
+                &state.last_keystroke_ms,
+            );
+        }
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    let _ = (app_handle, state);
 }
 
 pub fn run() -> anyhow::Result<()> {
@@ -375,40 +463,39 @@ pub fn run() -> anyhow::Result<()> {
 
             let storage = Arc::new(Mutex::new(raw_storage));
             let paused = Arc::new(AtomicBool::new(initial_effective_paused));
+            let last_keystroke_ms = Arc::new(std::sync::atomic::AtomicU64::new(0));
 
             #[cfg(windows)]
             let win_runtime = {
-                Mutex::new(
-                    storage
-                        .lock()
-                        .ok()
-                        .and_then(|s| build_engine_from_storage(&s))
-                        .and_then(|(engine, init_paused, app_rules)| {
-                            let observer = Arc::new(TauriPlatformObserver {
-                                app_handle: app.handle().clone(),
-                                storage: Arc::clone(&storage),
-                                paused: Arc::clone(&paused),
-                            });
-                            match WinEngineRuntime::start(engine, init_paused, app_rules, observer)
-                            {
-                                Ok(rt) => Some(rt),
-                                Err(err) => {
-                                    warn!("Windows keyboard hook failed to start cleanly: {err}");
-                                    None
-                                }
-                            }
-                        }),
-                )
+                if initial_unlocked {
+                    Mutex::new(start_windows_engine(
+                        app.handle(),
+                        &storage,
+                        &paused,
+                        &last_keystroke_ms,
+                    ))
+                } else {
+                    Mutex::new(None)
+                }
             };
 
             #[cfg(target_os = "macos")]
             let mac_runtime = {
-                let perms = replacer_platform_mac::permissions::check_permissions(false);
-                if !perms.all_granted {
-                    warn!("macOS Accessibility/Input Monitoring missing; awaiting onboarding");
+                if !initial_unlocked {
                     Mutex::new(None)
                 } else {
-                    Mutex::new(start_macos_engine(app.handle(), &storage, &paused))
+                    let perms = replacer_platform_mac::permissions::check_permissions(false);
+                    if !perms.all_granted {
+                        warn!("macOS Accessibility/Input Monitoring missing; awaiting onboarding");
+                        Mutex::new(None)
+                    } else {
+                        Mutex::new(start_macos_engine(
+                            app.handle(),
+                            &storage,
+                            &paused,
+                            &last_keystroke_ms,
+                        ))
+                    }
                 }
             };
 
@@ -419,8 +506,8 @@ pub fn run() -> anyhow::Result<()> {
                 paused,
                 db_path,
                 log_dir,
-                last_keystroke_ms: Arc::new(std::sync::atomic::AtomicU64::new(0)),
-                expiry_notified: Arc::new(AtomicBool::new(false)),
+                last_keystroke_ms,
+                expiry_notified: Arc::new(AtomicBool::new(!initial_unlocked)),
                 entitlement_scheduler: entitlement_scheduler.clone(),
                 #[cfg(windows)]
                 win_runtime,
@@ -437,12 +524,19 @@ pub fn run() -> anyhow::Result<()> {
                     let _ = win.hide();
                 }
             }
-            if let Some(pill) = app.get_webview_window("pill") {
-                overlay::apply_pill_native_flags(&pill);
+            if initial_unlocked {
+                if let Some(pill) = app.get_webview_window("pill") {
+                    overlay::apply_pill_native_flags(&pill);
+                }
+            } else {
+                overlay::destroy_pill_window(app.handle());
             }
-            if let Err(err) =
-                tray::init_tray(app.handle(), initial_effective_paused, &initial_fixes)
-            {
+            if let Err(err) = tray::init_tray(
+                app.handle(),
+                initial_effective_paused,
+                &initial_fixes,
+                initial_unlocked,
+            ) {
                 warn!("system tray unavailable: {err}");
             }
             deeplink::spawn_ipc_listener(app.handle().clone());

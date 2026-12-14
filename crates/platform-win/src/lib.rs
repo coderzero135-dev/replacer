@@ -63,6 +63,7 @@ pub trait RuntimeObserver: Send + Sync + 'static {
     fn on_suggestions(&self, items: &[SuggestionItem], caret: Option<CaretRect>);
     fn on_word_guard_learned(&self, word: String);
     fn on_prompt_requested(&self, prompt: PendingPrompt);
+    fn on_key_activity(&self, _timestamp_ms: u64) {}
 }
 
 /// Accounts for the single already-committed trigger character when erasing via SendInput.
@@ -140,7 +141,7 @@ where
 pub struct WinEngineRuntime {
     shared: Arc<HookSharedState>,
     control_tx: Sender<EngineControl>,
-    _hook: WinHookHandle,
+    hook: Option<WinHookHandle>,
     worker: Option<JoinHandle<()>>,
 }
 
@@ -175,7 +176,7 @@ impl WinEngineRuntime {
         Ok(Self {
             shared,
             control_tx,
-            _hook: hook,
+            hook: Some(hook),
             worker: Some(worker),
         })
     }
@@ -193,6 +194,9 @@ impl WinEngineRuntime {
 
 impl Drop for WinEngineRuntime {
     fn drop(&mut self) {
+        // Drop hook handle first: UnhookWindowsHookEx for KB + mouse, join hook thread,
+        // then allow worker loop to finish any queued in-flight boundary word before shutdown.
+        drop(self.hook.take());
         let _ = self.control_tx.try_send(EngineControl::Shutdown);
         if let Some(worker) = self.worker.take() {
             let _ = worker.join();
@@ -283,6 +287,7 @@ fn engine_worker_loop(
                         already_committed_to_os,
                         timestamp_ms,
                     }) => {
+                        observer.on_key_activity(timestamp_ms);
                         let ctx = inspector.query_foreground_context();
                         let layout_has_altgr = layout_supports_altgr(ctx.hkl_raw);
                         let key_event = if let Some(special) = map_special_vk(vk, mods, layout_has_altgr) {
@@ -452,5 +457,31 @@ mod tests {
         let mut sink = PassthroughAdjustingSink::new(true, |_| {});
         assert_eq!(sink.effective_backspaces(3), 4);
         assert_eq!(sink.effective_backspaces(2), 2);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn hook_runtime_unloads_joins_and_reinstalls_cleanly() {
+        struct NoopObserver;
+        impl RuntimeObserver for NoopObserver {
+            fn on_fix(&self, _: FixRecord) {}
+            fn on_pause_changed(&self, _: bool) {}
+            fn on_suggestions(&self, _: &[SuggestionItem], _: Option<CaretRect>) {}
+            fn on_word_guard_learned(&self, _: String) {}
+            fn on_prompt_requested(&self, _: PendingPrompt) {}
+        }
+
+        let obs = Arc::new(NoopObserver);
+        let engine = Engine::new(EngineConfig::default(), vec![], vec![]).expect("engine");
+        let rt1 = WinEngineRuntime::start(engine, false, HashMap::new(), obs.clone())
+            .expect("install hooks");
+        let t0 = std::time::Instant::now();
+        drop(rt1);
+        assert!(t0.elapsed() < std::time::Duration::from_secs(2));
+
+        let engine2 = Engine::new(EngineConfig::default(), vec![], vec![]).expect("engine2");
+        let rt2 = WinEngineRuntime::start(engine2, false, HashMap::new(), obs)
+            .expect("reinstall hooks without restart");
+        drop(rt2);
     }
 }

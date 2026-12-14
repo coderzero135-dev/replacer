@@ -64,6 +64,7 @@ pub trait MacRuntimeObserver: Send + Sync + 'static {
     fn on_word_guard_learned(&self, word: String);
     fn on_prompt_requested(&self, prompt: PendingPrompt);
     fn on_tap_reenabled(&self, reason: TapDisabledReason);
+    fn on_key_activity(&self, _timestamp_ms: u64) {}
 }
 
 /// Accounts for the single already-committed trigger character when erasing via CGEventPost.
@@ -140,7 +141,7 @@ where
 pub struct MacEngineRuntime {
     shared: Arc<MacTapSharedState>,
     control_tx: Sender<MacEngineControl>,
-    _tap: MacEventTapHandle,
+    tap: Option<MacEventTapHandle>,
     worker: Option<JoinHandle<()>>,
 }
 
@@ -175,7 +176,7 @@ impl MacEngineRuntime {
         Ok(Self {
             shared,
             control_tx,
-            _tap: tap,
+            tap: Some(tap),
             worker: Some(worker),
         })
     }
@@ -193,6 +194,7 @@ impl MacEngineRuntime {
 
 impl Drop for MacEngineRuntime {
     fn drop(&mut self) {
+        drop(self.tap.take());
         let _ = self.control_tx.try_send(MacEngineControl::Shutdown);
         if let Some(worker) = self.worker.take() {
             let _ = worker.join();
@@ -283,6 +285,7 @@ fn mac_engine_worker_loop(
                         already_committed_to_os,
                         timestamp_ms,
                     }) => {
+                        observer.on_key_activity(timestamp_ms);
                         let key_event = if let Some(special) = map_mac_keycode(keycode, mods) {
                             Some(special)
                         } else {

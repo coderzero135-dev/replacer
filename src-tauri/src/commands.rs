@@ -65,6 +65,23 @@ impl AppState {
     }
 
     pub(crate) fn sync_entitlement_runtime(&self, app: &tauri::AppHandle, status: &LicenseStatus) {
+        if !status.is_unlocked() {
+            self.paused.store(true, Ordering::Release);
+            let _ = app.emit("replacer://pause-changed", true);
+            crate::unload_runtime_hooks(self);
+            crate::overlay::destroy_pill_window(app);
+            crate::tray::refresh_tray_menu(app);
+
+            if !status.tampered && !self.expiry_notified.swap(true, Ordering::AcqRel) {
+                schedule_trial_ended_notification(app.clone(), Arc::clone(&self.last_keystroke_ms));
+            }
+            return;
+        }
+
+        self.expiry_notified.store(false, Ordering::Release);
+        crate::overlay::recreate_pill_window(app);
+        crate::ensure_runtime_hooks_started(app, self);
+
         let user_paused = self
             .storage
             .lock()
@@ -72,7 +89,7 @@ impl AppState {
             .and_then(|s| s.get_settings().ok())
             .map(|s| s.paused)
             .unwrap_or(false);
-        sync_effective_pause(app, self, user_paused, status.is_unlocked());
+        sync_effective_pause(app, self, user_paused, true);
     }
 
     #[cfg(target_os = "macos")]
@@ -195,6 +212,56 @@ fn sync_effective_pause(
     state.push_mac_control(MacEngineControl::SetPaused(effective));
     let _ = app.emit("replacer://pause-changed", effective);
     crate::tray::refresh_tray_menu(app);
+}
+
+fn now_unix_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX))
+        .unwrap_or(0)
+}
+
+fn schedule_trial_ended_notification(
+    app: tauri::AppHandle,
+    last_keystroke_ms: Arc<std::sync::atomic::AtomicU64>,
+) {
+    let _ = std::thread::Builder::new()
+        .name("replacer-expiry-toast".to_string())
+        .spawn(move || {
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
+            loop {
+                let last_ms = last_keystroke_ms.load(Ordering::Acquire);
+                let idle_ms = now_unix_ms().saturating_sub(last_ms);
+                if last_ms == 0 || idle_ms >= 2000 || std::time::Instant::now() >= deadline {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(250));
+            }
+            let still_locked = {
+                use tauri::Manager;
+                let state = app.state::<AppState>();
+                state
+                    .storage
+                    .lock()
+                    .ok()
+                    .and_then(|s| s.get_license_status().ok())
+                    .map(|l| !l.is_unlocked() && !l.tampered)
+                    .unwrap_or(false)
+            };
+            if still_locked {
+                let msg = "Your trial has ended. Your data is safe.";
+                let _ = app.emit("replacer://trial-ended-toast", msg);
+                #[cfg(target_os = "macos")]
+                {
+                    let _ = std::process::Command::new("osascript")
+                        .args([
+                            "-e",
+                            "display notification \"Your data is safe.\" with title \"Your trial has ended.\"",
+                        ])
+                        .spawn();
+                }
+            }
+        });
 }
 
 #[tauri::command]
@@ -606,7 +673,22 @@ pub fn start_mac_runtime_after_onboarding(
         if !check_mac_permissions(false).all_granted {
             return Ok(false);
         }
-        let runtime = crate::start_macos_engine(&app, &state.storage, &state.paused);
+        let unlocked = state
+            .storage
+            .lock()
+            .ok()
+            .and_then(|s| s.get_license_status().ok())
+            .map(|l| l.is_unlocked())
+            .unwrap_or(false);
+        if !unlocked {
+            return Ok(false);
+        }
+        let runtime = crate::start_macos_engine(
+            &app,
+            &state.storage,
+            &state.paused,
+            &state.last_keystroke_ms,
+        );
         let started = runtime.is_some();
         *guard = runtime;
         Ok(started)

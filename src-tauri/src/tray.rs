@@ -15,6 +15,8 @@ use replacer_platform_win::EngineControl;
 use crate::commands::AppState;
 
 const TRAY_ID: &str = "replacer-tray";
+const TOOLTIP_ACTIVE: &str = "Replacer — Offline Text Expansion & Autocorrect";
+const TOOLTIP_EXPIRED: &str = "Replacer: trial ended";
 
 /// Opens and focuses the main Replacer window.
 pub fn open_main_window(app: &AppHandle) {
@@ -26,9 +28,14 @@ pub fn open_main_window(app: &AppHandle) {
 }
 
 /// Initializes the system tray / macOS menu bar item with Pause toggle, last 5 fixes Undo,
-/// "Open Replacer", and "Quit".
-pub fn init_tray(app: &AppHandle, paused: bool, recent_fixes: &[FixRow]) -> tauri::Result<()> {
-    let menu = build_tray_menu(app, paused, recent_fixes)?;
+/// "Open Replacer", and "Quit" (or compact expired menu when trial ended).
+pub fn init_tray(
+    app: &AppHandle,
+    paused: bool,
+    recent_fixes: &[FixRow],
+    unlocked: bool,
+) -> tauri::Result<()> {
+    let menu = build_tray_menu(app, paused, recent_fixes, unlocked)?;
 
     #[cfg(target_os = "macos")]
     let icon = Image::from_bytes(include_bytes!("../icons/tray-template.png"))?;
@@ -39,7 +46,11 @@ pub fn init_tray(app: &AppHandle, paused: bool, recent_fixes: &[FixRow]) -> taur
     let app_click = app.clone();
 
     let mut builder = TrayIconBuilder::with_id(TRAY_ID)
-        .tooltip("Replacer — Offline Text Expansion & Autocorrect")
+        .tooltip(if unlocked {
+            TOOLTIP_ACTIVE
+        } else {
+            TOOLTIP_EXPIRED
+        })
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_tray_icon_event(move |_tray: &TrayIcon, event| {
@@ -67,21 +78,33 @@ pub fn init_tray(app: &AppHandle, paused: bool, recent_fixes: &[FixRow]) -> taur
     Ok(())
 }
 
-/// Rebuilds the tray menu in-place whenever pause state or fix history updates.
+/// Rebuilds the tray menu and tooltip whenever pause, entitlement, or fix history updates.
 pub fn refresh_tray_menu(app: &AppHandle) {
     let state = app.state::<AppState>();
     let paused = state.paused.load(Ordering::Acquire);
-    let fixes = state
+    let (fixes, unlocked) = state
         .storage
         .lock()
         .ok()
-        .and_then(|s| s.list_fixes(5, 0).ok())
-        .unwrap_or_default();
+        .map(|s| {
+            let f = s.list_fixes(5, 0).unwrap_or_default();
+            let u = s
+                .get_license_status()
+                .map(|l| l.is_unlocked())
+                .unwrap_or(false);
+            (f, u)
+        })
+        .unwrap_or((Vec::new(), false));
 
-    let Ok(menu) = build_tray_menu(app, paused, &fixes) else {
+    let Ok(menu) = build_tray_menu(app, paused, &fixes, unlocked) else {
         return;
     };
     if let Some(tray) = app.tray_by_id(TRAY_ID) {
+        let _ = tray.set_tooltip(Some(if unlocked {
+            TOOLTIP_ACTIVE
+        } else {
+            TOOLTIP_EXPIRED
+        }));
         let _ = tray.set_menu(Some(menu));
     }
 }
@@ -90,7 +113,21 @@ fn build_tray_menu(
     app: &AppHandle,
     paused: bool,
     recent_fixes: &[FixRow],
+    unlocked: bool,
 ) -> tauri::Result<Menu<tauri::Wry>> {
+    if !unlocked {
+        let activate_item = MenuItem::with_id(
+            app,
+            "activate_license",
+            "Activate license",
+            true,
+            None::<&str>,
+        )?;
+        let open_item = MenuItem::with_id(app, "open", "Open Replacer", true, None::<&str>)?;
+        let quit_item = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
+        return Menu::with_items(app, &[&activate_item, &open_item, &quit_item]);
+    }
+
     #[cfg(target_os = "macos")]
     let accel = Some("Ctrl+Option+A");
     #[cfg(not(target_os = "macos"))]
@@ -151,6 +188,11 @@ fn build_tray_menu(
 }
 
 fn handle_tray_menu_event(app: &AppHandle, id: &str) {
+    if id == "activate_license" {
+        open_main_window(app);
+        let _ = app.emit("replacer://navigate", "preferences");
+        return;
+    }
     if id == "open" {
         open_main_window(app);
         return;
@@ -162,6 +204,18 @@ fn handle_tray_menu_event(app: &AppHandle, id: &str) {
     if id == "toggle_pause" {
         let state = app.state::<AppState>();
         let next = !state.paused.load(Ordering::Acquire);
+        let unlocked = state
+            .storage
+            .lock()
+            .ok()
+            .and_then(|s| s.get_license_status().ok())
+            .map(|l| l.is_unlocked())
+            .unwrap_or(false);
+        if !next && !unlocked {
+            open_main_window(app);
+            refresh_tray_menu(app);
+            return;
+        }
         state.paused.store(next, Ordering::Release);
         #[cfg(windows)]
         if let Ok(guard) = state.win_runtime.lock() {

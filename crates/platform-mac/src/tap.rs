@@ -317,5 +317,12 @@ fn run_cg_event_tap_loop(
 
     let _ = init_tx.send(Ok(()));
     CFRunLoop::run_current();
+    extern "C" {
+        fn CGEventTapEnable(tap: CFMachPortRef, enable: bool);
+    }
+    unsafe {
+        CGEventTapEnable(tap.mach_port().as_concrete_TypeRef(), false);
+        current_loop.remove_source(&loop_source, kCFRunLoopCommonModes);
+    }
     let _ = tx.try_send(MacTapMessage::Shutdown);
 }
