@@ -64,7 +64,11 @@ export function PricingSection({
     const checkoutBase = CHECKOUT_URLS[openModalTier.id];
     if (checkoutBase) {
       const sep = checkoutBase.includes("?") ? "&" : "?";
-      const url = `${checkoutBase}${sep}checkout[email]=${encodeURIComponent(buyerEmail)}`;
+      const isDodo = checkoutBase.includes("dodopayments.com");
+      const query = isDodo
+        ? `email=${encodeURIComponent(buyerEmail)}&redirect_url=${encodeURIComponent("https://replacer.space/#portal")}`
+        : `checkout[email]=${encodeURIComponent(buyerEmail)}`;
+      const url = `${checkoutBase}${sep}${query}`;
       window.open(url, "_blank", "noopener,noreferrer");
       setActionMsg(`Opening checkout for ${buyerEmail}...`);
       return;
