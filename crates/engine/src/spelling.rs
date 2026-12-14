@@ -1,4 +1,6 @@
 use std::collections::{HashMap, HashSet};
+use std::fmt::Write as _;
+use std::sync::{Arc, Mutex, OnceLock};
 
 use serde::{Deserialize, Serialize};
 use symspell::{SymSpell, SymSpellBuilder, UnicodeStringStrategy, Verbosity};
@@ -6,6 +8,106 @@ use symspell::{SymSpell, SymSpellBuilder, UnicodeStringStrategy, Verbosity};
 use crate::error::EngineError;
 
 const EN_US_FREQUENCY_DICT: &str = include_str!("../data/en_us_frequency.txt");
+const ES_FREQUENCY_DICT: &str = include_str!("../data/es_frequency.txt");
+const FR_FREQUENCY_DICT: &str = include_str!("../data/fr_frequency.txt");
+const DE_FREQUENCY_DICT: &str = include_str!("../data/de_frequency.txt");
+const PT_FREQUENCY_DICT: &str = include_str!("../data/pt_frequency.txt");
+const IT_FREQUENCY_DICT: &str = include_str!("../data/it_frequency.txt");
+const NL_FREQUENCY_DICT: &str = include_str!("../data/nl_frequency.txt");
+const PL_FREQUENCY_DICT: &str = include_str!("../data/pl_frequency.txt");
+const TR_FREQUENCY_DICT: &str = include_str!("../data/tr_frequency.txt");
+
+const TARGET_TOP_FREQUENCY: f64 = 10_000_000.0;
+
+/// Supported bundled offline spellcheck & prefix-completion languages.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DictionaryLanguage {
+    En,
+    Es,
+    Fr,
+    De,
+    Pt,
+    It,
+    Nl,
+    Pl,
+    Tr,
+}
+
+impl DictionaryLanguage {
+    pub const ALL: [Self; 9] = [
+        Self::En,
+        Self::Es,
+        Self::Fr,
+        Self::De,
+        Self::Pt,
+        Self::It,
+        Self::Nl,
+        Self::Pl,
+        Self::Tr,
+    ];
+
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::En => "en",
+            Self::Es => "es",
+            Self::Fr => "fr",
+            Self::De => "de",
+            Self::Pt => "pt",
+            Self::It => "it",
+            Self::Nl => "nl",
+            Self::Pl => "pl",
+            Self::Tr => "tr",
+        }
+    }
+
+    pub fn display_name(self) -> &'static str {
+        match self {
+            Self::En => "English",
+            Self::Es => "Spanish",
+            Self::Fr => "French",
+            Self::De => "German",
+            Self::Pt => "Portuguese",
+            Self::It => "Italian",
+            Self::Nl => "Dutch",
+            Self::Pl => "Polish",
+            Self::Tr => "Turkish",
+        }
+    }
+
+    pub fn dictionary_str(self) -> &'static str {
+        match self {
+            Self::En => EN_US_FREQUENCY_DICT,
+            Self::Es => ES_FREQUENCY_DICT,
+            Self::Fr => FR_FREQUENCY_DICT,
+            Self::De => DE_FREQUENCY_DICT,
+            Self::Pt => PT_FREQUENCY_DICT,
+            Self::It => IT_FREQUENCY_DICT,
+            Self::Nl => NL_FREQUENCY_DICT,
+            Self::Pl => PL_FREQUENCY_DICT,
+            Self::Tr => TR_FREQUENCY_DICT,
+        }
+    }
+}
+
+pub fn default_languages() -> Vec<DictionaryLanguage> {
+    vec![DictionaryLanguage::En]
+}
+
+/// Deduplicates and canonicalizes selected languages, defaulting to `[En]` if empty.
+pub fn normalize_languages(langs: &[DictionaryLanguage]) -> Vec<DictionaryLanguage> {
+    let mut out = Vec::new();
+    for &lang in langs {
+        if !out.contains(&lang) {
+            out.push(lang);
+        }
+    }
+    if out.is_empty() {
+        out.push(DictionaryLanguage::En);
+    }
+    out.sort();
+    out
+}
 
 /// Autocorrect sensitivity mapping directly to SymSpell edit distance & min word length.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -34,6 +136,8 @@ pub struct SpellConfig {
     pub aggressiveness: Aggressiveness,
     pub ignore_uppercase: bool,
     pub ignore_capitalized: bool,
+    #[serde(default = "default_languages")]
+    pub languages: Vec<DictionaryLanguage>,
 }
 
 impl Default for SpellConfig {
@@ -43,23 +147,50 @@ impl Default for SpellConfig {
             aggressiveness: Aggressiveness::Balanced,
             ignore_uppercase: true,
             ignore_capitalized: false,
+            languages: default_languages(),
         }
     }
 }
 
-/// SymSpell-backed English dictionary with O(1) known-word check and prefix queries.
+/// SymSpell-backed multi-language dictionary with O(1) lookup and indexed prefix queries.
 pub struct SpellChecker {
     symspell: SymSpell<UnicodeStringStrategy>,
     frequencies: HashMap<String, i64>,
-    sorted_by_freq: Vec<(String, i64)>,
+    first_char_index: HashMap<char, Vec<(String, i64)>>,
+    two_char_index: HashMap<(char, char), Vec<(String, i64)>>,
 }
 
+static CHECKER_CACHE: OnceLock<Mutex<HashMap<Vec<DictionaryLanguage>, Arc<SpellChecker>>>> =
+    OnceLock::new();
+
 impl SpellChecker {
-    pub fn load_default() -> Result<Self, EngineError> {
-        Self::from_dictionary_str(EN_US_FREQUENCY_DICT)
+    pub fn load_default() -> Result<Arc<Self>, EngineError> {
+        Self::for_languages(&[DictionaryLanguage::En])
+    }
+
+    pub fn for_languages(langs: &[DictionaryLanguage]) -> Result<Arc<Self>, EngineError> {
+        let normalized = normalize_languages(langs);
+        let cache = CHECKER_CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+        if let Ok(guard) = cache.lock() {
+            if let Some(existing) = guard.get(&normalized) {
+                return Ok(Arc::clone(existing));
+            }
+        }
+
+        let sources: Vec<&'static str> = normalized.iter().map(|l| l.dictionary_str()).collect();
+        let built = Arc::new(Self::from_dictionaries(&sources)?);
+
+        if let Ok(mut guard) = cache.lock() {
+            guard.insert(normalized, Arc::clone(&built));
+        }
+        Ok(built)
     }
 
     pub fn from_dictionary_str(content: &str) -> Result<Self, EngineError> {
+        Self::from_dictionaries(&[content])
+    }
+
+    pub fn from_dictionaries(sources: &[&str]) -> Result<Self, EngineError> {
         let mut symspell: SymSpell<UnicodeStringStrategy> = SymSpellBuilder::default()
             .max_dictionary_edit_distance(2)
             .prefix_length(7)
@@ -67,28 +198,53 @@ impl SpellChecker {
             .build()
             .map_err(|err| EngineError::DictionaryInit(err.to_string()))?;
 
-        let mut frequencies = HashMap::with_capacity(1024);
+        let normalize_counts = sources.len() > 1;
+        let mut frequencies = HashMap::with_capacity(sources.len() * 32_768);
+        let mut line_buf = String::with_capacity(64);
 
-        for raw_line in content.lines() {
-            let line = raw_line.trim();
-            if line.is_empty() {
-                continue;
-            }
-            let mut parts = line.split_whitespace();
-            let Some(word) = parts.next() else {
-                continue;
+        for content in sources {
+            let max_in_source = if normalize_counts {
+                content
+                    .lines()
+                    .filter_map(|raw| {
+                        let mut parts = raw.split_whitespace();
+                        let _word = parts.next()?;
+                        parts.next()?.parse::<i64>().ok()
+                    })
+                    .max()
+                    .unwrap_or(1)
+                    .max(1) as f64
+            } else {
+                1.0
             };
-            let Some(count_str) = parts.next() else {
-                continue;
-            };
-            let Ok(count) = count_str.parse::<i64>() else {
-                continue;
-            };
-            let lower = word.to_lowercase();
-            symspell.load_dictionary_line(line, 0, 1, " ");
-            let entry = frequencies.entry(lower).or_insert(0);
-            if count > *entry {
-                *entry = count;
+
+            for raw_line in content.lines() {
+                let line = raw_line.trim();
+                if line.is_empty() {
+                    continue;
+                }
+                let mut parts = line.split_whitespace();
+                let Some(word) = parts.next() else {
+                    continue;
+                };
+                let Some(count_str) = parts.next() else {
+                    continue;
+                };
+                let Ok(raw_count) = count_str.parse::<i64>() else {
+                    continue;
+                };
+                let scaled_count = if normalize_counts {
+                    ((raw_count as f64 / max_in_source) * TARGET_TOP_FREQUENCY)
+                        .round()
+                        .max(1.0) as i64
+                } else {
+                    raw_count
+                };
+                let lower = word.to_lowercase();
+                let entry = frequencies.entry(lower.clone()).or_insert(0);
+                if scaled_count > *entry {
+                    *entry = scaled_count;
+                }
             }
         }
 
@@ -96,11 +252,40 @@ impl SpellChecker {
             frequencies.iter().map(|(w, f)| (w.clone(), *f)).collect();
         sorted_by_freq.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
 
+        let mut first_char_index: HashMap<char, Vec<(String, i64)>> = HashMap::with_capacity(64);
+        let mut two_char_index: HashMap<(char, char), Vec<(String, i64)>> =
+            HashMap::with_capacity(1024);
+
+        for (word, freq) in &sorted_by_freq {
+            line_buf.clear();
+            let _ = write!(&mut line_buf, "{word} {freq}");
+            symspell.load_dictionary_line(&line_buf, 0, 1, " ");
+
+            let mut chars = word.chars();
+            if let Some(c0) = chars.next() {
+                let bucket1 = first_char_index.entry(c0).or_default();
+                if bucket1.len() < 32 {
+                    bucket1.push((word.clone(), *freq));
+                }
+                if let Some(c1) = chars.next() {
+                    two_char_index
+                        .entry((c0, c1))
+                        .or_default()
+                        .push((word.clone(), *freq));
+                }
+            }
+        }
+
         Ok(Self {
             symspell,
             frequencies,
-            sorted_by_freq,
+            first_char_index,
+            two_char_index,
         })
+    }
+
+    pub fn word_count(&self) -> usize {
+        self.frequencies.len()
     }
 
     pub fn contains_exact(&self, word: &str) -> bool {
@@ -134,28 +319,79 @@ impl SpellChecker {
             return None;
         }
 
+        if self.is_known_contraction(&lower) {
+            return None;
+        }
+
         let (max_dist, min_len) = config.aggressiveness.params();
         if word.chars().count() < min_len {
             return None;
         }
 
-        let suggestions = self.symspell.lookup(&lower, Verbosity::Top, max_dist);
-        let best = suggestions.first()?;
-        if best.term == lower || best.distance > max_dist {
-            return None;
-        }
+        // Query up to SymSpell Levenshtein 2 so adjacent transpositions (OSA distance 1)
+        // are still discovered even under Conservative mode, then filter & rank by OSA distance.
+        let lookup_dist = max_dist.max(2);
+        let candidates = self.symspell.lookup(&lower, Verbosity::All, lookup_dist);
+        let best = candidates
+            .into_iter()
+            .filter_map(|c| {
+                if c.term == lower {
+                    return None;
+                }
+                let osa = damerau_osa_distance(&lower, &c.term);
+                if osa <= max_dist {
+                    Some((osa, std::cmp::Reverse(c.count), c.term))
+                } else {
+                    None
+                }
+            })
+            .min()?;
 
-        Some(preserve_case(word, &best.term))
+        Some(preserve_case(word, &best.2))
     }
 
-    /// Returns prefix completions sorted by corpus frequency.
+    fn is_known_contraction(&self, lower: &str) -> bool {
+        let Some((lhs, rhs)) = lower.split_once('\'').or_else(|| lower.split_once('’')) else {
+            return false;
+        };
+        if lhs.is_empty() || rhs.is_empty() {
+            return false;
+        }
+        // English contractions ("don't", "can't", "i'm", "it's", "you're", "we'll")
+        if matches!(rhs, "t" | "s" | "m" | "re" | "ve" | "ll" | "d") {
+            let root = lhs.strip_suffix('n').unwrap_or(lhs);
+            return self.frequencies.contains_key(lhs) || self.frequencies.contains_key(root);
+        }
+        // Romance language elisions ("c'est", "j'ai", "l'homme", "d'accord", "qu'il")
+        if matches!(lhs, "c" | "d" | "j" | "l" | "m" | "n" | "s" | "t" | "qu") {
+            return self.frequencies.contains_key(rhs);
+        }
+        false
+    }
+
+    /// Returns prefix completions sorted by corpus frequency in O(bucket) time.
     pub fn prefix_matches(&self, prefix: &str, limit: usize) -> Vec<(String, i64)> {
         if prefix.is_empty() || limit == 0 {
             return Vec::new();
         }
         let lower = prefix.to_lowercase();
+        let mut chars = lower.chars();
+        let Some(c0) = chars.next() else {
+            return Vec::new();
+        };
+
+        let candidates = if let Some(c1) = chars.next() {
+            self.two_char_index.get(&(c0, c1))
+        } else {
+            self.first_char_index.get(&c0)
+        };
+
+        let Some(bucket) = candidates else {
+            return Vec::new();
+        };
+
         let mut results = Vec::with_capacity(limit);
-        for (word, freq) in &self.sorted_by_freq {
+        for (word, freq) in bucket {
             if word.len() > lower.len() && word.starts_with(&lower) {
                 results.push((word.clone(), *freq));
                 if results.len() >= limit {
@@ -260,4 +496,43 @@ pub fn preserve_case(source: &str, target_lower: &str) -> String {
         }
     }
     target_lower.to_string()
+}
+
+/// Optimal String Alignment (restricted Damerau-Levenshtein) distance treating adjacent
+/// character swaps like `"teh" <-> "the"` as distance 1.
+fn damerau_osa_distance(a: &str, b: &str) -> i64 {
+    let ac: Vec<char> = a.chars().collect();
+    let bc: Vec<char> = b.chars().collect();
+    let n = ac.len();
+    let m = bc.len();
+    if n == 0 {
+        return m as i64;
+    }
+    if m == 0 {
+        return n as i64;
+    }
+
+    let w = m + 1;
+    let mut dp = vec![0i64; (n + 1) * w];
+    for i in 0..=n {
+        dp[i * w] = i as i64;
+    }
+    for (j, cell) in dp.iter_mut().enumerate().take(m + 1) {
+        *cell = j as i64;
+    }
+
+    for i in 1..=n {
+        for j in 1..=m {
+            let cost = i64::from(ac[i - 1] != bc[j - 1]);
+            let mut val = (dp[(i - 1) * w + j] + 1)
+                .min(dp[i * w + (j - 1)] + 1)
+                .min(dp[(i - 1) * w + (j - 1)] + cost);
+            if i > 1 && j > 1 && ac[i - 1] == bc[j - 2] && ac[i - 2] == bc[j - 1] {
+                val = val.min(dp[(i - 2) * w + (j - 2)] + 1);
+            }
+            dp[i * w + j] = val;
+        }
+    }
+
+    dp[n * w + m]
 }

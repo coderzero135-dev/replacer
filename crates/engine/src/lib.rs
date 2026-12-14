@@ -28,7 +28,9 @@ use sink::{
     AppRuleMode, FixKind, FixRecord, InputDecision, InputSink, KeyEvent, PendingPrompt,
     RuntimeState, SuggestionItem,
 };
-use spelling::{is_email_like, is_url_like, SpellChecker, SpellConfig};
+use spelling::{
+    is_email_like, is_url_like, normalize_languages, DictionaryLanguage, SpellChecker, SpellConfig,
+};
 use suggestions::SuggestionEngine;
 use undo::{NewFix, UndoStack};
 
@@ -54,7 +56,8 @@ pub struct Engine {
     config: EngineConfig,
     buffer: WordBuffer,
     macros: MacroRegistry,
-    spell: SpellChecker,
+    spell: std::sync::Arc<SpellChecker>,
+    loaded_languages: Vec<DictionaryLanguage>,
     word_guard: HashSet<String>,
     suggestions: SuggestionEngine,
     active_suggestions: Vec<SuggestionItem>,
@@ -69,8 +72,9 @@ impl Engine {
         macros: Vec<MacroDef>,
         word_guard: impl IntoIterator<Item = String>,
     ) -> Result<Self, EngineError> {
-        let spell = SpellChecker::load_default()?;
-        Self::with_spell_checker(config, macros, word_guard, spell)
+        let languages = normalize_languages(&config.spell.languages);
+        let spell = SpellChecker::for_languages(&languages)?;
+        Self::with_shared_spell_checker(config, macros, word_guard, spell, languages)
     }
 
     pub fn with_spell_checker(
@@ -78,6 +82,23 @@ impl Engine {
         macros: Vec<MacroDef>,
         word_guard: impl IntoIterator<Item = String>,
         spell: SpellChecker,
+    ) -> Result<Self, EngineError> {
+        let languages = normalize_languages(&config.spell.languages);
+        Self::with_shared_spell_checker(
+            config,
+            macros,
+            word_guard,
+            std::sync::Arc::new(spell),
+            languages,
+        )
+    }
+
+    pub fn with_shared_spell_checker(
+        config: EngineConfig,
+        macros: Vec<MacroDef>,
+        word_guard: impl IntoIterator<Item = String>,
+        spell: std::sync::Arc<SpellChecker>,
+        loaded_languages: Vec<DictionaryLanguage>,
     ) -> Result<Self, EngineError> {
         let registry = MacroRegistry::from_macros(macros)?;
         let guard = word_guard
@@ -91,6 +112,7 @@ impl Engine {
             buffer: WordBuffer::default(),
             macros: registry,
             spell,
+            loaded_languages,
             word_guard: guard,
             suggestions: SuggestionEngine::new(suggestions_enabled),
             active_suggestions: Vec::new(),
@@ -106,6 +128,13 @@ impl Engine {
 
     pub fn update_config(&mut self, config: EngineConfig) {
         self.suggestions.enabled = config.suggestions_enabled;
+        let next_langs = normalize_languages(&config.spell.languages);
+        if next_langs != self.loaded_languages {
+            if let Ok(reloaded) = SpellChecker::for_languages(&next_langs) {
+                self.spell = reloaded;
+                self.loaded_languages = next_langs;
+            }
+        }
         self.config = config;
     }
 
@@ -1161,12 +1190,12 @@ mod tests {
         type_seq(&mut engine, &mut sink, &st, "thank you ");
         assert!(engine.suggestions().bigrams.is_empty());
 
-        // Type prefix "defi" -> prefix suggestion top pick is "definitely"
+        // Type prefix "definitel" -> prefix suggestion top pick is "definitely"
         let mut sink2 = MemoryTextSink::default();
-        let d = type_seq(&mut engine, &mut sink2, &st, "defi");
+        let d = type_seq(&mut engine, &mut sink2, &st, "definitel");
         assert!(d.suggestions.iter().any(|s| s.text == "definitely"));
 
-        // Accept top pick via Tab -> replaces "defi" with "definitely " and learns unigram
+        // Accept top pick via Tab -> replaces "definitel" with "definitely " and learns unigram
         let accept = engine
             .handle_key(KeyEvent::Tab, &st, &mut sink2)
             .expect("tab accept");
@@ -1185,6 +1214,45 @@ mod tests {
         // Next-word suggestion appears immediately after space
         type_seq(&mut engine, &mut sink2, &st, "definitely ");
         assert!(!engine.active_suggestions().is_empty());
+    }
+
+    #[test]
+    fn rich_dictionary_contractions_and_multilang_corrections() {
+        let mut cfg = EngineConfig::default();
+        cfg.rules.capitalize_sentence_start = false;
+        cfg.spell.languages = vec![
+            DictionaryLanguage::En,
+            DictionaryLanguage::Es,
+            DictionaryLanguage::Fr,
+            DictionaryLanguage::De,
+        ];
+        let mut engine = Engine::new(cfg, vec![], []).expect("multi-lang init");
+        let mut sink = MemoryTextSink::default();
+        let st = test_state();
+
+        // Rich 82k English words stay intact, contractions aren't mangled, typos fix accurately
+        type_seq(
+            &mut engine,
+            &mut sink,
+            &st,
+            "don't restaurant accommodation definately ",
+        );
+        assert_eq!(sink.text(), "don't restaurant accommodation definitely ");
+
+        // Multi-language: Spanish / French / German words are recognized cleanly without corrupting
+        let mut sink_multi = MemoryTextSink::default();
+        type_seq(
+            &mut engine,
+            &mut sink_multi,
+            &st,
+            "buenos gracias bonjour merci danke ",
+        );
+        assert_eq!(sink_multi.text(), "buenos gracias bonjour merci danke ");
+
+        // Spanish typo autocorrect works cleanly
+        let mut sink_es = MemoryTextSink::default();
+        type_seq(&mut engine, &mut sink_es, &st, "gracis ");
+        assert_eq!(sink_es.text(), "gracias ");
     }
 
     #[test]

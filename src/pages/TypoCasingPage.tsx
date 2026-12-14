@@ -1,5 +1,17 @@
 import { useReplacerStore } from "../app/store";
-import { Aggressiveness } from "../app/types";
+import { Aggressiveness, DictionaryLanguage } from "../app/types";
+
+const DICTIONARY_LANGUAGES: Array<{ id: DictionaryLanguage; label: string }> = [
+  { id: "en", label: "English (82k)" },
+  { id: "es", label: "Spanish" },
+  { id: "fr", label: "French" },
+  { id: "de", label: "German" },
+  { id: "pt", label: "Portuguese" },
+  { id: "it", label: "Italian" },
+  { id: "nl", label: "Dutch" },
+  { id: "pl", label: "Polish" },
+  { id: "tr", label: "Turkish" },
+];
 import { PageIcon } from "../components/Icons";
 import { Segmented } from "../components/Segmented";
 import { SettingsRow, SettingsSection } from "../components/SettingsGroup";
@@ -20,6 +32,22 @@ export function TypoCasingPage() {
         spell: { ...settings.engine.spell, [key]: val },
       },
     });
+  }
+
+  const activeLanguages: DictionaryLanguage[] =
+    settings.engine.spell.languages && settings.engine.spell.languages.length > 0
+      ? settings.engine.spell.languages
+      : ["en"];
+
+  function toggleLanguage(lang: DictionaryLanguage) {
+    const exists = activeLanguages.includes(lang);
+    if (exists && activeLanguages.length === 1) {
+      return;
+    }
+    const next = exists
+      ? activeLanguages.filter((l) => l !== lang)
+      : [...activeLanguages, lang];
+    updateSpell("languages", next);
   }
 
   function updateRule<K extends keyof typeof settings.engine.rules>(
@@ -50,13 +78,32 @@ export function TypoCasingPage() {
         <SettingsRow
           icon={<PageIcon page="typo_casing" />}
           title="Enable spelling autocorrect"
-          description="Runs 100% offline using the bundled en_US frequency dictionary."
+          description="Runs 100% offline using an 82,768-word English corpus plus 8 bundled languages."
           control={
             <Switch
               label="Enable spelling autocorrect"
               checked={settings.engine.spell.enabled}
               onChange={(v) => updateSpell("enabled", v)}
             />
+          }
+        />
+        <SettingsRow
+          title="Dictionary languages"
+          description="Select one or combine multiple offline dictionaries simultaneously."
+          control={
+            <div className="swatch-grid" role="group" aria-label="Dictionary languages">
+              {DICTIONARY_LANGUAGES.map((lang) => (
+                <button
+                  key={lang.id}
+                  type="button"
+                  className="swatch-btn"
+                  aria-pressed={activeLanguages.includes(lang.id)}
+                  onClick={() => toggleLanguage(lang.id)}
+                >
+                  <span>{lang.label}</span>
+                </button>
+              ))}
+            </div>
           }
         />
         <SettingsRow

@@ -1,6 +1,16 @@
 export type ThemePalette = "emerald" | "midnight" | "ember";
 export type ThemeMode = "system" | "dark" | "light";
 export type Aggressiveness = "conservative" | "balanced" | "bold";
+export type DictionaryLanguage =
+  | "en"
+  | "es"
+  | "fr"
+  | "de"
+  | "pt"
+  | "it"
+  | "nl"
+  | "pl"
+  | "tr";
 export type ExpandOn = "space" | "tab" | "instantly";
 export type PasteMode = "auto" | "collective_paste" | "keystroke";
 export type AppRuleMode = "on" | "suggest_only" | "off";
@@ -30,6 +40,7 @@ export interface EngineConfig {
     aggressiveness: Aggressiveness;
     ignore_uppercase: boolean;
     ignore_capitalized: boolean;
+    languages?: DictionaryLanguage[];
   };
   rules: {
     capitalize_sentence_start: boolean;

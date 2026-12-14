@@ -29,6 +29,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
       aggressiveness: "balanced",
       ignore_uppercase: true,
       ignore_capitalized: false,
+      languages: ["en"],
     },
     rules: {
       capitalize_sentence_start: true,
