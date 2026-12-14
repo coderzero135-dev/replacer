@@ -237,7 +237,7 @@ export function PreferencesPage() {
                     window.open("https://replacer.space/#pricing", "_blank", "noopener")
                   }
                 >
-                  Get Pro — $19
+                  Get Pro — from $10/yr
                 </button>
               )}
               <button type="button" className="btn" onClick={() => void handleCheckUpdates()}>

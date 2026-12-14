@@ -36,7 +36,7 @@ export function Hero({ onOpenDownload, onSelectPro }: HeroProps) {
           transition={{ duration: 0.44, delay: 0.08, ease: [0.32, 0.72, 0, 1] }}
         >
           System-wide autocorrect, smart casing fixes, and text shortcuts for every app on your
-          computer. Built in Rust by nips — fast, local, and one payment instead of a subscription.
+          computer. Built in Rust by nips — fast, local, and $10/yr or $25 lifetime.
         </motion.p>
 
         <motion.div
@@ -52,7 +52,7 @@ export function Hero({ onOpenDownload, onSelectPro }: HeroProps) {
             </span>
           </button>
           <button type="button" className="btn-ghost" onClick={onSelectPro}>
-            Buy Pro — $19 once
+            Get Pro — $10/yr or $25 lifetime
           </button>
         </motion.div>
 

@@ -110,9 +110,9 @@ export function WorkflowGrid() {
             </div>
             <div className="surface-card metric-card">
               <div className="metric-num tnum">
-                $19 <span className="unit">once</span>
+                $10 <span className="unit">/ yr</span>
               </div>
-              <div className="metric-label">No monthly subscription</div>
+              <div className="metric-label">Or $25 once for Pro lifetime</div>
             </div>
           </div>
         </div>

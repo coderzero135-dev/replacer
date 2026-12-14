@@ -81,10 +81,21 @@ export default async function handler(req: any, res: any) {
     }
 
     const variantName = String(
-      attrs?.first_order_item?.variant_name ?? attrs?.tier ?? "pro"
+      attrs?.first_order_item?.variant_name ?? attrs?.plan ?? attrs?.tier ?? "lifetime"
     ).toLowerCase();
     const isTeam = variantName.includes("team");
+    const isYearly =
+      variantName.includes("year") || variantName.includes("annual") || variantName.includes("pass");
     const orderId = String(parsed?.data?.id ?? attrs?.id ?? crypto.randomUUID());
+
+    const now = new Date();
+    const issuedAt = now.toISOString().slice(0, 10);
+    let updatesUntil: string | null = null;
+    if (isYearly && !variantName.includes("lifetime")) {
+      const nextYear = new Date(now);
+      nextYear.setUTCFullYear(nextYear.getUTCFullYear() + 1);
+      updatesUntil = nextYear.toISOString().slice(0, 10);
+    }
 
     const payload = {
       v: 1 as const,
@@ -92,8 +103,8 @@ export default async function handler(req: any, res: any) {
       email,
       tier: (isTeam ? "team" : "pro") as "pro" | "team",
       seats: isTeam ? 5 : 3,
-      issued_at: new Date().toISOString().slice(0, 10),
-      updates_until: null,
+      issued_at: issuedAt,
+      updates_until: updatesUntil,
     };
 
     const licenseKey = signRpl1License(seedHex, payload);

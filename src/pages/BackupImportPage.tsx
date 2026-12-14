@@ -52,7 +52,7 @@ export function BackupImportPage() {
   async function handleImportEspanso() {
     if (!license.active) {
       pushToast({
-        message: "Espanso YAML import is included with Replacer Pro ($19 once).",
+        message: "Espanso YAML import is included with Replacer Pro ($10/yr or $25 lifetime).",
         actionLabel: "Activate",
         onAction: () => setActivePage("preferences"),
       });

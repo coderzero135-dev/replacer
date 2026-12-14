@@ -10,9 +10,15 @@ interface PricingSectionProps {
 const DOWNLOAD_BASE =
   "https://github.com/coderzero135-dev/replacer-downloads/releases/latest/download";
 
-const CHECKOUT_URLS: Record<"pro" | "team", string> = {
-  pro: import.meta.env.VITE_CHECKOUT_PRO_URL ?? "",
-  team: import.meta.env.VITE_CHECKOUT_TEAM_URL ?? "",
+const CHECKOUT_URLS: Record<"yearly" | "lifetime", string> = {
+  yearly:
+    import.meta.env.VITE_CHECKOUT_YEARLY_URL ??
+    import.meta.env.VITE_CHECKOUT_PRO_URL ??
+    "",
+  lifetime:
+    import.meta.env.VITE_CHECKOUT_LIFETIME_URL ??
+    import.meta.env.VITE_CHECKOUT_TEAM_URL ??
+    "",
 };
 
 export function PricingSection({
@@ -29,7 +35,7 @@ export function PricingSection({
     (externalAction === "download"
       ? PRICING_TIERS[0]
       : externalAction === "pro"
-      ? PRICING_TIERS[1]
+      ? PRICING_TIERS[2]
       : null);
 
   function closeModal() {
@@ -79,7 +85,7 @@ export function PricingSection({
         <div className="section-head">
           <div>
             <div className="eyebrow">Pricing</div>
-            <h2 className="section-title">Start free. Pay once if you want Pro.</h2>
+            <h2 className="section-title">Start free. Pick $10/yr or $25 once.</h2>
           </div>
 
           <div className="faq-tabs" role="group" aria-label="Target operating system">
@@ -158,14 +164,13 @@ export function PricingSection({
 
         <div className="maker-note">
           <div style={{ maxWidth: 660 }}>
-            <strong style={{ display: "block", fontSize: 15, marginBottom: 4 }}>
-              Why Replacer is a one-time purchase — a note from nips
+              <strong style={{ display: "block", fontSize: 15, marginBottom: 4 }}>
+              Why Replacer isn&apos;t $20/month — a note from nips
             </strong>
             <span style={{ fontSize: 13.5, color: "var(--muted)" }}>
-              I built Replacer because I got tired of paying monthly subscriptions just to fix
+              I built Replacer because I got tired of paying $12–$30/month just to fix
               repeated typos in Discord, tickets, and email. Everything runs on your CPU, so it
-              doesn&apos;t cost me server bills — and you shouldn&apos;t have to rent your own
-              snippets.
+              doesn&apos;t cost me server bills — choose $10/yr for updates or $25 once to own Pro forever.
             </span>
           </div>
           <a
@@ -209,7 +214,9 @@ export function PricingSection({
                 <span className="hud-tag">
                   {openModalTier.id === "free"
                     ? "CORE FREE INSTALLER · ZERO ACCOUNT"
-                    : "ONE-TIME LICENSE · 30-DAY MONEY-BACK"}
+                    : openModalTier.id === "yearly"
+                    ? "1-YEAR UPDATE PASS · 30-DAY MONEY-BACK"
+                    : "LIFETIME PRO LICENSE · 30-DAY MONEY-BACK"}
                 </span>
                 <button
                   type="button"

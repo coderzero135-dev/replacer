@@ -198,7 +198,7 @@ export const COMPARISON_ROWS: ComparisonRow[] = [
   },
   {
     capability: "Pricing",
-    replacer: "Free core · $19 once",
+    replacer: "Free · $10/yr or $25 lifetime",
     browserExt: "$12–$30 / month",
     cloudSaas: "$10–$20 / month",
   },
@@ -251,7 +251,7 @@ export const SHOWCASE_SCREENS: ShowcaseScreen[] = [
 ];
 
 export interface PricingTier {
-  id: "free" | "pro" | "team";
+  id: "free" | "yearly" | "lifetime";
   badge: string;
   name: string;
   price: string;
@@ -272,7 +272,7 @@ export const PRICING_TIERS: PricingTier[] = [
     description: "Fast offline autocorrect, smart casing, and everyday snippets.",
     cta: "Download Free",
     features: [
-      "SymSpell autocorrect & casing cleanup across all apps",
+      "SymSpell autocorrect & 9 languages across all apps",
       "Up to 20 custom macros + 2 per-app rules",
       "Non-focus Caret Pill with Tab & Alt+1..3",
       "Password field protection & AltGr safety",
@@ -280,35 +280,36 @@ export const PRICING_TIERS: PricingTier[] = [
     ],
   },
   {
-    id: "pro",
-    badge: "Most popular",
-    name: "Pro",
-    price: "$19",
-    cadence: "One-time payment · up to 3 computers",
-    description: "Everything unlocked offline for power writers, coders, and support workflows.",
-    cta: "Buy Pro — $19",
-    highlighted: true,
+    id: "yearly",
+    badge: "Annual pass",
+    name: "Pro Yearly",
+    price: "$10",
+    cadence: "Per year · up to 3 computers",
+    description: "All Pro features plus 1 full year of app & dictionary updates — zero cloud lock-in.",
+    cta: "Get Pro Yearly — $10/yr",
     features: [
       "Unlimited text macros & unlimited per-app rules",
       "Midnight & Ember palettes across app and caret pill",
       "Espanso YAML bulk migration + JSON backup/restore",
       "Dynamic variables, date math, & multi-line fast paste",
-      "v1.x updates & direct support from nips",
+      "12 months of updates (versions you install stay unlocked)",
     ],
   },
   {
-    id: "team",
-    badge: "For small teams",
-    name: "Team 5-Pack",
-    price: "$49",
-    cadence: "One-time payment · 5 seats",
-    description: "Share consistent macros and spelling guards across a support or engineering team.",
-    cta: "Buy Team — $49",
+    id: "lifetime",
+    badge: "Best value",
+    name: "Pro Lifetime",
+    price: "$25",
+    cadence: "One-time payment · lifetime updates",
+    description: "Pay once, own Replacer Pro forever across Windows & macOS on up to 3 machines.",
+    cta: "Buy Lifetime — $25 once",
+    highlighted: true,
     features: [
-      "5 Pro offline keys for Windows & macOS",
-      "Shareable JSON & Espanso macro bundles",
-      "Windows MSI & macOS Universal DMG installers",
-      "Zero cloud servers — safe for client & NDA work",
+      "Everything in Pro unlocked permanently",
+      "All future dictionary, feature & OS updates included",
+      "Use across Windows 11 & macOS 13+ (3 seats)",
+      "Commercial & client-work safe — zero network calls",
+      "Priority support directly from nips",
     ],
   },
 ];
@@ -401,8 +402,8 @@ export const LEGAL_DOCS: Record<"privacy" | "terms" | "refund", LegalDocSpec> = 
     tag: "Simple ownership",
     points: [
       "Core Free: Free for personal daily use on Windows 11 and macOS 13+ with no expiration.",
-      "Pro ($19): One-time license for v1.x Pro features on up to 3 personal computers.",
-      "Team 5-Pack ($49): One-time commercial license for up to 5 seats across support or engineering teams.",
+      "Pro Yearly ($10/year): All Pro features on up to 3 computers with 12 months of app & dictionary updates (versions built within your year stay active permanently).",
+      "Pro Lifetime ($25 once): All Pro features plus lifetime updates on up to 3 personal or work computers.",
       "Authorship: Independently designed and built in Rust & Tauri 2 by nips.",
     ],
   },

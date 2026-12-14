@@ -27,7 +27,7 @@ export function FooterCta({ onOpenDownload, onSelectPro }: FooterCtaProps) {
                 Download Free
               </button>
               <button type="button" className="btn-ghost" onClick={onSelectPro}>
-                Buy Pro — $19
+                Pro — $10/yr or $25 lifetime
               </button>
             </div>
           </div>
