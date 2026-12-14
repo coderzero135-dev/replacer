@@ -49,7 +49,7 @@ export function Hero({ onOpenDownload, onSelectPro }: HeroProps) {
           <button type="button" className="btn-white" onClick={onOpenDownload}>
             <span>Download Free</span>
             <span className="mono" style={{ fontSize: 11.5, opacity: 0.65 }}>
-              v0.1.3
+              v0.1.4
             </span>
           </button>
           <button type="button" className="btn-ghost" onClick={onSelectPro}>

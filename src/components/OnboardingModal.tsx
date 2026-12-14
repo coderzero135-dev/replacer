@@ -7,8 +7,8 @@ import {
   STARTER_PACKS,
 } from "../app/starterPacks";
 import { invokeSafe, useReplacerStore } from "../app/store";
-import { DictionaryLanguage, formatShortcut, isMacPlatform } from "../app/types";
-import { BrandMarkIcon } from "./Icons";
+import { DictionaryLanguage, formatShortcut, isMacPlatform, PageId } from "../app/types";
+import { BrandMarkIcon, PageIcon } from "./Icons";
 
 interface MacPermissionsStatus {
   accessibility: boolean;
@@ -16,6 +16,74 @@ interface MacPermissionsStatus {
   all_granted: boolean;
   explanation: string;
 }
+
+const APP_TOUR_MAP: Array<{
+  page: PageId;
+  section: "General" | "Controls" | "System";
+  label: string;
+  whereToClick: string;
+}> = [
+  {
+    page: "overview",
+    section: "General",
+    label: "Overview",
+    whereToClick: "See daily typo/macro counts & click Pause/Resume engine",
+  },
+  {
+    page: "typo_casing",
+    section: "General",
+    label: "Typo and casing",
+    whereToClick: "Pick Conservative/Balanced/Bold & toggle 9 languages",
+  },
+  {
+    page: "suggestions",
+    section: "General",
+    label: "Word suggestions",
+    whereToClick: "Toggle Tab & Alt+1..3 picks or reset learned n-grams",
+  },
+  {
+    page: "macros",
+    section: "General",
+    label: "Text macros",
+    whereToClick: "Click + New macro or Starter packs to build shortcuts",
+  },
+  {
+    page: "word_guard",
+    section: "Controls",
+    label: "Word guard",
+    whereToClick: "Add slang or names Replacer should never autocorrect",
+  },
+  {
+    page: "app_rules",
+    section: "Controls",
+    label: "App rules",
+    whereToClick: "Set any app (e.g. code.exe, games) to On, Suggest, or Off",
+  },
+  {
+    page: "caret_pill",
+    section: "Controls",
+    label: "Caret pill",
+    whereToClick: "Adjust pill placement (Above/Below), opacity & fade speed",
+  },
+  {
+    page: "diagnostics",
+    section: "System",
+    label: "Diagnostics",
+    whereToClick: "Inspect recent fix history rows or run Clear history (VACUUM)",
+  },
+  {
+    page: "preferences",
+    section: "System",
+    label: "Preferences",
+    whereToClick: "Themes, startup toggle, RPL1 license & Account portal",
+  },
+  {
+    page: "backup",
+    section: "System",
+    label: "Backup and import",
+    whereToClick: "Export/Import JSON backups or migrate Espanso YAML files",
+  },
+];
 
 const SANDBOX_FIXES: Record<string, string> = {
   teh: "the",
@@ -49,6 +117,7 @@ export function OnboardingModal() {
   const macros = useReplacerStore((s) => s.macros);
   const upsertMacro = useReplacerStore((s) => s.upsertMacro);
   const saveSettings = useReplacerStore((s) => s.saveSettings);
+  const setActivePage = useReplacerStore((s) => s.setActivePage);
   const pushToast = useReplacerStore((s) => s.pushToast);
 
   const isMac = isMacPlatform();
@@ -152,7 +221,7 @@ export function OnboardingModal() {
     });
   }
 
-  async function finishOnboarding() {
+  async function finishOnboarding(targetPage?: PageId) {
     if (isMac) {
       const started = await invokeSafe<boolean>("start_mac_runtime_after_onboarding");
       if (started === false) {
@@ -163,18 +232,21 @@ export function OnboardingModal() {
         return;
       }
     }
+    if (targetPage) {
+      setActivePage(targetPage);
+    }
     await saveSettings({ ...settings, onboarding_completed: true });
     pushToast({ message: "Replacer is active offline." });
   }
 
-  const totalSteps = 4;
+  const totalSteps = 5;
   const visibleStep = step === 0 ? 1 : step;
 
   return (
     <div className="palette-backdrop" role="dialog" aria-modal="true" aria-label="Replacer quick tutorial">
       <motion.div
         className="palette-modal"
-        style={{ padding: 24, width: "min(580px, calc(100vw - 36px))" }}
+        style={{ padding: 24, width: "min(620px, calc(100vw - 32px))", maxHeight: "90vh", overflowY: "auto" }}
         initial={{ opacity: 0, y: 8, scale: 0.985 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ duration: 0.28, ease: [0.32, 0.72, 0, 1] }}
@@ -194,7 +266,7 @@ export function OnboardingModal() {
             </span>
             <div>
               <h2 style={{ margin: 0, fontSize: 18, fontWeight: 650 }}>Welcome to Replacer</h2>
-              <div className="muted-meta">100% offline autocorrect &amp; text expansion · Quick Tour</div>
+              <div className="muted-meta">Complete interactive walkthrough &amp; app map</div>
             </div>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -294,24 +366,26 @@ export function OnboardingModal() {
               exit={{ opacity: 0, y: -4 }}
               transition={{ duration: 0.2, ease: [0.32, 0.72, 0, 1] }}
             >
-              <div style={{ fontSize: 15, fontWeight: 600, marginBottom: 4 }}>
-                1. Fixes typos &amp; capitalization in any app
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 4 }}>
+                <div style={{ fontSize: 15, fontWeight: 600 }}>1. Autocorrect &amp; Casing</div>
+                <button
+                  type="button"
+                  className="btn"
+                  style={{ height: 26, fontSize: 11.5 }}
+                  onClick={() => void finishOnboarding("typo_casing")}
+                >
+                  Open Typo and casing -&gt;
+                </button>
               </div>
-              <p style={{ margin: "0 0 12px", color: "var(--muted)", fontSize: 13 }}>
-                As you finish typing a word in Discord, Gmail, Slack, or Word, Replacer repairs
-                misspellings and Caps Lock slips automatically. Hit <strong>Backspace</strong> right
-                after to revert — undo twice and it saves to <strong>Word Guard</strong>.
+              <p style={{ margin: "0 0 10px", color: "var(--muted)", fontSize: 13 }}>
+                <strong>Where to go:</strong> Left sidebar -&gt; <strong>Typo and casing</strong> to
+                pick <strong>Conservative</strong>, <strong>Balanced</strong>, or <strong>Bold</strong>{" "}
+                autocorrect, capitalization rules, and punctuation spacing. Press{" "}
+                <strong>Backspace</strong> within 2 seconds to undo any fix.
               </p>
 
               <div className="settings-group" style={{ marginBottom: 12, padding: 12 }}>
-                <div
-                  style={{
-                    display: "flex",
-                    flexWrap: "wrap",
-                    gap: 6,
-                    marginBottom: 10,
-                  }}
-                >
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 10 }}>
                   <span className="kbd-chip">teh -&gt; the</span>
                   <span className="kbd-chip">definately -&gt; definitely</span>
                   <span className="kbd-chip">THis -&gt; This</span>
@@ -342,13 +416,25 @@ export function OnboardingModal() {
               exit={{ opacity: 0, y: -4 }}
               transition={{ duration: 0.2, ease: [0.32, 0.72, 0, 1] }}
             >
-              <div style={{ fontSize: 15, fontWeight: 600, marginBottom: 4 }}>
-                2. Expand short triggers into full replies
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 4 }}>
+                <div style={{ fontSize: 15, fontWeight: 600 }}>2. Text Shortcuts (Macros)</div>
+                <button
+                  type="button"
+                  className="btn"
+                  style={{ height: 26, fontSize: 11.5 }}
+                  onClick={() => void finishOnboarding("macros")}
+                >
+                  Open Text macros -&gt;
+                </button>
               </div>
-              <p style={{ margin: "0 0 12px", color: "var(--muted)", fontSize: 13 }}>
-                Type a short keyword like <span className="kbd-chip">omw</span> + Space to expand it
-                into full paragraphs, dates (<span className="kbd-chip">{"{date}"}</span>), or cursor
-                positions (<span className="kbd-chip">{"{{cursor}}"}</span>). Add starter packs now:
+              <p style={{ margin: "0 0 10px", color: "var(--muted)", fontSize: 13 }}>
+                <strong>How to make one:</strong> Sidebar -&gt; <strong>Text macros</strong> -&gt;
+                click <strong>+ New macro</strong>, type a short trigger (like{" "}
+                <span className="kbd-chip">omw</span>), add replacement text + variable chips (
+                <span className="kbd-chip">{"{date}"}</span>,{" "}
+                <span className="kbd-chip">{"{{cursor}}"}</span>), choose{" "}
+                <strong>Space / Tab / Instantly</strong>, and click <strong>Save</strong>. Or add
+                starter packs right here:
               </p>
 
               <div className="settings-group" style={{ marginBottom: 12 }}>
@@ -387,22 +473,26 @@ export function OnboardingModal() {
               exit={{ opacity: 0, y: -4 }}
               transition={{ duration: 0.2, ease: [0.32, 0.72, 0, 1] }}
             >
-              <div style={{ fontSize: 15, fontWeight: 600, marginBottom: 4 }}>
-                3. Cursor pill &amp; 9 offline languages
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 4 }}>
+                <div style={{ fontSize: 15, fontWeight: 600 }}>
+                  3. Cursor Pill, Languages &amp; Controls
+                </div>
+                <button
+                  type="button"
+                  className="btn"
+                  style={{ height: 26, fontSize: 11.5 }}
+                  onClick={() => void finishOnboarding("caret_pill")}
+                >
+                  Open Caret pill -&gt;
+                </button>
               </div>
-              <p style={{ margin: "0 0 12px", color: "var(--muted)", fontSize: 13 }}>
-                While you type, a subtle non-focus pill suggests completions near your cursor. Press{" "}
-                <strong>Tab</strong> (or <strong>Alt+1..3</strong>) to accept, or just keep typing.
-                Pick your active dictionary languages right here:
+              <p style={{ margin: "0 0 10px", color: "var(--muted)", fontSize: 13 }}>
+                While typing, press <strong>Tab</strong> or <strong>Alt+1..3</strong> on the floating
+                pill to complete words. Open <strong>Word guard</strong> to protect slang/names, or{" "}
+                <strong>App rules</strong> to mute games &amp; terminals. Toggle languages below:
               </p>
 
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "center",
-                  marginBottom: 14,
-                }}
-              >
+              <div style={{ display: "flex", justifyContent: "center", marginBottom: 12 }}>
                 <div className="caret-pill-preview">
                   <span className="pill-choice top">
                     <span>definitely</span>
@@ -442,44 +532,123 @@ export function OnboardingModal() {
 
           {step === 4 && (
             <motion.div
-              key="step-4"
+              key="step-4-map"
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -4 }}
               transition={{ duration: 0.2, ease: [0.32, 0.72, 0, 1] }}
             >
               <div style={{ fontSize: 15, fontWeight: 600, marginBottom: 4 }}>
-                4. Private, fast &amp; always under your control
+                4. Complete Sidebar Map (Click Any Page To Jump)
+              </div>
+              <p style={{ margin: "0 0 10px", color: "var(--muted)", fontSize: 13 }}>
+                Every feature sits inside these 10 tabs in the left floating sidebar. Click any item
+                below to open it immediately:
+              </p>
+
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(auto-fit, minmax(250px, 1fr))",
+                  gap: 8,
+                  marginBottom: 8,
+                }}
+              >
+                {APP_TOUR_MAP.map((item) => (
+                  <button
+                    key={item.page}
+                    type="button"
+                    onClick={() => void finishOnboarding(item.page)}
+                    style={{
+                      display: "flex",
+                      alignItems: "flex-start",
+                      gap: 10,
+                      padding: "9px 11px",
+                      borderRadius: 10,
+                      border: "1px solid var(--border)",
+                      background: "var(--surface-elevated)",
+                      color: "var(--text)",
+                      textAlign: "left",
+                      cursor: "pointer",
+                    }}
+                  >
+                    <span
+                      className="tile"
+                      style={{ width: 24, height: 24, flexShrink: 0, marginTop: 1 }}
+                    >
+                      <PageIcon page={item.page} />
+                    </span>
+                    <span style={{ display: "grid", gap: 2 }}>
+                      <span style={{ fontSize: 12.5, fontWeight: 600 }}>
+                        {item.label}{" "}
+                        <span style={{ fontSize: 10.5, fontWeight: 500, color: "var(--muted)" }}>
+                          · {item.section}
+                        </span>
+                      </span>
+                      <span style={{ fontSize: 11.5, color: "var(--muted)", lineHeight: 1.35 }}>
+                        {item.whereToClick}
+                      </span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </motion.div>
+          )}
+
+          {step === 5 && (
+            <motion.div
+              key="step-5"
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.2, ease: [0.32, 0.72, 0, 1] }}
+            >
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 4 }}>
+                <div style={{ fontSize: 15, fontWeight: 600 }}>
+                  5. System Tray, Vault &amp; Quick Shortcuts
+                </div>
+                <button
+                  type="button"
+                  className="btn"
+                  style={{ height: 26, fontSize: 11.5 }}
+                  onClick={() => void finishOnboarding("preferences")}
+                >
+                  Open Preferences -&gt;
+                </button>
               </div>
               <p style={{ margin: "0 0 12px", color: "var(--muted)", fontSize: 13 }}>
-                You&apos;re all set. Replacer stays minimized in your system tray so closing this
-                window keeps it running quietly in the background.
+                Closing this window keeps Replacer running silently in the background. Everything you
+                need is one click away:
               </p>
 
               <div className="settings-group" style={{ marginBottom: 12 }}>
                 <div className="settings-row">
                   <div>
-                    <div className="row-title">Pause or resume anywhere</div>
-                    <div className="row-desc">Flashes a quick status HUD without leaving your app.</div>
+                    <div className="row-title">System tray / menu bar icon</div>
+                    <div className="row-desc">
+                      Click to open Replacer; right-click to Pause, undo your last 5 fixes, or Quit.
+                    </div>
+                  </div>
+                  <span className="badge accent">Background</span>
+                </div>
+                <div className="settings-row">
+                  <div>
+                    <div className="row-title">Pause / resume from any app</div>
+                    <div className="row-desc">
+                      Flashes a quick status HUD without leaving what you&apos;re typing.
+                    </div>
                   </div>
                   <span className="kbd-chip">{formatShortcut("pause")}</span>
                 </div>
                 <div className="settings-row">
                   <div>
-                    <div className="row-title">Password boxes skipped automatically</div>
-                    <div className="row-desc">100% offline SQLite — zero keystroke telemetry or internet access.</div>
-                  </div>
-                  <span className="badge accent">Protected</span>
-                </div>
-                <div className="settings-row">
-                  <div>
-                    <div className="row-title">App Rules &amp; Quick Search</div>
+                    <div className="row-title">Jump to any setting or replay this tour</div>
                     <div className="row-desc">
-                      Mute specific apps (e.g. VS Code / games) or press{" "}
-                      <span className="kbd-chip">{formatShortcut("command")}</span> to jump anywhere.
+                      Press <span className="kbd-chip">{formatShortcut("command")}</span> anywhere in
+                      Replacer, or use Preferences -&gt; Account &amp; cloud vault / Replay tutorial.
                     </div>
                   </div>
-                  <span className="badge">Ready</span>
+                  <span className="badge">Protected</span>
                 </div>
               </div>
             </motion.div>
@@ -499,7 +668,7 @@ export function OnboardingModal() {
             }}
           >
             <div style={{ display: "flex", alignItems: "center", gap: 6 }} role="tablist" aria-label="Tutorial steps">
-              {[1, 2, 3, 4].map((idx) => (
+              {[1, 2, 3, 4, 5].map((idx) => (
                 <button
                   key={idx}
                   type="button"
@@ -533,7 +702,7 @@ export function OnboardingModal() {
                 <button
                   type="button"
                   className="btn primary"
-                  onClick={() => void finishOnboarding()}
+                  onClick={() => void finishOnboarding("overview")}
                 >
                   Start using Replacer
                 </button>

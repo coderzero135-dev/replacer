@@ -73,7 +73,7 @@ export function AppShowcase({ palette, onPaletteChange }: AppShowcaseProps) {
 
         <div className={`app-frame${surfaceMode === "light" ? " is-light-preview" : ""}`}>
           <div className="app-titlebar">
-            <span>Replacer · v0.1.3</span>
+            <span>Replacer · v0.1.4</span>
             <span>Pause shortcut: Ctrl+Alt+A</span>
           </div>
 
