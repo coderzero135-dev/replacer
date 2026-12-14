@@ -1,8 +1,11 @@
+import { motion } from "motion/react";
 import {
   APP_MARQUEE,
   BENTO_CASES,
   ENGINEERING_GRID,
 } from "../data/siteData";
+
+const EASE = [0.32, 0.72, 0, 1] as const;
 
 export function WorkflowGrid() {
   const repeatedApps = [...APP_MARQUEE, ...APP_MARQUEE];
@@ -33,8 +36,15 @@ export function WorkflowGrid() {
           </div>
 
           <div className="bento-3">
-            {BENTO_CASES.map((item) => (
-              <article key={item.tag} className="surface-card bento-card">
+            {BENTO_CASES.map((item, idx) => (
+              <motion.article
+                key={item.tag}
+                className="surface-card bento-card interactive-card"
+                initial={{ opacity: 0, y: 10 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.2 }}
+                transition={{ duration: 0.36, delay: idx * 0.04, ease: EASE }}
+              >
                 <div>
                   <div
                     style={{
@@ -55,7 +65,7 @@ export function WorkflowGrid() {
                   <div style={{ color: "var(--accent)", marginBottom: 4 }}>{item.shortcut}</div>
                   <div>{item.expansion}</div>
                 </div>
-              </article>
+              </motion.article>
             ))}
           </div>
         </div>
@@ -75,8 +85,15 @@ export function WorkflowGrid() {
           </div>
 
           <div className="eng-2x2">
-            {ENGINEERING_GRID.map((tile) => (
-              <article key={tile.title} className="surface-card eng-tile">
+            {ENGINEERING_GRID.map((tile, idx) => (
+              <motion.article
+                key={tile.title}
+                className="surface-card eng-tile interactive-card"
+                initial={{ opacity: 0, y: 10 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.2 }}
+                transition={{ duration: 0.36, delay: (idx % 2) * 0.04, ease: EASE }}
+              >
                 <div className="eng-tile-top">
                   <span className="hud-tag">{tile.label}</span>
                   <span className="kbd-chip">{tile.metric}</span>
@@ -85,7 +102,7 @@ export function WorkflowGrid() {
                   <h3>{tile.title}</h3>
                   <p>{tile.subtitle}</p>
                 </div>
-              </article>
+              </motion.article>
             ))}
           </div>
 

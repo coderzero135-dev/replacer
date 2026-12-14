@@ -109,10 +109,14 @@ export function PricingSection({
         </div>
 
         <div className="pricing-grid">
-          {PRICING_TIERS.map((tier) => (
-            <article
+          {PRICING_TIERS.map((tier, idx) => (
+            <motion.article
               key={tier.id}
-              className={`surface-card price-card ${tier.highlighted ? "is-highlighted" : ""}`}
+              className={`surface-card price-card interactive-card ${tier.highlighted ? "is-highlighted" : ""}`}
+              initial={{ opacity: 0, y: 12 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.2 }}
+              transition={{ duration: 0.36, delay: idx * 0.05, ease: [0.32, 0.72, 0, 1] }}
             >
               <div>
                 <div
@@ -158,7 +162,7 @@ export function PricingSection({
               >
                 {tier.cta}
               </button>
-            </article>
+            </motion.article>
           ))}
         </div>
 

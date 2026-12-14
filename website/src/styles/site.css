@@ -682,6 +682,7 @@ a {
 }
 
 .walk-step-btn {
+  position: relative;
   text-align: left;
   padding: 16px 18px;
   border-radius: 13px;
@@ -689,7 +690,12 @@ a {
   background: var(--bg-elevated);
   color: var(--text);
   cursor: pointer;
-  transition: border-color 0.2s, background 0.2s;
+  overflow: hidden;
+  transition: border-color 0.2s var(--ease), transform 0.2s var(--ease);
+}
+
+.walk-step-btn:active {
+  transform: scale(0.99);
 }
 
 .walk-step-btn:hover {
@@ -698,7 +704,19 @@ a {
 
 .walk-step-btn[aria-selected="true"] {
   border-color: var(--accent);
-  background: linear-gradient(155deg, var(--accent-soft), var(--bg-elevated));
+}
+
+.walk-step-pill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(155deg, var(--accent-soft), rgba(255, 255, 255, 0.02));
+  z-index: 0;
+}
+
+.walk-step-inner {
+  position: relative;
+  z-index: 1;
 }
 
 .walk-step-row {
@@ -858,6 +876,7 @@ a {
 }
 
 .app-nav-item {
+  position: relative;
   width: 100%;
   padding: 9px 11px;
   border-radius: 8px;
@@ -872,18 +891,58 @@ a {
   font-weight: 500;
   text-align: left;
   cursor: pointer;
-  transition: background 0.18s, color 0.18s;
+  transition: color 0.18s, transform 0.2s var(--ease);
+}
+
+.app-nav-item:active {
+  transform: scale(0.985);
 }
 
 .app-nav-item:hover {
   color: var(--text);
-  background: rgba(255, 255, 255, 0.03);
 }
 
 .app-nav-item[aria-selected="true"] {
-  background: var(--accent-soft);
   color: #ffffff;
   border-color: rgba(255, 255, 255, 0.1);
+}
+
+.showcase-nav-pill {
+  position: absolute;
+  inset: 0;
+  border-radius: 7px;
+  background: var(--accent-soft);
+  z-index: 0;
+}
+
+.app-nav-item > span {
+  position: relative;
+  z-index: 1;
+}
+
+@keyframes caret-blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+
+.typing-caret {
+  display: inline-block;
+  width: 2px;
+  height: 1.08em;
+  margin-left: 2px;
+  vertical-align: -2px;
+  border-radius: 1px;
+  background: var(--accent);
+  animation: caret-blink 1s steps(1, end) infinite;
+}
+
+.interactive-card {
+  transition: transform 0.24s var(--ease), border-color 0.2s var(--ease);
+}
+
+.interactive-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(255, 255, 255, 0.18);
 }
 
 .app-screen-pane {

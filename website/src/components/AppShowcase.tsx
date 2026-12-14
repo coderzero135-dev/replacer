@@ -1,6 +1,30 @@
-import { AnimatePresence, motion } from "motion/react";
-import { useState } from "react";
+import { animate, AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { useEffect, useRef, useState } from "react";
 import { PALETTES, SHOWCASE_SCREENS, SitePalette } from "../data/siteData";
+
+function CountUp({ to }: { to: number }) {
+  const prefersReduced = useReducedMotion();
+  const ref = useRef<HTMLSpanElement>(null);
+
+  useEffect(() => {
+    if (prefersReduced) {
+      if (ref.current) ref.current.textContent = to.toLocaleString();
+      return;
+    }
+    const controls = animate(0, to, {
+      duration: 0.9,
+      ease: [0.32, 0.72, 0, 1],
+      onUpdate: (v) => {
+        if (ref.current) {
+          ref.current.textContent = Math.round(v).toLocaleString();
+        }
+      },
+    });
+    return () => controls.stop();
+  }, [prefersReduced, to]);
+
+  return <span ref={ref}>{prefersReduced ? to.toLocaleString() : "0"}</span>;
+}
 
 interface AppShowcaseProps {
   palette: SitePalette;
@@ -40,7 +64,7 @@ export function AppShowcase({ palette, onPaletteChange }: AppShowcaseProps) {
 
         <div className="app-frame">
           <div className="app-titlebar">
-            <span>Replacer · v0.1.0</span>
+            <span>Replacer · v0.1.1</span>
             <span>Pause shortcut: Ctrl+Alt+A</span>
           </div>
 
@@ -55,6 +79,13 @@ export function AppShowcase({ palette, onPaletteChange }: AppShowcaseProps) {
                   className="app-nav-item"
                   onClick={() => setScreenId(s.id)}
                 >
+                  {screenId === s.id && (
+                    <motion.span
+                      layoutId="showcase-nav-pill"
+                      className="showcase-nav-pill"
+                      transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                    />
+                  )}
                   <span>{s.label}</span>
                   <span className="kbd-chip" style={{ fontSize: 9.5 }}>
                     {s.badge}
@@ -185,19 +216,24 @@ export function AppShowcase({ palette, onPaletteChange }: AppShowcaseProps) {
                         <div className="mono" style={{ fontSize: 11, color: "var(--muted)" }}>
                           AUTOCORRECTS
                         </div>
-                        <div style={{ fontSize: 24, fontWeight: 700, marginTop: 6 }}>1,428</div>
+                        <div style={{ fontSize: 24, fontWeight: 700, marginTop: 6 }} className="tnum">
+                          <CountUp to={1428} />
+                        </div>
                       </div>
                       <div className="case-cell">
                         <div className="mono" style={{ fontSize: 11, color: "var(--muted)" }}>
                           MACROS EXPANDED
                         </div>
-                        <div style={{ fontSize: 24, fontWeight: 700, marginTop: 6 }}>612</div>
+                        <div style={{ fontSize: 24, fontWeight: 700, marginTop: 6 }} className="tnum">
+                          <CountUp to={612} />
+                        </div>
                       </div>
                       <div className="case-cell">
                         <div className="mono" style={{ fontSize: 11, color: "var(--muted)" }}>
                           KEYSTROKES SAVED
                         </div>
                         <div
+                          className="tnum"
                           style={{
                             fontSize: 24,
                             fontWeight: 700,
@@ -205,7 +241,7 @@ export function AppShowcase({ palette, onPaletteChange }: AppShowcaseProps) {
                             color: "var(--accent)",
                           }}
                         >
-                          48,910
+                          <CountUp to={48910} />
                         </div>
                       </div>
                     </div>

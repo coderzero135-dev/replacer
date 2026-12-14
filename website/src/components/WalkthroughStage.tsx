@@ -36,11 +36,20 @@ export function WalkthroughStage() {
                   className="walk-step-btn"
                   onClick={() => setActiveId(stage.id)}
                 >
-                  <div className="walk-step-row">
-                    <span className="walk-step-title">{stage.title}</span>
+                  {selected && (
+                    <motion.span
+                      layoutId="walk-step-pill"
+                      className="walk-step-pill"
+                      transition={{ type: "spring", stiffness: 400, damping: 32 }}
+                    />
+                  )}
+                  <div className="walk-step-inner">
+                    <div className="walk-step-row">
+                      <span className="walk-step-title">{stage.title}</span>
+                    </div>
+                    <div className="walk-step-eyebrow">{stage.eyebrow}</div>
+                    {selected && <p className="walk-step-copy">{stage.summary}</p>}
                   </div>
-                  <div className="walk-step-eyebrow">{stage.eyebrow}</div>
-                  {selected && <p className="walk-step-copy">{stage.summary}</p>}
                 </button>
               );
             })}

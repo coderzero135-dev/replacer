@@ -1,4 +1,5 @@
 import { motion } from "motion/react";
+import { LiveTypingReel } from "./LiveTypingReel";
 
 interface HeroProps {
   onOpenDownload: () => void;
@@ -83,46 +84,7 @@ export function Hero({ onOpenDownload, onSelectPro }: HeroProps) {
           </div>
 
           <div className="hero-preview-body">
-            <div className="hero-composer-box">
-              <div>
-                <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 8 }}>
-                  While typing normally across any app:
-                </div>
-                <div className="hero-composer-line">
-                  <span className="hero-fixed-chip">This</span> release is{" "}
-                  <span className="hero-fixed-chip">definitely</span> ready —{" "}
-                  <span className="hero-fixed-chip">on my way</span> to send the build now
-                </div>
-                <div
-                  className="mono"
-                  style={{ marginTop: 10, fontSize: 12, color: "var(--muted)" }}
-                >
-                  Typed: <span style={{ opacity: 0.8 }}>THis</span> ·{" "}
-                  <span style={{ opacity: 0.8 }}>definately</span> ·{" "}
-                  <span style={{ opacity: 0.8 }}>omw + Space</span>
-                </div>
-              </div>
-
-              <div>
-                <div style={{ fontSize: 11.5, color: "var(--muted)", marginBottom: 6 }}>
-                  Caret suggestion pill (never steals focus)
-                </div>
-                <div className="mini-pill">
-                  <span className="mini-pill-chip top">
-                    <span>tomorrow</span>
-                    <span className="kbd-chip">Tab</span>
-                  </span>
-                  <span className="mini-pill-chip">
-                    <span>tonight</span>
-                    <span className="kbd-chip">Alt+2</span>
-                  </span>
-                  <span className="mini-pill-chip">
-                    <span>today</span>
-                    <span className="kbd-chip">Alt+3</span>
-                  </span>
-                </div>
-              </div>
-            </div>
+            <LiveTypingReel />
 
             <div className="hero-notes-stack">
               <div className="hero-note-item">
