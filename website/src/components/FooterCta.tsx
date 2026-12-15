@@ -99,7 +99,7 @@ export function FooterCta({
           </div>
 
           <div className="footer-col">
-            <h4>Product and verification</h4>
+            <h3>Product and verification</h3>
             <ul>
               <li>
                 <a href="#how-it-works">How it works</a>
@@ -141,7 +141,7 @@ export function FooterCta({
           </div>
 
           <div className="footer-col">
-            <h4>Privacy and legal</h4>
+            <h3>Privacy and legal</h3>
             <ul>
               <li>
                 <button
@@ -195,7 +195,7 @@ export function FooterCta({
           </div>
 
           <div className="footer-col">
-            <h4>Appearance</h4>
+            <h3>Appearance</h3>
             <div style={{ display: "grid", gap: 10 }}>
               {onThemeChange && (
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }} role="group" aria-label="Color theme">

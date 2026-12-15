@@ -226,7 +226,6 @@ export function PortalSection() {
                   role="tab"
                   aria-selected={authTab === "email"}
                   className="pg-chip-btn"
-                  aria-pressed={authTab === "email"}
                   onClick={() => {
                     setAuthTab("email");
                     setErrorMsg("");
@@ -239,7 +238,6 @@ export function PortalSection() {
                   role="tab"
                   aria-selected={authTab === "key"}
                   className="pg-chip-btn"
-                  aria-pressed={authTab === "key"}
                   onClick={() => {
                     setAuthTab("key");
                     setErrorMsg("");
