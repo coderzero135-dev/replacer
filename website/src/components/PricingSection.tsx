@@ -50,8 +50,8 @@ export function PricingSection({
     if (openModalTier.id === "free") {
       const targetName =
         osTab === "windows"
-          ? "Replacer_0.1.6_x64-setup.exe"
-          : "Replacer_0.1.6_universal.dmg";
+          ? "Replacer_0.1.7_x64-setup.exe"
+          : "Replacer_0.1.7_universal.dmg";
       const downloadUrl = `${DOWNLOAD_BASE}/${targetName}`;
       window.open(downloadUrl, "_blank", "noopener,noreferrer");
       setActionMsg(`Starting download: ${targetName}`);
@@ -248,8 +248,8 @@ export function PricingSection({
               <div className="hero-card-code" style={{ marginTop: 16 }}>
                 {osTab === "windows" ? (
                   <>
-                    <div>Installer (NSIS): Replacer_0.1.6_x64-setup.exe</div>
-                    <div>Enterprise MSI: Replacer_0.1.6_x64_en-US.msi</div>
+                    <div>Installer (NSIS): Replacer_0.1.7_x64-setup.exe</div>
+                    <div>Enterprise MSI: Replacer_0.1.7_x64_en-US.msi</div>
                     <div style={{ marginTop: 6, fontSize: 11.5, color: "var(--muted)" }}>
                       Includes WebView2 bootstrapper · No admin or C++ redistributable needed. If
                       SmartScreen asks: More info &rarr; Run anyway.{" "}
@@ -265,7 +265,7 @@ export function PricingSection({
                   </>
                 ) : (
                   <>
-                    <div>Apple Silicon &amp; Intel: Replacer_0.1.6_universal.dmg</div>
+                    <div>Apple Silicon &amp; Intel: Replacer_0.1.7_universal.dmg</div>
                     <div>Guided Onboarding: Accessibility + Input Monitoring check</div>
                     <div style={{ marginTop: 6, fontSize: 11.5, color: "var(--muted)" }}>
                       Drag Replacer to Applications · First open: Privacy &amp; Security &rarr; Open
@@ -336,7 +336,7 @@ export function PricingSection({
                     {openModalTier.id === "free" && osTab === "windows" && (
                       <a
                         className="btn-ghost"
-                        href={`${DOWNLOAD_BASE}/Replacer_0.1.6_x64_en-US.msi`}
+                        href={`${DOWNLOAD_BASE}/Replacer_0.1.7_x64_en-US.msi`}
                         target="_blank"
                         rel="noopener noreferrer"
                       >

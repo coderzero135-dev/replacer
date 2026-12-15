@@ -55,7 +55,7 @@ export function Hero({ season, onOpenDownload, onSelectPro }: HeroProps) {
           <button type="button" className="btn-white" onClick={onOpenDownload}>
             <span>Start 14-Day Free Trial</span>
             <span className="mono" style={{ fontSize: 11.5, opacity: 0.65 }}>
-              v0.1.6
+              v0.1.7
             </span>
           </button>
           <button type="button" className="btn-ghost" onClick={onSelectPro}>
