@@ -235,10 +235,10 @@ export const PRICING_TIERS: PricingTier[] = [
     price: "$0",
     cadence: "14 days free · no card or account required",
     description:
-      "Every feature unlocked for 14 days. When the trial ends, typing hooks pause until you enter a key—your saved data remains intact.",
+      "Every feature is available for 14 days. When the trial ends, typing hooks pause until you enter a key\u2014your saved data remains intact.",
     cta: "Download free trial",
     features: [
-      "Every Pro feature unlocked for 14 days out of the box",
+      "Every Pro feature active for 14 days out of the box",
       "No credit card, email address, or sign-up needed",
       "Full 9-language SymSpell dictionary and unlimited macros",
       "Export macros, Word Guard, and rules as JSON in any state",
@@ -309,7 +309,7 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     id: "05",
     q: "What happens if Pro Yearly expires after 12 months?",
-    a: "Versions built within your 12-month update window remain unlocked and continue working offline permanently. You only renew if you want newer releases shipped after your pass date.",
+    a: "Versions built within your 12-month update window remain active and continue working offline permanently. You only renew if you want newer releases shipped after your pass date.",
   },
   {
     id: "06",

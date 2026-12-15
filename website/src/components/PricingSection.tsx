@@ -388,7 +388,7 @@ export function PricingSection({
               </h3>
               <p style={{ margin: 0, color: "var(--muted)", fontSize: 15 }}>
                 {openModalTier.id === "free"
-                  ? "Every feature unlocked for 14 days on Windows 11 or macOS 13+ with no card or account required."
+                  ? "Every feature active for 14 days on Windows 11 or macOS 13+ with no card or account required."
                   : "Includes offline Ed25519 key delivery by email, up to 3 computers, and a 30-day full refund guarantee."}
               </p>
 
