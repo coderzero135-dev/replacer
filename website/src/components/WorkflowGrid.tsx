@@ -4,6 +4,7 @@ import {
   INSTALLER_FILENAMES,
   TRUST_BULLETS,
 } from "../data/siteData";
+import { SpotlightCard } from "./SpotlightCard";
 
 export function WorkflowGrid() {
   const repeatedApps = [...APP_MARQUEE, ...APP_MARQUEE];
@@ -51,7 +52,7 @@ export function WorkflowGrid() {
               ))}
             </ul>
 
-            <aside className="surface-card trust-verify-card">
+            <SpotlightCard as="aside" className="trust-verify-card">
               <span className="badge-tag">Verify it yourself</span>
               <h3 className="display" style={{ margin: 0, fontSize: 21 }}>
                 How to test that the desktop app is offline
@@ -98,7 +99,7 @@ export function WorkflowGrid() {
                   macOS SHA-256 sums
                 </a>
               </div>
-            </aside>
+            </SpotlightCard>
           </div>
         </div>
       </section>

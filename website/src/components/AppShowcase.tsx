@@ -1,4 +1,4 @@
-import { animate, useReducedMotion } from "motion/react";
+import { animate, AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { APP_VERSION, SHOWCASE_SCREENS, SitePalette } from "../data/siteData";
 
@@ -115,6 +115,14 @@ export function AppShowcase(_props: AppShowcaseProps) {
                     onClick={() => setScreenId(s.id)}
                     onKeyDown={(e) => handleTabKeyDown(e, idx)}
                   >
+                    {selected && (
+                      <motion.span
+                        layoutId="showcase-active-bar"
+                        className="motion-tab-accent"
+                        aria-hidden="true"
+                        transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                      />
+                    )}
                     <span>{s.label}</span>
                     <span className="kbd-chip">{s.badge}</span>
                   </button>
@@ -161,6 +169,14 @@ export function AppShowcase(_props: AppShowcaseProps) {
                 <span className="badge-tag">{activeScreen.badge}</span>
               </div>
 
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={screenId}
+                  initial={{ opacity: 0, y: 5 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  transition={{ duration: 0.16, ease: [0.32, 0.72, 0, 1] }}
+                >
               {screenId === "typo" && (
                 <div style={{ display: "grid", gap: 10 }}>
                   <div className="app-setting-row">
@@ -329,6 +345,8 @@ export function AppShowcase(_props: AppShowcaseProps) {
                   </div>
                 </div>
               )}
+                </motion.div>
+              </AnimatePresence>
             </div>
           </div>
         </div>

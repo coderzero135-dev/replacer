@@ -1,9 +1,11 @@
+import { AnimatePresence, motion } from "motion/react";
 import { useRef, useState } from "react";
 import {
   FEATURE_BENEFITS,
   HOW_IT_WORKS_STEPS,
   WALKTHROUGH_STAGES,
 } from "../data/siteData";
+import { SpotlightCard } from "./SpotlightCard";
 
 export function HowItWorksStrip() {
   const [activeId, setActiveId] = useState<
@@ -52,14 +54,14 @@ export function HowItWorksStrip() {
 
         <div className="steps-3-grid">
           {HOW_IT_WORKS_STEPS.map((item) => (
-            <article key={item.step} className="surface-card step-card">
+            <SpotlightCard key={item.step} className="step-card">
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
                 <span className="badge-tag tnum">Step {item.step}</span>
                 <span className="kbd-chip">{item.tag}</span>
               </div>
               <h3>{item.title}</h3>
               <p>{item.body}</p>
-            </article>
+            </SpotlightCard>
           ))}
         </div>
 
@@ -72,7 +74,7 @@ export function HowItWorksStrip() {
             {WALKTHROUGH_STAGES.map((stage, idx) => {
               const selected = stage.id === activeId;
               return (
-                <button
+                  <button
                   key={stage.id}
                   ref={(el) => {
                     tabRefs.current[idx] = el;
@@ -87,6 +89,14 @@ export function HowItWorksStrip() {
                   onClick={() => setActiveId(stage.id)}
                   onKeyDown={(e) => handleTabKeyDown(e, idx)}
                 >
+                  {selected && (
+                    <motion.span
+                      layoutId="walkthrough-active-bar"
+                      className="motion-tab-accent"
+                      aria-hidden="true"
+                      transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                    />
+                  )}
                   <div className="walk-step-title">{stage.title}</div>
                   <div className="walk-step-eyebrow">{stage.eyebrow}</div>
                   {selected && <p className="walk-step-copy">{stage.summary}</p>}
@@ -101,6 +111,14 @@ export function HowItWorksStrip() {
             aria-labelledby={`walk-tab-${activeStage.id}`}
             className="surface-card walk-stage"
           >
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={activeStage.id}
+                initial={{ opacity: 0, y: 5 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.16, ease: [0.32, 0.72, 0, 1] }}
+              >
             {activeStage.id === "autocorrect" && (
               <div>
                 <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
@@ -228,12 +246,14 @@ export function HowItWorksStrip() {
               <span>{activeStage.footerLeft}</span>
               <span className="mono">{activeStage.footerRight}</span>
             </div>
+              </motion.div>
+            </AnimatePresence>
           </div>
         </div>
 
         <div className="benefits-grid">
           {FEATURE_BENEFITS.map((feat) => (
-            <article key={feat.title} className="surface-card benefit-card">
+            <SpotlightCard key={feat.title} className="benefit-card">
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                 <span className="badge-tag">{feat.category}</span>
                 {feat.example && (
@@ -244,7 +264,7 @@ export function HowItWorksStrip() {
               </div>
               <h3>{feat.title}</h3>
               <p>{feat.description}</p>
-            </article>
+            </SpotlightCard>
           ))}
         </div>
       </div>

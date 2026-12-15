@@ -7,6 +7,7 @@ import {
   PRICING_TIERS,
   PricingTier,
 } from "../data/siteData";
+import { SpotlightCard } from "./SpotlightCard";
 
 interface PricingSectionProps {
   externalAction: "download" | "pro" | null;
@@ -171,9 +172,9 @@ export function PricingSection({
 
         <div className="pricing-grid">
           {PRICING_TIERS.map((tier) => (
-            <article
+            <SpotlightCard
               key={tier.id}
-              className={`surface-card price-card ${tier.highlighted ? "is-highlighted" : ""}`}
+              className={`price-card ${tier.highlighted ? "is-highlighted" : ""}`}
             >
               <div>
                 <div
@@ -248,7 +249,7 @@ export function PricingSection({
                   )}
                 </p>
               </div>
-            </article>
+            </SpotlightCard>
           ))}
         </div>
 

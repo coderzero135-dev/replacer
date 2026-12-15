@@ -1440,3 +1440,61 @@ a {
     grid-template-columns: 1fr;
   }
 }
+
+/* React Bits SpotlightCard & MotionSites shared-element tab bar */
+.spotlight-card {
+  position: relative;
+  overflow: hidden;
+  --spot-x: -999px;
+  --spot-y: -999px;
+  transition: border-color 0.18s ease, transform 0.18s var(--ease);
+}
+
+.spotlight-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+  background: radial-gradient(
+    280px circle at var(--spot-x) var(--spot-y),
+    color-mix(in srgb, var(--accent) 10%, transparent),
+    transparent 65%
+  );
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .spotlight-card:hover {
+    border-color: color-mix(in srgb, var(--accent) 42%, var(--line));
+  }
+
+  .spotlight-card:hover::before {
+    opacity: 1;
+  }
+}
+
+.walk-step-btn,
+.app-nav-item {
+  position: relative;
+}
+
+.motion-tab-accent {
+  position: absolute;
+  left: 0;
+  top: 10px;
+  bottom: 10px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spotlight-card::before {
+    display: none;
+  }
+
+  .spotlight-card {
+    transition: none;
+  }
+}
