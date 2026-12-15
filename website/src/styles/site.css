@@ -1333,3 +1333,103 @@ a {
     animation: none;
   }
 }
+
+/* Playground pills, macro picker & showcase cells */
+.pg-floating-pill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 4px;
+}
+
+.pg-pill-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pg-pick-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line-bright);
+  background: var(--bg-subtle);
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.pg-pick-btn:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.pg-macro-list {
+  display: grid;
+  gap: 8px;
+}
+
+.pg-macro-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: var(--bg-subtle);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.pg-macro-item:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.mini-toggle {
+  width: 34px;
+  height: 20px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  position: relative;
+  flex-shrink: 0;
+}
+
+.mini-toggle::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--accent-ink);
+}
+
+.app-macros-split {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.case-cell {
+  padding: 16px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: var(--bg-subtle);
+}
+
+@media (max-width: 720px) {
+  .app-macros-split {
+    grid-template-columns: 1fr;
+  }
+}

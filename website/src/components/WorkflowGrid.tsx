@@ -1,136 +1,104 @@
-import { motion } from "motion/react";
 import {
   APP_MARQUEE,
-  BENTO_CASES,
-  ENGINEERING_GRID,
+  DOWNLOAD_BASE,
+  INSTALLER_FILENAMES,
+  TRUST_BULLETS,
 } from "../data/siteData";
-
-const EASE = [0.32, 0.72, 0, 1] as const;
 
 export function WorkflowGrid() {
   const repeatedApps = [...APP_MARQUEE, ...APP_MARQUEE];
 
   return (
     <>
-      <div className="marquee-band" aria-label="Supported desktop workflows">
+      <div className="marquee-band" aria-label="Applications where Replacer works">
         <div className="marquee-track">
           {repeatedApps.map((name, idx) => (
-            <span key={`${name}-${idx}`} className="marquee-app">
+            <span
+              key={`${name}-${idx}`}
+              className="marquee-app"
+              tabIndex={idx < APP_MARQUEE.length ? 0 : -1}
+              aria-hidden={idx >= APP_MARQUEE.length ? true : undefined}
+            >
               {name}
             </span>
           ))}
         </div>
       </div>
 
-      <section className="section">
+      <section id="trust" className="section">
+        <span id="architecture" />
         <div className="container">
           <div className="section-head">
             <div>
-              <div className="eyebrow">Everywhere you write</div>
-              <h2 className="section-title">Adapts cleanly to each app</h2>
+              <div className="eyebrow">Privacy and architecture</div>
+              <h2 className="section-title">
+                What Replacer does with your keystrokes
+              </h2>
             </div>
             <p className="section-sub">
-              Full autocorrect and snippets in chat, quiet suggestions in your editor, and
-              automatically off in games or terminals.
+              A keyboard-level utility should earn trust before you install it.
+              Here is what happens on disk and how you can test it yourself.
             </p>
           </div>
 
-          <div className="bento-3">
-            {BENTO_CASES.map((item, idx) => (
-              <motion.article
-                key={item.tag}
-                className="surface-card bento-card interactive-card"
-                initial={{ opacity: 0, y: 10 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.2 }}
-                transition={{ duration: 0.36, delay: idx * 0.04, ease: EASE }}
-              >
+          <div className="trust-grid">
+            <ul className="trust-list">
+              {TRUST_BULLETS.map((item) => (
+                <li key={item.title}>
+                  <strong>{item.title}</strong>
+                  <span>{item.detail}</span>
+                </li>
+              ))}
+            </ul>
+
+            <aside className="surface-card trust-verify-card">
+              <span className="badge-tag">Verify it yourself</span>
+              <h3 className="display" style={{ margin: 0, fontSize: 21 }}>
+                How to test that the desktop app is offline
+              </h3>
+              <p style={{ margin: 0, fontSize: 15, color: "var(--muted)" }}>
+                Block <code className="mono">replacer.exe</code> outbound traffic
+                in Windows Defender Firewall (or Little Snitch / pf on macOS).
+                Every typing fix, snippet, suggestion pill, and offline key
+                activation continues working identically.
+              </p>
+
+              <div className="code-block">
+                <div># Block outbound in Windows Firewall (admin PowerShell):</div>
                 <div>
-                  <div
-                    style={{
-                      display: "flex",
-                      justifyContent: "space-between",
-                      alignItems: "center",
-                      gap: 8,
-                      flexWrap: "wrap",
-                    }}
-                  >
-                    <span className="hud-tag">{item.tag}</span>
-                    <span className="kbd-chip">{item.appFrame}</span>
-                  </div>
-                  <h3>{item.headline}</h3>
-                  <p>{item.body}</p>
+                  New-NetFirewallRule -DisplayName &quot;Test Replacer Offline&quot;
+                  -Direction Outbound -Program
+                  &quot;$env:LOCALAPPDATA\Replacer\replacer.exe&quot; -Action Block
                 </div>
-                <div className="hero-card-code" style={{ marginTop: 0 }}>
-                  <div style={{ color: "var(--accent)", marginBottom: 4 }}>{item.shortcut}</div>
-                  <div>{item.expansion}</div>
-                </div>
-              </motion.article>
-            ))}
-          </div>
-        </div>
-      </section>
+              </div>
 
-      <section id="architecture" className="section" style={{ paddingTop: 24 }}>
-        <div className="container">
-          <div className="section-head">
-            <div>
-              <div className="eyebrow">Speed &amp; Privacy</div>
-              <h2 className="section-title">Fast enough to forget it&apos;s even running</h2>
-            </div>
-            <p className="section-sub">
-              Everything happens on your computer in under a hundredth of a millisecond — no
-              waiting for servers and no cloud keystroke logging.
-            </p>
-          </div>
+              <p style={{ margin: 0, fontSize: 13.5, color: "var(--muted)" }}>
+                <strong>Latency note:</strong> Keystroke latency is measured in
+                our Rust CI suite (<code className="mono">engine_bench</code> /{" "}
+                <code className="mono">key_handling_p99_under_one_millisecond</code>
+                ) over bounded hook-to-worker channels, keeping p99 decision time
+                under 10 ms.
+              </p>
 
-          <div className="eng-2x2">
-            {ENGINEERING_GRID.map((tile, idx) => (
-              <motion.article
-                key={tile.title}
-                className="surface-card eng-tile interactive-card"
-                initial={{ opacity: 0, y: 10 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.2 }}
-                transition={{ duration: 0.36, delay: (idx % 2) * 0.04, ease: EASE }}
-              >
-                <div className="eng-tile-top">
-                  <span className="hud-tag">{tile.label}</span>
-                  <span className="kbd-chip">{tile.metric}</span>
-                </div>
-                <div>
-                  <h3>{tile.title}</h3>
-                  <p>{tile.subtitle}</p>
-                </div>
-              </motion.article>
-            ))}
-          </div>
-
-          <div style={{ marginTop: 20 }} className="metrics-band">
-            <div className="surface-card metric-card">
-              <div className="metric-num tnum">
-                0.003 <span className="unit">ms</span>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
+                <a
+                  className="btn-secondary btn-sm"
+                  href={`${DOWNLOAD_BASE}/${INSTALLER_FILENAMES.windowsSums}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Windows SHA-256 sums
+                </a>
+                <a
+                  className="btn-secondary btn-sm"
+                  href={`${DOWNLOAD_BASE}/${INSTALLER_FILENAMES.macosSums}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  macOS SHA-256 sums
+                </a>
               </div>
-              <div className="metric-label">Response per keystroke</div>
-            </div>
-            <div className="surface-card metric-card">
-              <div className="metric-num tnum">
-                100% <span className="unit">offline</span>
-              </div>
-              <div className="metric-label">Zero background network calls</div>
-            </div>
-            <div className="surface-card metric-card">
-              <div className="metric-num tnum">
-                9 <span className="unit">langs</span>
-              </div>
-              <div className="metric-label">82k+ offline dictionary words</div>
-            </div>
-            <div className="surface-card metric-card">
-              <div className="metric-num tnum">
-                $10 <span className="unit">/ yr</span>
-              </div>
-              <div className="metric-label">Or $25 once for Pro lifetime</div>
-            </div>
+            </aside>
           </div>
         </div>
       </section>

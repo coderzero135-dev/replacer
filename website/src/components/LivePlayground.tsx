@@ -1,14 +1,13 @@
 import { useMemo, useRef, useState } from "react";
 import {
-  PALETTES,
   PLAYGROUND_MACROS,
   PLAYGROUND_SYMSPELL,
   SitePalette,
 } from "../data/siteData";
 
 interface LivePlaygroundProps {
-  palette: SitePalette;
-  onPaletteChange: (p: SitePalette) => void;
+  palette?: SitePalette;
+  onPaletteChange?: (p: SitePalette) => void;
 }
 
 function adaptCase(triggerTyped: string, expansion: string): string {
@@ -88,14 +87,14 @@ const PREFIX_CORPUS = [
 
 const TYPO_DEMOS = ["definately", "recieve", "THis", "hELLO"];
 
-export function LivePlayground({ palette, onPaletteChange }: LivePlaygroundProps) {
+export function LivePlayground(_props: LivePlaygroundProps) {
   const [text, setText] = useState(
-    "Type 'definately ', 'THis ', 'omw ', or 'sig ' here -> "
+    "Type \u2018definately \u2019, \u2018THis \u2019, \u2018omw \u2019, or \u2018sig \u2019 here -> "
   );
   const [paused, setPaused] = useState(false);
   const [autocorrectOn, setAutocorrectOn] = useState(true);
   const [statusNote, setStatusNote] = useState(
-    "Autocorrect + Macros ready — try a typo or macro trigger"
+    "Autocorrect and macros ready. Type a typo or trigger."
   );
   const [lastUndo, setLastUndo] = useState<{ before: string; label: string } | null>(
     null
@@ -122,14 +121,15 @@ export function LivePlayground({ palette, onPaletteChange }: LivePlaygroundProps
       const next = text + pick + " ";
       setLastUndo({ before: text, label: `Inserted "${pick}"` });
       setText(next);
-      setStatusNote(`Accepted "${pick}" via Caret Pill`);
+      setStatusNote(`Inserted \u201c${pick}\u201d from suggestion pill`);
+      textareaRef.current?.focus();
       return;
     }
     const base = text.slice(0, text.length - currentWord.length);
     const next = base + pick + " ";
     setLastUndo({ before: text, label: `${currentWord} -> ${pick}` });
     setText(next);
-    setStatusNote(`Completed "${currentWord}" -> "${pick}"`);
+    setStatusNote(`Completed \u201c${currentWord}\u201d to \u201c${pick}\u201d`);
     textareaRef.current?.focus();
   }
 
@@ -148,7 +148,7 @@ export function LivePlayground({ palette, onPaletteChange }: LivePlaygroundProps
       const rendered = adaptCase(typedWord, renderVariables(macro.body));
       const updated = prefix + rendered + boundaryChar;
       setLastUndo({ before: beforeBoundary, label: `${typedWord} -> macro` });
-      setStatusNote(`Expanded macro "${typedWord}" (Backspace reverts)`);
+      setStatusNote(`Expanded macro \u201c${typedWord}\u201d (Backspace reverts)`);
       return updated;
     }
 
@@ -158,7 +158,7 @@ export function LivePlayground({ palette, onPaletteChange }: LivePlaygroundProps
         const cased = adaptCase(typedWord, typoFix);
         const updated = prefix + cased + boundaryChar;
         setLastUndo({ before: beforeBoundary, label: `${typedWord} -> ${cased}` });
-        setStatusNote(`SymSpell autocorrect: "${typedWord}" -> "${cased}"`);
+        setStatusNote(`Corrected \u201c${typedWord}\u201d to \u201c${cased}\u201d`);
         return updated;
       }
 
@@ -166,7 +166,7 @@ export function LivePlayground({ palette, onPaletteChange }: LivePlaygroundProps
       if (casingFix && casingFix !== typedWord) {
         const updated = prefix + casingFix + boundaryChar;
         setLastUndo({ before: beforeBoundary, label: `${typedWord} -> ${casingFix}` });
-        setStatusNote(`Casing rule: "${typedWord}" -> "${casingFix}"`);
+        setStatusNote(`Repaired casing: \u201c${typedWord}\u201d to \u201c${casingFix}\u201d`);
         return updated;
       }
     }
@@ -193,7 +193,7 @@ export function LivePlayground({ palette, onPaletteChange }: LivePlaygroundProps
       e.preventDefault();
       setPaused((p) => {
         const next = !p;
-        setStatusNote(next ? "Engine paused via Ctrl+Alt+A" : "Engine resumed");
+        setStatusNote(next ? "Paused via Ctrl+Alt+A" : "Engine active");
         return next;
       });
       return;
@@ -232,32 +232,31 @@ export function LivePlayground({ palette, onPaletteChange }: LivePlaygroundProps
       <div className="container">
         <div className="section-head">
           <div>
-            <div className="eyebrow">Interactive preview</div>
-            <h2 className="section-title">Try it right in the browser</h2>
+            <div className="eyebrow">Try it live</div>
+            <h2 className="section-title">Test fixes and shortcuts right here</h2>
           </div>
           <p className="section-sub">
-            Try spelling fixes (<span className="mono">definately</span>,{" "}
-            <span className="mono">recieve</span>, <span className="mono">THis</span>) or macro
-            triggers (<span className="mono">omw</span>, <span className="mono">sig</span>) right
-            inside the box.
+            A simplified demo of what the app does. Try{" "}
+            <span className="mono">definately</span>,{" "}
+            <span className="mono">THis</span>, <span className="mono">omw</span>, or{" "}
+            <span className="mono">sig</span> inside the box.
           </p>
         </div>
 
         <div className="playground-grid">
           <div className="surface-card playground-editor">
-
             <div className="pg-toolbar">
-              <div className="pg-presets">
+              <div className="pg-presets" role="group" aria-label="Demo engine controls">
                 <button
                   type="button"
                   className="pg-chip-btn"
                   aria-pressed={!paused}
                   onClick={() => {
                     setPaused(false);
-                    setStatusNote("Engine active — typing monitored in sandbox");
+                    setStatusNote("Demo engine active");
                   }}
                 >
-                  Engine Active
+                  Engine active
                 </button>
                 <button
                   type="button"
@@ -265,10 +264,10 @@ export function LivePlayground({ palette, onPaletteChange }: LivePlaygroundProps
                   aria-pressed={autocorrectOn}
                   onClick={() => {
                     setAutocorrectOn((v) => !v);
-                    setStatusNote(!autocorrectOn ? "SymSpell Autocorrect ON" : "SymSpell Autocorrect OFF");
+                    setStatusNote(!autocorrectOn ? "Autocorrect turned on" : "Autocorrect turned off");
                   }}
                 >
-                  Autocorrect {autocorrectOn ? "ON" : "OFF"}
+                  Autocorrect {autocorrectOn ? "on" : "off"}
                 </button>
                 <button
                   type="button"
@@ -276,7 +275,7 @@ export function LivePlayground({ palette, onPaletteChange }: LivePlaygroundProps
                   aria-pressed={paused}
                   onClick={() => {
                     setPaused(true);
-                    setStatusNote("Paused (Ctrl+Alt+A simulation)");
+                    setStatusNote("Demo engine paused");
                   }}
                 >
                   Paused
@@ -287,45 +286,32 @@ export function LivePlayground({ palette, onPaletteChange }: LivePlaygroundProps
                   onClick={() => {
                     setText("");
                     setLastUndo(null);
-                    setStatusNote("Cleared sandbox buffer");
+                    setStatusNote("Cleared demo box");
                     textareaRef.current?.focus();
                   }}
                 >
                   Clear
                 </button>
               </div>
-
-              <div className="pg-presets" aria-label="Switch app theme">
-                {(Object.keys(PALETTES) as SitePalette[]).map((id) => (
-                  <button
-                    key={id}
-                    type="button"
-                    className="pg-chip-btn"
-                    aria-pressed={palette === id}
-                    onClick={() => onPaletteChange(id)}
-                  >
-                    {PALETTES[id].label}
-                  </button>
-                ))}
-              </div>
             </div>
 
-            <div className="pg-textarea-wrap">
-              <textarea
-                ref={textareaRef}
-                className="pg-textarea"
-                aria-label="Live Replacer typing playground"
-                value={text}
-                onChange={(e) => handleChange(e.target.value)}
-                onKeyDown={handleKeyDown}
-              />
-            </div>
+            <label htmlFor="live-playground-input" className="sr-only">
+              Live Replacer typing playground
+            </label>
+            <textarea
+              id="live-playground-input"
+              ref={textareaRef}
+              className="pg-textarea"
+              value={text}
+              onChange={(e) => handleChange(e.target.value)}
+              onKeyDown={handleKeyDown}
+            />
 
             <div className="pg-floating-pill">
-              <div className="pg-pill-picks">
+              <div className="pg-pill-picks" aria-label="Word completion suggestions">
                 {suggestions.length === 0 ? (
-                  <span className="mono" style={{ fontSize: 12, color: "var(--muted)" }}>
-                    Caret pill hidden while paused
+                  <span className="mono" style={{ fontSize: 12.5, color: "var(--muted)" }}>
+                    Suggestion pill hidden while paused
                   </span>
                 ) : (
                   suggestions.map((word, idx) => (
@@ -341,18 +327,18 @@ export function LivePlayground({ palette, onPaletteChange }: LivePlaygroundProps
                   ))
                 )}
               </div>
-              <span className="mono" style={{ fontSize: 11.5, color: "var(--accent)" }}>
+              <div className="pg-status" role="status" aria-live="polite">
                 {statusNote}
-              </span>
+              </div>
             </div>
           </div>
 
-          <aside className="surface-card pg-sidebar">
+          <aside className="surface-card pg-sidebar" aria-label="Sample typos and triggers">
             <div>
-              <div className="hud-tag">Quick samples</div>
-              <p style={{ margin: "6px 0 0", fontSize: 13, color: "var(--muted)" }}>
-                Fire an autocorrect typo or macro trigger below, or press Backspace right after any
-                fix to revert.
+              <span className="badge-tag">Quick samples</span>
+              <p style={{ margin: "8px 0 0", fontSize: 14, color: "var(--muted)" }}>
+                Insert a typo or shortcut below, or press Backspace right after a
+                change to revert it.
               </p>
             </div>
 
@@ -378,11 +364,11 @@ export function LivePlayground({ palette, onPaletteChange }: LivePlaygroundProps
                   onClick={() => injectSampleTrigger(m.trigger)}
                 >
                   <div>
-                    <div className="mono" style={{ fontWeight: 700, color: "var(--accent)" }}>
+                    <div className="mono" style={{ fontWeight: 600, color: "var(--accent)" }}>
                       {m.trigger}
                     </div>
-                    <div style={{ fontSize: 12, color: "var(--muted)" }}>
-                      {m.body.replace(/\n/g, " · ").slice(0, 38)}...
+                    <div style={{ fontSize: 13, color: "var(--muted)" }}>
+                      {m.body.replace(/\n/g, " · ").slice(0, 42)}
                     </div>
                   </div>
                   <span className="kbd-chip">+ Space</span>
