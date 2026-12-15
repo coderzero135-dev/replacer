@@ -13,11 +13,7 @@ export function Hero({ onOpenDownload, onSelectPro }: HeroProps) {
   return (
     <section id="top" className="hero">
       <div className="container hero-grid">
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.42, ease: EASE }}
-        >
+        <div>
           <div className="hero-kicker">
             <span>Windows 11 and macOS 13+</span>
             <span aria-hidden="true">·</span>
@@ -72,7 +68,7 @@ export function Hero({ onOpenDownload, onSelectPro }: HeroProps) {
               Compare $10/yr or $25 lifetime
             </button>
           </div>
-        </motion.div>
+        </div>
 
         <motion.div
           className="hero-preview-shell"
