@@ -8,6 +8,7 @@ import {
   LEGAL_DOCS,
   LegalDocSpec,
 } from "../data/siteData";
+import { OfflineSceneCard } from "./OfflineSceneCard";
 
 interface FooterCtaProps {
   theme?: ThemePreference;
@@ -78,6 +79,7 @@ export function FooterCta({
   return (
     <footer className="footer">
       <div className="container">
+        <OfflineSceneCard />
         <div className="footer-top">
           <div>
             <h2 className="display" style={{ margin: 0, fontSize: 25, lineHeight: 1.25 }}>
