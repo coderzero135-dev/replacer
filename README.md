@@ -75,6 +75,8 @@ signtool sign /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 ^
 signtool verify /pa /all target\release\bundle\nsis\Replacer_0.1.0_x64-setup.exe
 ```
 
+> **Note on public download URLs (`replacer-downloads`):** The website links to `https://github.com/coderzero135-dev/replacer-downloads/releases/latest/download/<filename>`. Because `/releases/latest/download/<filename>` resolves directly to the asset name in the latest release, either keep a single `APP_VERSION` constant in `website/src/data/siteData.ts` synced on every release bump (used by both download links and the `?current=` update banner), or upload unversioned alias assets (e.g. `Replacer-win-x64-setup.exe`, `Replacer-mac-universal.dmg`) alongside the versioned installers.
+
 ### 2. macOS (Universal `.app` & Notarized `.dmg`)
 Build for Apple Silicon + Intel:
 ```bash
