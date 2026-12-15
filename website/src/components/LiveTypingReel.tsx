@@ -20,8 +20,8 @@ const HERO_FRAMES: ReelFrame[] = [
   { segments: [{ text: "T" }], activeKey: "T", note: "Typing normally…", waitMs: 120 },
   { segments: [{ text: "TH" }], activeKey: "H", note: "Typing normally…", waitMs: 110 },
   { segments: [{ text: "THi" }], activeKey: "I", note: "Typing normally…", waitMs: 100 },
-  { segments: [{ text: "THis" }], activeKey: "S", note: "Oops — double capital detected", waitMs: 320 },
-  { segments: [{ text: "This ", fixed: true }], activeKey: "Space", badge: "THis -> This", note: "Fixed two initial capitals automatically", waitMs: 420 },
+  { segments: [{ text: "THis" }], activeKey: "S", note: "Double initial capital spotted", waitMs: 320 },
+  { segments: [{ text: "This ", fixed: true }], activeKey: "Space", badge: "THis -> This", note: "Repaired two initial capitals", waitMs: 420 },
   { segments: [{ text: "This ", fixed: true }, { text: "release is def" }], activeKey: "F", note: "Typing normally…", waitMs: 180 },
   { segments: [{ text: "This ", fixed: true }, { text: "release is defin" }], activeKey: "N", note: "Typing normally…", waitMs: 110 },
   { segments: [{ text: "This ", fixed: true }, { text: "release is defina" }], activeKey: "A", note: "Typing normally…", waitMs: 100 },
@@ -37,7 +37,7 @@ const HERO_FRAMES: ReelFrame[] = [
     ],
     activeKey: "Space",
     badge: "definately -> definitely",
-    note: "Fixed from offline 82k-word dictionary",
+    note: "Corrected from local 82k-word dictionary",
     waitMs: 460,
   },
   {
@@ -48,7 +48,7 @@ const HERO_FRAMES: ReelFrame[] = [
       { text: " — omw" },
     ],
     activeKey: "W",
-    note: "Macro trigger ready (press Space)…",
+    note: "Shortcut trigger ready (Space expands)",
     waitMs: 360,
   },
   {
@@ -62,7 +62,7 @@ const HERO_FRAMES: ReelFrame[] = [
     ],
     activeKey: "Space",
     badge: "omw + Space",
-    note: "Expanded shortcut in any app",
+    note: "Expanded shortcut inside active app",
     waitMs: 460,
   },
   {
@@ -76,7 +76,7 @@ const HERO_FRAMES: ReelFrame[] = [
     ],
     activeKey: "O",
     showPill: true,
-    note: "Cursor pill offers completions (never steals focus)",
+    note: "Cursor pill offers completions without taking focus",
     waitMs: 640,
   },
   {
@@ -92,7 +92,7 @@ const HERO_FRAMES: ReelFrame[] = [
     showPill: true,
     pillHighlight: true,
     badge: "Tab accepted",
-    note: "Press Tab to accept top suggestion…",
+    note: "Press Tab to accept the top word",
     waitMs: 360,
   },
   {
@@ -107,7 +107,7 @@ const HERO_FRAMES: ReelFrame[] = [
     ],
     showPill: false,
     badge: "Completed",
-    note: "All local · zero typing lag · Press Backspace within 2s to undo any fix",
+    note: "All local · press Backspace within 2s to undo any edit",
     waitMs: 2100,
   },
 ];
@@ -139,49 +139,35 @@ export function LiveTypingReel() {
             alignItems: "center",
             justifyContent: "space-between",
             gap: 8,
-            marginBottom: 10,
+            marginBottom: 12,
             flexWrap: "wrap",
           }}
         >
-          <span style={{ fontSize: 12, color: "var(--muted)" }}>
-            Live simulation · While typing across any app:
+          <span style={{ fontSize: 13, color: "var(--muted)" }}>
+            Simulated typing flow
           </span>
-          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-            {frame.badge && (
-              <motion.span
-                key={frame.badge}
-                initial={{ opacity: 0, y: 3, scale: 0.96 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                transition={{ duration: 0.18, ease: [0.32, 0.72, 0, 1] }}
-                className="vf-badge"
-                style={{ fontSize: 11 }}
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            {frame.badge && <span className="badge-tag">{frame.badge}</span>}
+            {!prefersReduced && (
+              <button
+                type="button"
+                className="pg-chip-btn"
+                onClick={() => setPaused((p) => !p)}
+                aria-pressed={paused}
+                aria-label={paused ? "Play typing simulation" : "Pause typing simulation"}
               >
-                {frame.badge}
-              </motion.span>
+                {paused ? "Play" : "Pause"}
+              </button>
             )}
-            <button
-              type="button"
-              className="pg-chip-btn"
-              onClick={() => setPaused((p) => !p)}
-              aria-label={paused ? "Play typing demo" : "Pause typing demo"}
-            >
-              {paused ? "Play" : "Pause"}
-            </button>
           </div>
         </div>
 
-        <div className="hero-composer-line" style={{ minHeight: 54 }}>
+        <div className="hero-composer-line">
           {frame.segments.map((seg, i) =>
             seg.fixed ? (
-              <motion.span
-                key={`${i}-${seg.text}`}
-                initial={{ opacity: 0.7, scale: 0.97 }}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={{ duration: 0.22, ease: [0.32, 0.72, 0, 1] }}
-                className="hero-fixed-chip"
-              >
+              <span key={`${i}-${seg.text}`} className="hero-fixed-chip">
                 {seg.text}
-              </motion.span>
+              </span>
             ) : (
               <span key={`${i}-${seg.text}`}>{seg.text}</span>
             )
@@ -189,7 +175,7 @@ export function LiveTypingReel() {
           <span className="typing-caret" aria-hidden="true" />
         </div>
 
-        <div className="mono" style={{ marginTop: 10, fontSize: 12, color: "var(--muted)" }}>
+        <div className="mono" style={{ marginTop: 10, fontSize: 12.5, color: "var(--muted)" }}>
           {frame.note}
         </div>
       </div>
@@ -199,22 +185,18 @@ export function LiveTypingReel() {
           {frame.showPill ? (
             <motion.div
               key="pill-visible"
-              initial={{ opacity: 0, y: 4 }}
+              initial={{ opacity: 0, y: 3 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 2 }}
-              transition={{ duration: 0.15, ease: [0.32, 0.72, 0, 1] }}
+              transition={{ duration: 0.14 }}
             >
-              <div style={{ fontSize: 11.5, color: "var(--muted)", marginBottom: 6 }}>
-                Caret suggestion pill (never steals focus)
+              <div style={{ fontSize: 12.5, color: "var(--muted)", marginBottom: 6 }}>
+                Suggestion pill (non-focusing)
               </div>
               <div className="mini-pill">
                 <span
                   className="mini-pill-chip top"
-                  style={
-                    frame.pillHighlight
-                      ? { transform: "scale(1.04)", boxShadow: "0 0 0 2px var(--accent-glow)" }
-                      : undefined
-                  }
+                  style={frame.pillHighlight ? { transform: "scale(1.03)" } : undefined}
                 >
                   <span>tomorrow</span>
                   <span className="kbd-chip">Tab</span>
@@ -235,14 +217,14 @@ export function LiveTypingReel() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: 0.15 }}
+              transition={{ duration: 0.14 }}
               style={{
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "space-between",
                 gap: 8,
                 flexWrap: "wrap",
-                fontSize: 12,
+                fontSize: 12.5,
                 color: "var(--muted)",
               }}
             >

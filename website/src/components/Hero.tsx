@@ -1,79 +1,85 @@
 import { motion } from "motion/react";
+import { APP_VERSION } from "../data/siteData";
 import { LiveTypingReel } from "./LiveTypingReel";
-import { SeasonMode } from "../data/seasonalTheme";
 
 interface HeroProps {
-  season: SeasonMode;
   onOpenDownload: () => void;
   onSelectPro: () => void;
 }
 
-export function Hero({ season, onOpenDownload, onSelectPro }: HeroProps) {
+const EASE = [0.32, 0.72, 0, 1] as const;
+
+export function Hero({ onOpenDownload, onSelectPro }: HeroProps) {
   return (
     <section id="top" className="hero">
-      <div className="container hero-stage">
+      <div className="container hero-grid">
         <motion.div
-          className="hero-kicker"
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.36, ease: [0.32, 0.72, 0, 1] }}
-        >
-          <span className="kicker-dot" />
-          {season === "christmas" && (
-            <span className="hero-season-pill">Winter · Holiday Release</span>
-          )}
-          <span>Windows 11 &amp; macOS 13+ · 100% Offline &amp; Private</span>
-        </motion.div>
-
-        <motion.h1
-          className="hero-h1"
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.44, delay: 0.04, ease: [0.32, 0.72, 0, 1] }}
-        >
-          Fix typos as you type.{" "}
-          <span className="accent-word">Expand snippets</span> anywhere.
-        </motion.h1>
-
-        <motion.p
-          className="hero-sub"
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.44, delay: 0.08, ease: [0.32, 0.72, 0, 1] }}
+          transition={{ duration: 0.42, ease: EASE }}
         >
-          Automatic spellcheck, smart capitalization, and reusable text shortcuts across every app on
-          your PC or Mac — fast, private on your device, with a 14-day free trial ($10/yr or $25
-          lifetime after).
-        </motion.p>
+          <div className="hero-kicker">
+            <span>Windows 11 and macOS 13+</span>
+            <span aria-hidden="true">·</span>
+            <span>No networking code in the desktop app</span>
+          </div>
 
-        <motion.div
-          className="hero-actions"
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.44, delay: 0.12, ease: [0.32, 0.72, 0, 1] }}
-        >
-          <button type="button" className="btn-white" onClick={onOpenDownload}>
-            <span>Start 14-Day Free Trial</span>
-            <span className="mono" style={{ fontSize: 11.5, opacity: 0.65 }}>
-              v0.1.7
-            </span>
-          </button>
-          <button type="button" className="btn-ghost" onClick={onSelectPro}>
-            Get Pro — $10/yr or $25 lifetime
-          </button>
+          <h1 className="hero-h1">
+            Fix typos as you type.{" "}
+            <span className="accent-word">Expand snippets</span> anywhere.
+          </h1>
+
+          <p className="hero-sub">
+            Offline spelling repair, smart capitalization, and custom text
+            shortcuts that work in every desktop app on a 14-day free trial,
+            then $10 a year or $25 once.
+          </p>
+
+          <div className="hero-actions">
+            <button
+              type="button"
+              className="btn-primary"
+              onClick={onOpenDownload}
+            >
+              <span>Start 14-day free trial</span>
+              <span className="mono" style={{ fontSize: 12.5, opacity: 0.85 }}>
+                v{APP_VERSION}
+              </span>
+            </button>
+
+            <a className="hero-text-link" href="#trust">
+              How we handle your typing
+            </a>
+          </div>
+
+          <div className="hero-meta">
+            <span>14-day full trial, no card needed</span>
+            <span aria-hidden="true">·</span>
+            <button
+              type="button"
+              onClick={onSelectPro}
+              style={{
+                background: "none",
+                border: 0,
+                padding: 0,
+                fontSize: "inherit",
+                color: "var(--text-soft)",
+                textDecoration: "underline",
+                textUnderlineOffset: "3px",
+                cursor: "pointer",
+              }}
+            >
+              Compare $10/yr or $25 lifetime
+            </button>
+          </div>
         </motion.div>
-
-        <div className="hero-guarantees">
-          <span>Windows (.exe / .msi)</span>
-          <span>macOS Universal (.dmg)</span>
-          <span>9 languages · 82k words offline</span>
-        </div>
 
         <motion.div
           className="hero-preview-shell"
-          initial={{ opacity: 0, y: 18 }}
+          initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.16, ease: [0.32, 0.72, 0, 1] }}
+          transition={{ duration: 0.48, delay: 0.06, ease: EASE }}
+          aria-label="Animated preview of Replacer fixing typos and expanding snippets"
         >
           <div className="hero-preview-bar">
             <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -84,28 +90,13 @@ export function Hero({ season, onOpenDownload, onSelectPro }: HeroProps) {
               </span>
               <span>Slack · #general</span>
             </div>
-            <span className="mono" style={{ fontSize: 11.5 }}>
+            <span className="mono" style={{ fontSize: 12 }}>
               Pause anytime: Ctrl+Alt+A
             </span>
           </div>
 
           <div className="hero-preview-body">
             <LiveTypingReel />
-
-            <div className="hero-notes-stack">
-              <div className="hero-note-item">
-                <strong>Fixes spelling &amp; capitalization in 9 languages</strong>
-                <span>Repairs typos, lowercase &quot;i&quot;, double caps like THis, and stray spaces.</span>
-              </div>
-              <div className="hero-note-item">
-                <strong>Expands shortcuts in Discord, Gmail &amp; Word</strong>
-                <span>Turn short triggers into full paragraphs with dates, clipboard &amp; cursor placement.</span>
-              </div>
-              <div className="hero-note-item">
-                <strong>1-tap undo &amp; automatic password privacy</strong>
-                <span>Hit Backspace within 2s to revert; undo twice to teach Word Guard permanently.</span>
-              </div>
-            </div>
           </div>
         </motion.div>
       </div>

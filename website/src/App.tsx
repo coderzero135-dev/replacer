@@ -1,7 +1,6 @@
 import { MotionConfig } from "motion/react";
 import { useEffect, useState } from "react";
 import { AppShowcase } from "./components/AppShowcase";
-import { ComparisonSection } from "./components/ComparisonSection";
 import { FaqSection } from "./components/FaqSection";
 import { FooterCta } from "./components/FooterCta";
 import { Hero } from "./components/Hero";
@@ -11,18 +10,20 @@ import { Navbar } from "./components/Navbar";
 import { PortalSection } from "./components/PortalSection";
 import { PricingSection } from "./components/PricingSection";
 import { SeasonalAtmosphere } from "./components/SeasonalAtmosphere";
-import { TimeSavedCalculator } from "./components/TimeSavedCalculator";
-import { WalkthroughStage } from "./components/WalkthroughStage";
 import { WorkflowGrid } from "./components/WorkflowGrid";
-import { PALETTES, SitePalette } from "./data/siteData";
+import { APP_VERSION, SitePalette } from "./data/siteData";
 import {
   resolveInitialSeason,
+  resolveInitialTheme,
   saveSeasonPreference,
+  saveThemePreference,
   SeasonMode,
+  ThemePreference,
 } from "./data/seasonalTheme";
 
 export function App() {
   const [palette, setPalette] = useState<SitePalette>("emerald");
+  const [theme, setTheme] = useState<ThemePreference>(() => resolveInitialTheme());
   const [season, setSeason] = useState<SeasonMode>(() => resolveInitialSeason());
   const [modalAction, setModalAction] = useState<"download" | "pro" | null>(null);
   const [installedVersion] = useState<string | null>(() => {
@@ -31,12 +32,13 @@ export function App() {
   });
 
   useEffect(() => {
-    const spec = PALETTES[palette];
-    const root = document.documentElement;
-    root.style.setProperty("--accent", spec.accent);
-    root.style.setProperty("--accent-soft", spec.accentSoft);
-    root.style.setProperty("--accent-glow", spec.accentGlow);
-  }, [palette]);
+    if (theme === "system") {
+      delete document.documentElement.dataset.theme;
+    } else {
+      document.documentElement.dataset.theme = theme;
+    }
+    saveThemePreference(theme);
+  }, [theme]);
 
   useEffect(() => {
     document.documentElement.dataset.season = season;
@@ -46,49 +48,37 @@ export function App() {
   return (
     <MotionConfig reducedMotion="user">
       <div className="site-shell">
+        <a className="skip-link" href="#main-content">
+          Skip to content
+        </a>
         <SeasonalAtmosphere active={season === "christmas"} />
-        <Navbar
-          palette={palette}
-          onPaletteChange={setPalette}
-          season={season}
-          onToggleSeason={() =>
-            setSeason((prev) => (prev === "christmas" ? "none" : "christmas"))
-          }
-          onOpenDownload={() => setModalAction("download")}
-        />
+        <Navbar onOpenDownload={() => setModalAction("download")} />
         {installedVersion && (
           <div
+            role="status"
             style={{
               background: "var(--accent-soft)",
               borderBottom: "1px solid var(--accent)",
               padding: "10px 20px",
               textAlign: "center",
-              fontSize: 13,
+              fontSize: 13.5,
               fontFamily: "var(--font-mono)",
             }}
           >
             Update check from Replacer v{installedVersion}: latest release is{" "}
-            <strong style={{ color: "var(--accent)" }}>v0.1.7</strong> — your local SQLite
-            macros &amp; RPL1 Pro license stay intact across upgrades.
+            <strong style={{ color: "var(--accent)" }}>v{APP_VERSION}</strong> — your local SQLite
+            vault and RPL1 license stay intact across upgrades.
           </div>
         )}
-        <main>
+        <main id="main-content">
           <Hero
-            season={season}
             onOpenDownload={() => setModalAction("download")}
             onSelectPro={() => setModalAction("pro")}
           />
           <HowItWorksStrip />
-          <WalkthroughStage />
           <AppShowcase palette={palette} onPaletteChange={setPalette} />
           <LivePlayground palette={palette} onPaletteChange={setPalette} />
           <WorkflowGrid />
-          <ComparisonSection />
-          <section className="section" style={{ paddingTop: 0, paddingBottom: 16 }}>
-            <div className="container">
-              <TimeSavedCalculator />
-            </div>
-          </section>
           <PricingSection
             externalAction={modalAction}
             onClearExternalAction={() => setModalAction(null)}
@@ -97,6 +87,12 @@ export function App() {
           <FaqSection />
         </main>
         <FooterCta
+          theme={theme}
+          onThemeChange={setTheme}
+          season={season}
+          onToggleSeason={() =>
+            setSeason((prev) => (prev === "christmas" ? "none" : "christmas"))
+          }
           onOpenDownload={() => setModalAction("download")}
           onSelectPro={() => setModalAction("pro")}
         />

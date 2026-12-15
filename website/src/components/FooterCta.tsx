@@ -1,8 +1,13 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
+import { SeasonMode, ThemePreference } from "../data/seasonalTheme";
 import { LEGAL_DOCS, LegalDocSpec } from "../data/siteData";
 
 interface FooterCtaProps {
+  theme?: ThemePreference;
+  onThemeChange?: (next: ThemePreference) => void;
+  season?: SeasonMode;
+  onToggleSeason?: () => void;
   onOpenDownload: () => void;
   onSelectPro: () => void;
 }
