@@ -422,18 +422,4 @@ export const APP_MARQUEE = [
   "Telegram",
 ];
 
-// Temporary transition aliases until Commits 2-4 replace the old components.
 export type SitePalette = "emerald" | "midnight" | "ember";
-export const PALETTES: Record<
-  SitePalette,
-  { id: SitePalette; label: string; accent: string; accentSoft: string; accentGlow: string; tag: string }
-> = {
-  emerald: { id: "emerald", label: "Deep Green", accent: "#1d5c48", accentSoft: "#e7f0ec", accentGlow: "rgba(29, 92, 72, 0.2)", tag: "Default" },
-  midnight: { id: "midnight", label: "Slate", accent: "#2e4866", accentSoft: "#e8eef5", accentGlow: "rgba(46, 72, 102, 0.2)", tag: "Slate" },
-  ember: { id: "ember", label: "Warm", accent: "#7c4727", accentSoft: "#f5ece5", accentGlow: "rgba(124, 71, 39, 0.2)", tag: "Warm" },
-};
-export const COMPLETE_FEATURE_CARDS = FEATURE_BENEFITS;
-export const BENTO_CASES: { tag: string; appFrame: string; headline: string; body: string; shortcut: string; expansion: string }[] = [];
-export const ENGINEERING_GRID: { label: string; title: string; subtitle: string; metric: string }[] = [];
-export const COMPARISON_ROWS: { capability: string; replacer: string; browserExt: string; cloudSaas: string }[] = [];
-export const FAQ_DATA = { general: FAQ_ITEMS, technical: FAQ_ITEMS };

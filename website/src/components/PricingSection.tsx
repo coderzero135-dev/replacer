@@ -1,14 +1,17 @@
 import { AnimatePresence, motion } from "motion/react";
-import { useState } from "react";
-import { PRICING_TIERS, PricingTier } from "../data/siteData";
+import { useEffect, useRef, useState } from "react";
+import {
+  APP_VERSION,
+  DOWNLOAD_BASE,
+  INSTALLER_FILENAMES,
+  PRICING_TIERS,
+  PricingTier,
+} from "../data/siteData";
 
 interface PricingSectionProps {
   externalAction: "download" | "pro" | null;
   onClearExternalAction: () => void;
 }
-
-const DOWNLOAD_BASE =
-  "https://github.com/coderzero135-dev/replacer-downloads/releases/latest/download";
 
 const CHECKOUT_URLS: Record<"yearly" | "lifetime", string> = {
   yearly:
@@ -29,6 +32,8 @@ export function PricingSection({
   const [modalTier, setModalTier] = useState<PricingTier | null>(null);
   const [buyerEmail, setBuyerEmail] = useState("");
   const [actionMsg, setActionMsg] = useState("");
+  const modalCardRef = useRef<HTMLDivElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
 
   const openModalTier: PricingTier | null =
     modalTier ??
@@ -42,7 +47,48 @@ export function PricingSection({
     setModalTier(null);
     setActionMsg("");
     onClearExternalAction();
+    previousFocusRef.current?.focus();
   }
+
+  useEffect(() => {
+    if (!openModalTier) return;
+    previousFocusRef.current = document.activeElement as HTMLElement | null;
+    const card = modalCardRef.current;
+    if (!card) return;
+
+    const getFocusable = () =>
+      Array.from(
+        card.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )
+      );
+
+    getFocusable()[0]?.focus();
+
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        closeModal();
+        return;
+      }
+      if (e.key === "Tab") {
+        const list = getFocusable();
+        if (list.length === 0) return;
+        const first = list[0];
+        const last = list[list.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    }
+
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [Boolean(openModalTier)]);
 
   function handleReserveOrDownload(e: React.FormEvent) {
     e.preventDefault();
@@ -50,15 +96,15 @@ export function PricingSection({
     if (openModalTier.id === "free") {
       const targetName =
         osTab === "windows"
-          ? "Replacer_0.1.7_x64-setup.exe"
-          : "Replacer_0.1.7_universal.dmg";
+          ? INSTALLER_FILENAMES.windowsExe
+          : INSTALLER_FILENAMES.macosDmg;
       const downloadUrl = `${DOWNLOAD_BASE}/${targetName}`;
       window.open(downloadUrl, "_blank", "noopener,noreferrer");
       setActionMsg(`Starting download: ${targetName}`);
       return;
     }
     if (!buyerEmail.includes("@")) {
-      setActionMsg("Enter a valid email address for offline license key delivery.");
+      setActionMsg("Enter a valid email address for license key delivery.");
       return;
     }
     const checkoutBase = CHECKOUT_URLS[openModalTier.id];
@@ -70,7 +116,7 @@ export function PricingSection({
         : `checkout[email]=${encodeURIComponent(buyerEmail)}`;
       const url = `${checkoutBase}${sep}${query}`;
       window.open(url, "_blank", "noopener,noreferrer");
-      setActionMsg(`Opening checkout for ${buyerEmail}...`);
+      setActionMsg(`Opening checkout for ${buyerEmail}.`);
       return;
     }
     const subject = encodeURIComponent(`Replacer ${openModalTier.name} License (${openModalTier.price})`);
@@ -83,19 +129,30 @@ export function PricingSection({
     );
   }
 
+  const activeInstaller =
+    osTab === "windows" ? INSTALLER_FILENAMES.windowsExe : INSTALLER_FILENAMES.macosDmg;
+  const activeChecksum =
+    osTab === "windows" ? INSTALLER_FILENAMES.windowsSums : INSTALLER_FILENAMES.macosSums;
+
   return (
     <section id="pricing" className="section">
       <div className="container">
         <div className="section-head">
           <div>
-            <div className="eyebrow">Pricing</div>
-            <h2 className="section-title">14-day free trial. Then $10/yr or $25 once.</h2>
+            <div className="eyebrow">Pricing and downloads</div>
+            <h2 className="section-title">
+              14-day full trial. Then $10/year or $25 once.
+            </h2>
           </div>
 
-          <div className="faq-tabs" role="group" aria-label="Target operating system">
+          <div
+            style={{ display: "flex", gap: 8 }}
+            role="group"
+            aria-label="Target operating system"
+          >
             <button
               type="button"
-              className="faq-tab-btn"
+              className="pg-chip-btn"
               aria-pressed={osTab === "windows"}
               onClick={() => setOsTab("windows")}
             >
@@ -103,7 +160,7 @@ export function PricingSection({
             </button>
             <button
               type="button"
-              className="faq-tab-btn"
+              className="pg-chip-btn"
               aria-pressed={osTab === "macos"}
               onClick={() => setOsTab("macos")}
             >
@@ -113,14 +170,10 @@ export function PricingSection({
         </div>
 
         <div className="pricing-grid">
-          {PRICING_TIERS.map((tier, idx) => (
-            <motion.article
+          {PRICING_TIERS.map((tier) => (
+            <article
               key={tier.id}
-              className={`surface-card price-card interactive-card ${tier.highlighted ? "is-highlighted" : ""}`}
-              initial={{ opacity: 0, y: 12 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.2 }}
-              transition={{ duration: 0.36, delay: idx * 0.05, ease: [0.32, 0.72, 0, 1] }}
+              className={`surface-card price-card ${tier.highlighted ? "is-highlighted" : ""}`}
             >
               <div>
                 <div
@@ -129,19 +182,20 @@ export function PricingSection({
                     alignItems: "center",
                     justifyContent: "space-between",
                     gap: 8,
+                    flexWrap: "wrap",
                   }}
                 >
-                  <span className="hud-tag">{tier.badge}</span>
+                  <span className="badge-tag">{tier.badge}</span>
                   <span className="kbd-chip">
-                    {osTab === "windows" ? "NSIS / MSI" : "Universal DMG"}
+                    {osTab === "windows" ? "Windows .exe / .msi" : "macOS Universal .dmg"}
                   </span>
                 </div>
-                <h3 className="display" style={{ margin: "12px 0 0", fontSize: 18 }}>
+                <h3 className="display" style={{ margin: "14px 0 0", fontSize: 21 }}>
                   {tier.name}
                 </h3>
                 <div className="price-amount tnum">{tier.price}</div>
                 <div className="price-cadence">{tier.cadence}</div>
-                <p style={{ margin: "12px 0 0", fontSize: 14, color: "var(--muted)" }}>
+                <p style={{ margin: "12px 0 0", fontSize: 15, color: "var(--muted)" }}>
                   {tier.description}
                 </p>
               </div>
@@ -149,44 +203,142 @@ export function PricingSection({
               <ul className="price-features">
                 {tier.features.map((feat) => (
                   <li key={feat}>
-                    <span className="price-check">+</span>
+                    <span className="price-check" aria-hidden="true">
+                      +
+                    </span>
                     <span>{feat}</span>
                   </li>
                 ))}
               </ul>
 
-              <button
-                type="button"
-                className={tier.highlighted ? "btn-white" : "btn-ghost"}
-                style={{ width: "100%" }}
-                onClick={() => {
-                  setActionMsg("");
-                  setModalTier(tier);
-                }}
-              >
-                {tier.cta}
-              </button>
-            </motion.article>
+              <div>
+                <button
+                  type="button"
+                  className={tier.highlighted ? "btn-primary" : "btn-secondary"}
+                  style={{ width: "100%" }}
+                  onClick={() => {
+                    setActionMsg("");
+                    setModalTier(tier);
+                  }}
+                >
+                  {tier.cta}
+                </button>
+                <p
+                  style={{
+                    margin: "8px 0 0",
+                    fontSize: 13,
+                    color: "var(--muted)",
+                    textAlign: "center",
+                  }}
+                >
+                  {tier.id === "free" ? (
+                    <>
+                      Direct installer ·{" "}
+                      <a
+                        href={`${DOWNLOAD_BASE}/${activeChecksum}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        style={{ color: "var(--accent)", textDecoration: "underline" }}
+                      >
+                        SHA-256 checksums
+                      </a>
+                    </>
+                  ) : (
+                    "30-day full refund if it doesn\u2019t fit your workflow."
+                  )}
+                </p>
+              </div>
+            </article>
           ))}
         </div>
 
-        <div className="maker-note">
-          <div style={{ maxWidth: 660 }}>
-              <strong style={{ display: "block", fontSize: 15, marginBottom: 4 }}>
-              Why Replacer isn&apos;t $20/month — a note from nips
-            </strong>
-            <span style={{ fontSize: 13.5, color: "var(--muted)" }}>
-              I built Replacer because I got tired of paying $12–$30/month just to fix
-              repeated typos in Discord, tickets, and email. Everything runs on your CPU, so it
-              doesn&apos;t cost me server bills — choose $10/yr for updates or $25 once to own Pro forever.
-            </span>
+        <details className="verify-box">
+          <summary>
+            Verify your download (v{APP_VERSION} · about 7 MB on Windows, 13 MB on Mac)
+          </summary>
+          <div style={{ marginTop: 14, display: "grid", gap: 12 }}>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
+              <a
+                className="btn-secondary btn-sm"
+                href={`${DOWNLOAD_BASE}/${INSTALLER_FILENAMES.windowsExe}`}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Download {INSTALLER_FILENAMES.windowsExe}
+              </a>
+              <a
+                className="btn-secondary btn-sm"
+                href={`${DOWNLOAD_BASE}/${INSTALLER_FILENAMES.windowsMsi}`}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Download {INSTALLER_FILENAMES.windowsMsi}
+              </a>
+              <a
+                className="btn-secondary btn-sm"
+                href={`${DOWNLOAD_BASE}/${INSTALLER_FILENAMES.macosDmg}`}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Download {INSTALLER_FILENAMES.macosDmg}
+              </a>
+              <a
+                className="btn-secondary btn-sm"
+                href={`${DOWNLOAD_BASE}/${INSTALLER_FILENAMES.windowsSums}`}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Windows SHA-256
+              </a>
+              <a
+                className="btn-secondary btn-sm"
+                href={`${DOWNLOAD_BASE}/${INSTALLER_FILENAMES.macosSums}`}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                macOS SHA-256
+              </a>
+            </div>
+            <p style={{ margin: 0, fontSize: 14, color: "var(--muted)" }}>
+              SmartScreen / Gatekeeper note: builds without a paid EV certificate may show a one-time
+              OS warning. On Windows, choose{" "}
+              <strong style={{ color: "var(--text)" }}>More info &rarr; Run anyway</strong>; on
+              macOS, check{" "}
+              <strong style={{ color: "var(--text)" }}>Privacy &amp; Security &rarr; Open Anyway</strong>.
+            </p>
+            <div className="code-block">
+              <div># Windows PowerShell checksum verification</div>
+              <div>Get-FileHash .\Replacer_{APP_VERSION}_x64-setup.exe -Algorithm SHA256</div>
+              <div style={{ marginTop: 8 }}># macOS Terminal checksum verification</div>
+              <div>shasum -a 256 ~/Downloads/Replacer_{APP_VERSION}_universal.dmg</div>
+            </div>
           </div>
-          <a
-            href="mailto:support@replacer.space"
-            className="btn-ghost"
-            style={{ height: 38, fontSize: 13 }}
-          >
-            Questions? support@replacer.space
+        </details>
+
+        <div className="maker-note">
+          <div style={{ display: "flex", alignItems: "flex-start", gap: 16, maxWidth: 680 }}>
+            <img
+              src="/replacer-icon.png"
+              alt="Replacer icon built by nips"
+              width={44}
+              height={44}
+              loading="lazy"
+              style={{ borderRadius: 10, border: "1px solid var(--line)", flexShrink: 0 }}
+            />
+            <div>
+              <strong style={{ display: "block", fontSize: 16, marginBottom: 4, color: "var(--text)" }}>
+                A short note from nips
+              </strong>
+              <span style={{ fontSize: 15, color: "var(--muted)" }}>
+                I built Replacer because I wanted fast autocorrect and text shortcuts across every
+                window without paying $20 every month or streaming keystrokes to someone else&rsquo;s
+                server. Because everything runs on your computer, there are no server costs to pass
+                on to you.
+              </span>
+            </div>
+          </div>
+          <a href="mailto:support@replacer.space" className="btn-secondary btn-sm">
+            Email support@replacer.space
           </a>
         </div>
       </div>
@@ -201,14 +353,15 @@ export function PricingSection({
             onClick={closeModal}
           >
             <motion.div
+              ref={modalCardRef}
               className="modal-card"
               role="dialog"
               aria-modal="true"
               aria-label={openModalTier.name}
-              initial={{ opacity: 0, scale: 0.96, y: 10 }}
+              initial={{ opacity: 0, scale: 0.98, y: 6 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.96, y: 8 }}
-              transition={{ duration: 0.24, ease: [0.32, 0.72, 0, 1] }}
+              exit={{ opacity: 0, scale: 0.98, y: 4 }}
+              transition={{ duration: 0.18 }}
               onClick={(e) => e.stopPropagation()}
             >
               <div
@@ -219,13 +372,7 @@ export function PricingSection({
                   gap: 12,
                 }}
               >
-                <span className="hud-tag">
-                  {openModalTier.id === "free"
-                    ? "14-DAY FREE TRIAL · FULL PRO · NO CARD"
-                    : openModalTier.id === "yearly"
-                    ? "1-YEAR UPDATE PASS · 30-DAY MONEY-BACK"
-                    : "LIFETIME PRO LICENSE · 30-DAY MONEY-BACK"}
-                </span>
+                <span className="badge-tag">{openModalTier.badge}</span>
                 <button
                   type="button"
                   className="pg-chip-btn"
@@ -236,85 +383,56 @@ export function PricingSection({
                 </button>
               </div>
 
-              <h3 className="display" style={{ margin: "14px 0 6px", fontSize: 20 }}>
+              <h3 className="display" style={{ margin: "14px 0 6px", fontSize: 22 }}>
                 {openModalTier.name} — {openModalTier.price}
               </h3>
-              <p style={{ margin: 0, color: "var(--muted)", fontSize: 14 }}>
+              <p style={{ margin: 0, color: "var(--muted)", fontSize: 15 }}>
                 {openModalTier.id === "free"
-                  ? "Autocorrect, macros, caret pill, and Word Guard 100% offline with zero sign-up."
-                  : "Verified 100% offline via Ed25519 RPL1 license keys (Preferences -> Offline license). Includes a 30-day money-back guarantee."}
+                  ? "Every feature unlocked for 14 days on Windows 11 or macOS 13+ with no card or account required."
+                  : "Includes offline Ed25519 key delivery by email, up to 3 computers, and a 30-day full refund guarantee."}
               </p>
 
-              <div className="hero-card-code" style={{ marginTop: 16 }}>
-                {osTab === "windows" ? (
-                  <>
-                    <div>Installer (NSIS): Replacer_0.1.7_x64-setup.exe</div>
-                    <div>Enterprise MSI: Replacer_0.1.7_x64_en-US.msi</div>
-                    <div style={{ marginTop: 6, fontSize: 11.5, color: "var(--muted)" }}>
-                      Includes WebView2 bootstrapper · No admin or C++ redistributable needed. If
-                      SmartScreen asks: More info &rarr; Run anyway.{" "}
-                      <a
-                        href={`${DOWNLOAD_BASE}/SHA256SUMS-x86_64-pc-windows-msvc.txt`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        style={{ color: "var(--accent)", textDecoration: "underline" }}
-                      >
-                        SHA-256
-                      </a>
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <div>Apple Silicon &amp; Intel: Replacer_0.1.7_universal.dmg</div>
-                    <div>Guided Onboarding: Accessibility + Input Monitoring check</div>
-                    <div style={{ marginTop: 6, fontSize: 11.5, color: "var(--muted)" }}>
-                      Drag Replacer to Applications · First open: Privacy &amp; Security &rarr; Open
-                      Anyway.{" "}
-                      <a
-                        href={`${DOWNLOAD_BASE}/SHA256SUMS-universal-apple-darwin.txt`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        style={{ color: "var(--accent)", textDecoration: "underline" }}
-                      >
-                        SHA-256
-                      </a>
-                    </div>
-                  </>
+              <div className="code-block" style={{ marginTop: 16 }}>
+                <div>
+                  {osTab === "windows"
+                    ? `Installer (NSIS): ${INSTALLER_FILENAMES.windowsExe}`
+                    : `macOS Universal: ${INSTALLER_FILENAMES.macosDmg}`}
+                </div>
+                {osTab === "windows" && (
+                  <div>Enterprise MSI: {INSTALLER_FILENAMES.windowsMsi}</div>
                 )}
+                <div style={{ marginTop: 6, fontSize: 12.5, color: "var(--muted)" }}>
+                  {osTab === "windows"
+                    ? "Includes WebView2 bootstrapper. SmartScreen: More info \u2192 Run anyway. "
+                    : "Drag to Applications. First open: Privacy & Security \u2192 Open Anyway. "}
+                  <a
+                    href={`${DOWNLOAD_BASE}/${activeChecksum}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{ color: "var(--accent)", textDecoration: "underline" }}
+                  >
+                    SHA-256
+                  </a>
+                </div>
               </div>
 
               <form onSubmit={handleReserveOrDownload} style={{ marginTop: 16 }}>
                 {openModalTier.id !== "free" && (
-                  <label style={{ display: "grid", gap: 6, marginBottom: 14 }}>
-                    <span className="mono" style={{ fontSize: 11, color: "var(--muted)" }}>
-                      LICENSE DELIVERY EMAIL
-                    </span>
+                  <label className="portal-field" style={{ marginBottom: 14 }}>
+                    <span className="portal-label">License delivery email</span>
                     <input
                       type="email"
+                      required
                       placeholder="you@domain.com"
                       value={buyerEmail}
                       onChange={(e) => setBuyerEmail(e.target.value)}
-                      style={{
-                        height: 42,
-                        padding: "0 12px",
-                        borderRadius: 9,
-                        border: "1px solid var(--line-bright)",
-                        background: "#0d0d10",
-                        color: "#fff",
-                      }}
+                      className="portal-input"
                     />
                   </label>
                 )}
 
                 {actionMsg && (
-                  <div
-                    className="hero-card-code"
-                    style={{
-                      marginBottom: 14,
-                      borderColor: "var(--accent)",
-                      color: "var(--accent)",
-                    }}
-                  >
+                  <div className="portal-alert" role="status" style={{ marginBottom: 14 }}>
                     {actionMsg}
                   </div>
                 )}
@@ -325,26 +443,27 @@ export function PricingSection({
                     flexWrap: "wrap",
                     gap: 10,
                     justifyContent: "space-between",
+                    alignItems: "center",
                   }}
                 >
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                    <button type="submit" className="btn-white">
+                    <button type="submit" className="btn-primary btn-sm">
                       {openModalTier.id === "free"
-                        ? `Download ${osTab === "windows" ? "Windows (.exe)" : "macOS (.dmg)"}`
-                        : `Continue to ${openModalTier.price} Checkout`}
+                        ? `Download ${activeInstaller}`
+                        : `Continue to ${openModalTier.price} checkout`}
                     </button>
                     {openModalTier.id === "free" && osTab === "windows" && (
                       <a
-                        className="btn-ghost"
-                        href={`${DOWNLOAD_BASE}/Replacer_0.1.7_x64_en-US.msi`}
+                        className="btn-secondary btn-sm"
+                        href={`${DOWNLOAD_BASE}/${INSTALLER_FILENAMES.windowsMsi}`}
                         target="_blank"
                         rel="noopener noreferrer"
                       >
-                        Enterprise .msi
+                        Download .msi
                       </a>
                     )}
                   </div>
-                  <button type="button" className="btn-ghost" onClick={closeModal}>
+                  <button type="button" className="btn-secondary btn-sm" onClick={closeModal}>
                     Cancel
                   </button>
                 </div>

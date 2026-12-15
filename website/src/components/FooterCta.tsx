@@ -1,7 +1,13 @@
 import { AnimatePresence, motion } from "motion/react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { SeasonMode, ThemePreference } from "../data/seasonalTheme";
-import { LEGAL_DOCS, LegalDocSpec } from "../data/siteData";
+import {
+  APP_VERSION,
+  DOWNLOAD_BASE,
+  INSTALLER_FILENAMES,
+  LEGAL_DOCS,
+  LegalDocSpec,
+} from "../data/siteData";
 
 interface FooterCtaProps {
   theme?: ThemePreference;
@@ -12,57 +18,130 @@ interface FooterCtaProps {
   onSelectPro: () => void;
 }
 
-export function FooterCta({ onOpenDownload, onSelectPro }: FooterCtaProps) {
+export function FooterCta({
+  theme = "system",
+  onThemeChange,
+  season = "none",
+  onToggleSeason,
+  onOpenDownload,
+  onSelectPro,
+}: FooterCtaProps) {
   const [legalDoc, setLegalDoc] = useState<LegalDocSpec | null>(null);
+  const modalCardRef = useRef<HTMLDivElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+
+  function closeLegal() {
+    setLegalDoc(null);
+    previousFocusRef.current?.focus();
+  }
+
+  useEffect(() => {
+    if (!legalDoc) return;
+    previousFocusRef.current = document.activeElement as HTMLElement | null;
+    const card = modalCardRef.current;
+    if (!card) return;
+
+    const getFocusable = () =>
+      Array.from(
+        card.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )
+      );
+
+    getFocusable()[0]?.focus();
+
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        closeLegal();
+        return;
+      }
+      if (e.key === "Tab") {
+        const list = getFocusable();
+        if (list.length === 0) return;
+        const first = list[0];
+        const last = list[list.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    }
+
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [Boolean(legalDoc)]);
 
   return (
     <footer className="footer">
       <div className="container">
         <div className="footer-top">
           <div>
-            <h2 className="display" style={{ margin: 0, fontSize: 24, lineHeight: 1.25 }}>
+            <h2 className="display" style={{ margin: 0, fontSize: 25, lineHeight: 1.25 }}>
               Stop fixing the same typos by hand.
             </h2>
-            <p style={{ margin: "10px 0 20px", color: "var(--muted)", fontSize: 14 }}>
-              Built in Rust &amp; Tauri 2 by <strong style={{ color: "var(--text)" }}>nips</strong>
-              . Works offline on Windows 11 and macOS 13+.
+            <p style={{ margin: "10px 0 20px", color: "var(--muted)", fontSize: 15, maxWidth: "46ch" }}>
+              Built in Rust and Tauri 2 by{" "}
+              <strong style={{ color: "var(--text)" }}>nips</strong>. Works
+              offline on Windows 11 and macOS 13+.
             </p>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
-              <button type="button" className="btn-white" onClick={onOpenDownload}>
-                Start 14-Day Free Trial
+              <button type="button" className="btn-primary btn-sm" onClick={onOpenDownload}>
+                Start 14-day free trial
               </button>
-              <button type="button" className="btn-ghost" onClick={onSelectPro}>
-                Pro — $10/yr or $25 lifetime
+              <button type="button" className="btn-secondary btn-sm" onClick={onSelectPro}>
+                Pro — $10/yr or $25 once
               </button>
             </div>
           </div>
 
           <div className="footer-col">
-            <h4>Product</h4>
+            <h4>Product and verification</h4>
             <ul>
               <li>
-                <a href="#walkthrough">Autocorrect &amp; Macros</a>
+                <a href="#how-it-works">How it works</a>
               </li>
               <li>
-                <a href="#showcase">Desktop App Tour</a>
+                <a href="#playground">Live browser demo</a>
               </li>
               <li>
-                <a href="#playground">Live Playground</a>
+                <a href="#trust">Offline verification</a>
               </li>
               <li>
-                <a href="#comparison">Replacer vs Alternatives</a>
+                <a
+                  href={`${DOWNLOAD_BASE}/${INSTALLER_FILENAMES.windowsSums}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Windows SHA-256 checksums
+                </a>
               </li>
               <li>
-                <a href="#pricing">Pricing</a>
+                <a
+                  href={`${DOWNLOAD_BASE}/${INSTALLER_FILENAMES.macosSums}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  macOS SHA-256 checksums
+                </a>
               </li>
               <li>
-                <a href="#portal">Account &amp; Vault</a>
+                <a
+                  href="https://github.com/coderzero135-dev/replacer/releases"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Release changelog (v{APP_VERSION})
+                </a>
               </li>
             </ul>
           </div>
 
           <div className="footer-col">
-            <h4>Privacy &amp; Legal</h4>
+            <h4>Privacy and legal</h4>
             <ul>
               <li>
                 <button
@@ -76,7 +155,7 @@ export function FooterCta({ onOpenDownload, onSelectPro }: FooterCtaProps) {
                   }}
                   onClick={() => setLegalDoc(LEGAL_DOCS.privacy)}
                 >
-                  Privacy Policy
+                  Privacy policy
                 </button>
               </li>
               <li>
@@ -91,7 +170,7 @@ export function FooterCta({ onOpenDownload, onSelectPro }: FooterCtaProps) {
                   }}
                   onClick={() => setLegalDoc(LEGAL_DOCS.terms)}
                 >
-                  Software License Terms
+                  Software license terms
                 </button>
               </li>
               <li>
@@ -106,42 +185,55 @@ export function FooterCta({ onOpenDownload, onSelectPro }: FooterCtaProps) {
                   }}
                   onClick={() => setLegalDoc(LEGAL_DOCS.refund)}
                 >
-                  30-Day Refund Policy
+                  30-day refund policy
                 </button>
               </li>
               <li>
-                <a href="#architecture">Offline Architecture</a>
+                <a href="mailto:support@replacer.space">support@replacer.space</a>
               </li>
             </ul>
           </div>
 
           <div className="footer-col">
-            <h4>Support</h4>
-            <ul>
-              <li>
-                <a href="#faq">General &amp; Technical FAQ</a>
-              </li>
-              <li>
-                <a href="mailto:support@replacer.space">support@replacer.space</a>
-              </li>
-              <li>
-                <a href="#pricing">Windows NSIS / MSI</a>
-              </li>
-              <li>
-                <a href="#pricing">macOS Universal DMG</a>
-              </li>
-              <li>
-                <span className="mono" style={{ color: "var(--accent)", fontSize: 12 }}>
-                  Pause: Ctrl+Alt+A
-                </span>
-              </li>
-            </ul>
+            <h4>Appearance</h4>
+            <div style={{ display: "grid", gap: 10 }}>
+              {onThemeChange && (
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }} role="group" aria-label="Color theme">
+                  {(["system", "light", "dark"] as ThemePreference[]).map((opt) => (
+                    <button
+                      key={opt}
+                      type="button"
+                      className="pg-chip-btn"
+                      aria-pressed={theme === opt}
+                      onClick={() => onThemeChange(opt)}
+                    >
+                      {opt === "system" ? "System" : opt === "light" ? "Light" : "Dark"}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {onToggleSeason && (
+                <div>
+                  <button
+                    type="button"
+                    className="pg-chip-btn"
+                    aria-pressed={season === "christmas"}
+                    onClick={onToggleSeason}
+                  >
+                    Winter snow: {season === "christmas" ? "On" : "Off"}
+                  </button>
+                </div>
+              )}
+              <span className="mono" style={{ fontSize: 12.5, color: "var(--muted)" }}>
+                Pause shortcut: Ctrl+Alt+A
+              </span>
+            </div>
           </div>
         </div>
 
         <div className="footer-bottom">
           <span>© 2026 nips · Replacer (replacer.space)</span>
-          <span>Windows 11 &amp; macOS 13+ · Offline desktop utility</span>
+          <span>Windows 11 and macOS 13+ · Offline desktop utility</span>
         </div>
       </div>
 
@@ -152,17 +244,18 @@ export function FooterCta({ onOpenDownload, onSelectPro }: FooterCtaProps) {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            onClick={() => setLegalDoc(null)}
+            onClick={closeLegal}
           >
             <motion.div
+              ref={modalCardRef}
               className="modal-card"
               role="dialog"
               aria-modal="true"
               aria-label={legalDoc.title}
-              initial={{ opacity: 0, scale: 0.96, y: 10 }}
+              initial={{ opacity: 0, scale: 0.98, y: 6 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.96, y: 8 }}
-              transition={{ duration: 0.22, ease: [0.32, 0.72, 0, 1] }}
+              exit={{ opacity: 0, scale: 0.98, y: 4 }}
+              transition={{ duration: 0.18 }}
               onClick={(e) => e.stopPropagation()}
             >
               <div
@@ -173,22 +266,24 @@ export function FooterCta({ onOpenDownload, onSelectPro }: FooterCtaProps) {
                   gap: 10,
                 }}
               >
-                <span className="hud-tag">{legalDoc.tag}</span>
+                <span className="badge-tag">{legalDoc.tag}</span>
                 <button
                   type="button"
                   className="pg-chip-btn"
-                  onClick={() => setLegalDoc(null)}
+                  onClick={closeLegal}
                 >
                   Close
                 </button>
               </div>
-              <h3 className="display" style={{ margin: "14px 0 12px", fontSize: 18 }}>
+              <h3 className="display" style={{ margin: "14px 0 12px", fontSize: 20 }}>
                 {legalDoc.title}
               </h3>
               <ul className="price-features">
                 {legalDoc.points.map((pt) => (
                   <li key={pt}>
-                    <span className="price-check">+</span>
+                    <span className="price-check" aria-hidden="true">
+                      +
+                    </span>
                     <span>{pt}</span>
                   </li>
                 ))}

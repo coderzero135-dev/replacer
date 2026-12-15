@@ -42,6 +42,7 @@ export function PortalSection() {
   const [emailInput, setEmailInput] = useState("");
   const [passwordInput, setPasswordInput] = useState("");
   const [keyInput, setKeyInput] = useState("");
+  const [showLicenseKey, setShowLicenseKey] = useState(false);
   const [deviceLabel, setDeviceLabel] = useState("");
   const [attachKeyInput, setAttachKeyInput] = useState("");
   const [statusMsg, setStatusMsg] = useState("");
@@ -59,7 +60,7 @@ export function PortalSection() {
           }
         }
       } catch {
-        // Ignore offline/local static preview errors
+        // Ignore offline static preview errors
       } finally {
         if (active) setLoading(false);
       }
@@ -83,7 +84,7 @@ export function PortalSection() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setErrorMsg(data?.error ?? "Request failed.");
+        setErrorMsg(data?.error ?? "Request could not be completed.");
         return null;
       }
       if ("account" in data) {
@@ -100,51 +101,38 @@ export function PortalSection() {
 
   async function handleEmailSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const data = await postPortal({
-      action: isRegister ? "register" : "login",
-      email: emailInput,
-      password: passwordInput,
-    });
-    if (data?.authenticated) {
-      setPasswordInput("");
+    const action = isRegister ? "register" : "login";
+    const data = await postPortal({ action, email: emailInput, password: passwordInput });
+    if (data?.ok) {
       setStatusMsg(isRegister ? "Account created and signed in." : "Signed in to your vault.");
+      setPasswordInput("");
     }
   }
 
   async function handleKeyLogin(e: React.FormEvent) {
     e.preventDefault();
-    const data = await postPortal({
-      action: "login_with_key",
-      licenseKey: keyInput,
-    });
-    if (data?.authenticated) {
+    const data = await postPortal({ action: "login_with_key", licenseKey: keyInput });
+    if (data?.ok) {
+      setStatusMsg("License verified and portal opened.");
       setKeyInput("");
-      setStatusMsg("Verified RPL1 key offline signature and opened your account.");
     }
   }
 
   async function handleAttachKey(e: React.FormEvent) {
     e.preventDefault();
-    if (!attachKeyInput.trim()) return;
-    const data = await postPortal({
-      action: "attach_key",
-      licenseKey: attachKeyInput,
-    });
+    const data = await postPortal({ action: "attach_key", licenseKey: attachKeyInput });
     if (data?.ok) {
+      setStatusMsg("Offline RPL1 key saved to your account.");
       setAttachKeyInput("");
-      setStatusMsg("License attached cleanly to your account.");
     }
   }
 
-  async function handleBackupUpload(file: File | undefined) {
+  async function handleBackupUpload(file?: File) {
     if (!file) return;
     const text = await file.text();
-    const data = await postPortal({
-      action: "save_backup",
-      backupJson: text,
-    });
+    const data = await postPortal({ action: "save_backup", backupJson: text });
     if (data?.ok) {
-      setStatusMsg(`Saved cloud backup (${file.name}) safely to private vault.`);
+      setStatusMsg(`Saved backup (${file.name}) to your web vault.`);
     }
   }
 
@@ -160,7 +148,7 @@ export function PortalSection() {
     a.download = `replacer-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    setStatusMsg("Downloaded your backup JSON. Import it in Replacer -> Backup and import.");
+    setStatusMsg("Downloaded backup JSON. Import it in Replacer under Backup and import.");
   }
 
   async function handleAddDevice(e: React.FormEvent) {
@@ -168,7 +156,7 @@ export function PortalSection() {
     const data = await postPortal({ action: "register_device", label: deviceLabel });
     if (data?.ok) {
       setDeviceLabel("");
-      setStatusMsg("Device registered to your seat list.");
+      setStatusMsg("Computer added to your seat list.");
     }
   }
 
@@ -179,6 +167,7 @@ export function PortalSection() {
   async function handleLogout() {
     await postPortal({ action: "logout" });
     setAccount(null);
+    setShowLicenseKey(false);
     setStatusMsg("Signed out.");
   }
 
@@ -190,64 +179,89 @@ export function PortalSection() {
       : "Pro Lifetime"
     : "14-day Free Trial";
 
+  const maskedKey = account?.licenseKey
+    ? `RPL1.••••••••••••.${account.licenseKey.slice(-10)}`
+    : "";
+
   return (
     <section id="portal" className="section">
       <div className="container">
         <div className="section-head">
           <div>
-            <div className="eyebrow">Account &amp; Config Vault</div>
+            <div className="eyebrow">Account and config vault</div>
             <h2 className="section-title">
-              Track your subscription &amp; configs without giving the app network access.
+              Optional website portal, separate from the desktop app
             </h2>
           </div>
-          {account && (
-            <button type="button" className="btn-ghost" onClick={() => void handleLogout()}>
+          {account ? (
+            <button
+              type="button"
+              className="btn-secondary btn-sm"
+              onClick={() => void handleLogout()}
+            >
               Sign out ({account.email})
             </button>
+          ) : (
+            <p className="section-sub">
+              The cloud vault is an optional browser tool separate from the
+              desktop app, used to view keys, track seats, and store JSON backups.
+            </p>
           )}
         </div>
 
         {loading ? (
-          <div className="surface-card" style={{ padding: 28, color: "var(--muted)" }}>
+          <div className="surface-card portal-card" role="status" aria-live="polite" style={{ color: "var(--muted)" }}>
             Checking portal session…
           </div>
         ) : !account ? (
           <div className="portal-auth-wrap">
             <div className="surface-card portal-card">
-              <div className="faq-tabs" role="tablist" aria-label="Sign in method" style={{ marginBottom: 18 }}>
+              <div
+                style={{ display: "flex", gap: 8, marginBottom: 18, flexWrap: "wrap" }}
+                role="tablist"
+                aria-label="Sign in method"
+              >
                 <button
                   type="button"
                   role="tab"
                   aria-selected={authTab === "email"}
-                  className="faq-tab-btn"
+                  className="pg-chip-btn"
                   aria-pressed={authTab === "email"}
                   onClick={() => {
                     setAuthTab("email");
                     setErrorMsg("");
                   }}
                 >
-                  Email &amp; Password
+                  Email and password
                 </button>
                 <button
                   type="button"
                   role="tab"
                   aria-selected={authTab === "key"}
-                  className="faq-tab-btn"
+                  className="pg-chip-btn"
                   aria-pressed={authTab === "key"}
                   onClick={() => {
                     setAuthTab("key");
                     setErrorMsg("");
                   }}
                 >
-                  RPL1 License Key
+                  RPL1 license key
                 </button>
               </div>
 
               {authTab === "email" ? (
                 <form onSubmit={handleEmailSubmit} className="portal-form">
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-                    <h3 className="display" style={{ margin: 0, fontSize: 19 }}>
-                      {isRegister ? "Create your Replacer vault" : "Sign in to your vault"}
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      gap: 8,
+                      flexWrap: "wrap",
+                    }}
+                  >
+                    <h3 className="display" style={{ margin: 0, fontSize: 20 }}>
+                      {isRegister ? "Create a portal vault" : "Sign in to your vault"}
                     </h3>
                     <button
                       type="button"
@@ -257,12 +271,12 @@ export function PortalSection() {
                         setErrorMsg("");
                       }}
                     >
-                      {isRegister ? "Have an account? Sign in" : "New user? Create account"}
+                      {isRegister ? "Existing account" : "Create account"}
                     </button>
                   </div>
 
                   <label className="portal-field">
-                    <span className="mono portal-label">EMAIL</span>
+                    <span className="portal-label">Email</span>
                     <input
                       type="email"
                       required
@@ -274,33 +288,34 @@ export function PortalSection() {
                   </label>
 
                   <label className="portal-field">
-                    <span className="mono portal-label">PASSWORD (MIN 8 CHARS)</span>
+                    <span className="portal-label">Password (minimum 8 characters)</span>
                     <input
                       type="password"
                       required
                       minLength={8}
-                      placeholder="••••••••"
+                      placeholder="Enter password"
                       className="portal-input"
                       value={passwordInput}
                       onChange={(e) => setPasswordInput(e.target.value)}
                     />
                   </label>
 
-                  <button type="submit" className="btn-white" disabled={busy}>
-                    {busy ? "Working…" : isRegister ? "Create Account" : "Sign in"}
+                  <button type="submit" className="btn-primary btn-sm" disabled={busy}>
+                    {busy ? "Working…" : isRegister ? "Create account" : "Sign in"}
                   </button>
                 </form>
               ) : (
                 <form onSubmit={handleKeyLogin} className="portal-form">
-                  <h3 className="display" style={{ margin: 0, fontSize: 19 }}>
-                    Instant Pro sign-in with your RPL1 key
+                  <h3 className="display" style={{ margin: 0, fontSize: 20 }}>
+                    Sign in with your offline RPL1 key
                   </h3>
-                  <p style={{ margin: 0, fontSize: 13.5, color: "var(--muted)" }}>
-                    Paste your Ed25519 key (starts with <code>RPL1.</code>) to open your license
-                    seats and encrypted cloud backup slot immediately.
+                  <p style={{ margin: 0, fontSize: 14.5, color: "var(--muted)" }}>
+                    Paste your Ed25519 license key (starts with{" "}
+                    <code className="mono">RPL1.</code>) to inspect seats and saved
+                    backups.
                   </p>
                   <label className="portal-field">
-                    <span className="mono portal-label">OFFLINE LICENSE KEY</span>
+                    <span className="portal-label">Offline license key</span>
                     <input
                       type="text"
                       required
@@ -310,78 +325,119 @@ export function PortalSection() {
                       onChange={(e) => setKeyInput(e.target.value)}
                     />
                   </label>
-                  <button type="submit" className="btn-white" disabled={busy}>
-                    {busy ? "Verifying…" : "Verify & Sign in"}
+                  <button type="submit" className="btn-primary btn-sm" disabled={busy}>
+                    {busy ? "Verifying…" : "Verify and sign in"}
                   </button>
                 </form>
               )}
 
-              {errorMsg && <div className="portal-alert is-error">{errorMsg}</div>}
-              {statusMsg && <div className="portal-alert">{statusMsg}</div>}
+              {errorMsg && (
+                <div className="portal-alert is-error" role="alert" style={{ marginTop: 14 }}>
+                  {errorMsg}
+                </div>
+              )}
+              {statusMsg && (
+                <div className="portal-alert" role="status" style={{ marginTop: 14 }}>
+                  {statusMsg}
+                </div>
+              )}
             </div>
 
             <div className="surface-card portal-card">
-              <span className="hud-tag">ZERO-NETWORK DESKTOP GUARANTEE</span>
-              <h3 className="display" style={{ margin: "12px 0 8px", fontSize: 19 }}>
-                Why sign in on replacer.space instead of inside the app?
+              <span className="badge-tag">How the portal connects</span>
+              <h3 className="display" style={{ margin: "14px 0 10px", fontSize: 20 }}>
+                Why sign in on the web instead of inside the app
               </h3>
-              <ul className="price-features" style={{ marginTop: 12 }}>
+              <ul className="price-features" style={{ marginTop: 10 }}>
                 <li>
-                  <span className="price-check">+</span>
-                  <span>Replacer.exe stays 100% offline — zero HTTP crates, zero telemetry</span>
+                  <span className="price-check" aria-hidden="true">
+                    +
+                  </span>
+                  <span>Replacer stays completely offline with zero network code</span>
                 </li>
                 <li>
-                  <span className="price-check">+</span>
-                  <span>One-click replacer:// activation straight from this dashboard</span>
+                  <span className="price-check" aria-hidden="true">
+                    +
+                  </span>
+                  <span>
+                    Send your key locally over{" "}
+                    <code className="mono">replacer://activate</code>
+                  </span>
                 </li>
                 <li>
-                  <span className="price-check">+</span>
-                  <span>Store your macros, Word Guard, and App Rules JSON in a private vault</span>
+                  <span className="price-check" aria-hidden="true">
+                    +
+                  </span>
+                  <span>Store exported JSON backups when switching computers</span>
                 </li>
                 <li>
-                  <span className="price-check">+</span>
-                  <span>Track which 3 computers are using your Pro Yearly or Lifetime key</span>
+                  <span className="price-check" aria-hidden="true">
+                    +
+                  </span>
+                  <span>Track up to 3 computers linked to your license</span>
                 </li>
               </ul>
             </div>
           </div>
         ) : (
           <div style={{ display: "grid", gap: 16 }}>
-            {errorMsg && <div className="portal-alert is-error">{errorMsg}</div>}
-            {statusMsg && <div className="portal-alert">{statusMsg}</div>}
+            {errorMsg && (
+              <div className="portal-alert is-error" role="alert">
+                {errorMsg}
+              </div>
+            )}
+            {statusMsg && (
+              <div className="portal-alert" role="status" aria-live="polite">
+                {statusMsg}
+              </div>
+            )}
 
             <div className="portal-grid">
               <article className="surface-card portal-card">
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-                  <span className="hud-tag">SUBSCRIPTION</span>
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    gap: 8,
+                    flexWrap: "wrap",
+                  }}
+                >
+                  <span className="badge-tag">Subscription</span>
                   <span className="kbd-chip tnum">
                     {account.devices.length} / {account.licensePayload?.seats ?? 1} seats
                   </span>
                 </div>
-                <h3 className="display" style={{ margin: "12px 0 4px", fontSize: 19 }}>
+                <h3 className="display" style={{ margin: "12px 0 4px", fontSize: 20 }}>
                   {planLabel}
                 </h3>
-                <p style={{ margin: "0 0 14px", fontSize: 13.5, color: "var(--muted)" }}>
+                <p style={{ margin: "0 0 14px", fontSize: 14, color: "var(--muted)" }}>
                   Account: {account.email}
                 </p>
 
                 {account.licenseKey ? (
                   <div style={{ display: "grid", gap: 10 }}>
-                    <div className="hero-card-code" style={{ wordBreak: "break-all" }}>
-                      {account.licenseKey.slice(0, 26)}…{account.licenseKey.slice(-10)}
+                    <div className="code-block">
+                      {showLicenseKey ? account.licenseKey : maskedKey}
                     </div>
                     <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
                       <a
-                        className="btn-white"
-                        style={{ height: 38, fontSize: 13 }}
+                        className="btn-primary btn-sm"
                         href={`replacer://activate?key=${encodeURIComponent(account.licenseKey)}`}
                       >
                         Activate in Replacer
                       </a>
                       <button
                         type="button"
-                        className="btn-ghost"
-                        style={{ height: 38, fontSize: 13 }}
+                        className="btn-secondary btn-sm"
+                        aria-pressed={showLicenseKey}
+                        onClick={() => setShowLicenseKey((s) => !s)}
+                      >
+                        {showLicenseKey ? "Hide key" : "Reveal key"}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-secondary btn-sm"
                         onClick={() => {
                           void navigator.clipboard?.writeText(account.licenseKey ?? "");
                           setStatusMsg("Copied RPL1 license key to clipboard.");
@@ -393,19 +449,22 @@ export function PortalSection() {
                   </div>
                 ) : (
                   <form onSubmit={handleAttachKey} style={{ display: "grid", gap: 10 }}>
-                    <input
-                      type="text"
-                      placeholder="Paste existing RPL1.... key"
-                      className="portal-input mono"
-                      value={attachKeyInput}
-                      onChange={(e) => setAttachKeyInput(e.target.value)}
-                    />
+                    <label className="portal-field">
+                      <span className="portal-label">Existing RPL1 key</span>
+                      <input
+                        type="text"
+                        placeholder="Paste RPL1.... key"
+                        className="portal-input mono"
+                        value={attachKeyInput}
+                        onChange={(e) => setAttachKeyInput(e.target.value)}
+                      />
+                    </label>
                     <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                      <button type="submit" className="btn-white" style={{ height: 38, fontSize: 13 }} disabled={busy}>
-                        Attach License Key
+                      <button type="submit" className="btn-primary btn-sm" disabled={busy}>
+                        Attach license key
                       </button>
-                      <a href="#pricing" className="btn-ghost" style={{ height: 38, fontSize: 13 }}>
-                        Upgrade — $10/yr or $25
+                      <a href="#pricing" className="btn-secondary btn-sm">
+                        View plans ($10/yr or $25)
                       </a>
                     </div>
                   </form>
@@ -413,38 +472,41 @@ export function PortalSection() {
               </article>
 
               <article className="surface-card portal-card">
-                <span className="hud-tag">CLOUD CONFIG VAULT</span>
-                <h3 className="display" style={{ margin: "12px 0 4px", fontSize: 19 }}>
-                  Macros, Word Guard &amp; Settings
+                <span className="badge-tag">Config backup</span>
+                <h3 className="display" style={{ margin: "12px 0 4px", fontSize: 20 }}>
+                  Macros, Word Guard, and Rules
                 </h3>
                 {account.backupMeta ? (
-                  <p style={{ margin: "0 0 14px", fontSize: 13.5, color: "var(--muted)" }} className="tnum">
-                    Last synced {account.backupMeta.updatedAt.slice(0, 10)} ·{" "}
-                    {account.backupMeta.macroCount} macros · {account.backupMeta.wordGuardCount} guarded words ·{" "}
+                  <p
+                    style={{ margin: "0 0 14px", fontSize: 14, color: "var(--muted)" }}
+                    className="tnum"
+                  >
+                    Last saved {account.backupMeta.updatedAt.slice(0, 10)} ·{" "}
+                    {account.backupMeta.macroCount} macros ·{" "}
+                    {account.backupMeta.wordGuardCount} guarded words ·{" "}
                     {account.backupMeta.appRuleCount} app rules
                   </p>
                 ) : (
-                  <p style={{ margin: "0 0 14px", fontSize: 13.5, color: "var(--muted)" }}>
-                    Export JSON from Replacer &rarr; Backup and import, then store it here to move
-                    setups between Windows and macOS anytime.
+                  <p style={{ margin: "0 0 14px", fontSize: 14.5, color: "var(--muted)" }}>
+                    No backup uploaded yet. Export JSON from Replacer under Backup
+                    and import, then save it here for moving between machines.
                   </p>
                 )}
 
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                  <label className="btn-white" style={{ height: 38, fontSize: 13, cursor: "pointer" }}>
-                    Upload Backup JSON
+                  <label className="btn-primary btn-sm" style={{ cursor: "pointer" }}>
+                    Upload backup JSON
                     <input
                       type="file"
                       accept=".json,application/json"
-                      style={{ display: "none" }}
+                      className="sr-only"
                       onChange={(e) => void handleBackupUpload(e.target.files?.[0])}
                     />
                   </label>
                   {account.backupMeta && (
                     <button
                       type="button"
-                      className="btn-ghost"
-                      style={{ height: 38, fontSize: 13 }}
+                      className="btn-secondary btn-sm"
                       onClick={() => void handleBackupDownload()}
                     >
                       Download JSON
@@ -454,21 +516,22 @@ export function PortalSection() {
               </article>
 
               <article className="surface-card portal-card">
-                <span className="hud-tag">DEVICES</span>
-                <h3 className="display" style={{ margin: "12px 0 8px", fontSize: 19 }}>
-                  Registered Computers
+                <span className="badge-tag">Registered seats</span>
+                <h3 className="display" style={{ margin: "12px 0 8px", fontSize: 20 }}>
+                  Computers
                 </h3>
                 <ul className="portal-device-list">
                   {account.devices.length === 0 ? (
-                    <li style={{ color: "var(--muted)", fontSize: 13 }}>
-                      No computers tagged yet. Add labels below to track your installs.
+                    <li style={{ color: "var(--muted)", fontSize: 14 }}>
+                      No computers tagged yet. Add a label below to keep track of
+                      your installs.
                     </li>
                   ) : (
                     account.devices.map((dev) => (
                       <li key={dev.id} className="portal-device-row">
                         <div>
-                          <div style={{ fontSize: 13.5, fontWeight: 500 }}>{dev.label}</div>
-                          <div className="mono" style={{ fontSize: 11, color: "var(--muted)" }}>
+                          <div style={{ fontSize: 14.5, fontWeight: 500 }}>{dev.label}</div>
+                          <div className="mono" style={{ fontSize: 12, color: "var(--muted)" }}>
                             Added {dev.activatedAt}
                           </div>
                         </div>
@@ -484,15 +547,27 @@ export function PortalSection() {
                   )}
                 </ul>
 
-                <form onSubmit={handleAddDevice} style={{ display: "flex", gap: 8, marginTop: 12 }}>
+                <form
+                  onSubmit={handleAddDevice}
+                  style={{ display: "flex", gap: 8, marginTop: 14 }}
+                >
+                  <label htmlFor="portal-device-label" className="sr-only">
+                    Computer label
+                  </label>
                   <input
+                    id="portal-device-label"
                     type="text"
                     placeholder="e.g. Main Windows PC"
                     className="portal-input"
                     value={deviceLabel}
                     onChange={(e) => setDeviceLabel(e.target.value)}
                   />
-                  <button type="submit" className="btn-ghost" style={{ height: 40, flexShrink: 0 }} disabled={busy}>
+                  <button
+                    type="submit"
+                    className="btn-secondary btn-sm"
+                    style={{ height: 44, flexShrink: 0 }}
+                    disabled={busy}
+                  >
                     Add
                   </button>
                 </form>

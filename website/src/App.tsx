@@ -11,7 +11,7 @@ import { PortalSection } from "./components/PortalSection";
 import { PricingSection } from "./components/PricingSection";
 import { SeasonalAtmosphere } from "./components/SeasonalAtmosphere";
 import { WorkflowGrid } from "./components/WorkflowGrid";
-import { APP_VERSION, SitePalette } from "./data/siteData";
+import { APP_VERSION } from "./data/siteData";
 import {
   resolveInitialSeason,
   resolveInitialTheme,
@@ -22,7 +22,6 @@ import {
 } from "./data/seasonalTheme";
 
 export function App() {
-  const [palette, setPalette] = useState<SitePalette>("emerald");
   const [theme, setTheme] = useState<ThemePreference>(() => resolveInitialTheme());
   const [season, setSeason] = useState<SeasonMode>(() => resolveInitialSeason());
   const [modalAction, setModalAction] = useState<"download" | "pro" | null>(null);
@@ -76,8 +75,8 @@ export function App() {
             onSelectPro={() => setModalAction("pro")}
           />
           <HowItWorksStrip />
-          <AppShowcase palette={palette} onPaletteChange={setPalette} />
-          <LivePlayground palette={palette} onPaletteChange={setPalette} />
+          <AppShowcase />
+          <LivePlayground />
           <WorkflowGrid />
           <PricingSection
             externalAction={modalAction}
