@@ -312,14 +312,11 @@ fn run_cg_event_tap_loop(
     tap.enable();
 
     if let Ok(mut slot) = run_loop_slot.lock() {
-        *slot = Some(current_loop);
+        *slot = Some(current_loop.clone());
     }
 
     let _ = init_tx.send(Ok(()));
     CFRunLoop::run_current();
-    extern "C" {
-        fn CGEventTapEnable(tap: CFMachPortRef, enable: bool);
-    }
     unsafe {
         CGEventTapEnable(tap.mach_port().as_concrete_TypeRef(), false);
         current_loop.remove_source(&loop_source, kCFRunLoopCommonModes);
