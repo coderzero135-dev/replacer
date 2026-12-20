@@ -66,9 +66,19 @@ impl Storage {
         if let Some(parent) = path_ref.parent() {
             if !parent.as_os_str().is_empty() {
                 std::fs::create_dir_all(parent)?;
+                #[cfg(unix)]
+                {
+                    use std::os::unix::fs::PermissionsExt;
+                    let _ = std::fs::set_permissions(parent, std::fs::Permissions::from_mode(0o700));
+                }
             }
         }
         let mut conn = Connection::open(path_ref)?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = std::fs::set_permissions(path_ref, std::fs::Permissions::from_mode(0o600));
+        }
         configure_connection(&conn)?;
         let schema_version = apply_migrations(&mut conn, now_unix_secs())?;
         let display_path: PathBuf = path_ref.to_path_buf();

@@ -301,11 +301,13 @@ export function PricingSection({
               </a>
             </div>
             <p style={{ margin: 0, fontSize: 14, color: "var(--muted)" }}>
-              SmartScreen / Gatekeeper note: builds without a paid EV certificate may show a one-time
-              OS warning. On Windows, choose{" "}
-              <strong style={{ color: "var(--text)" }}>More info &rarr; Run anyway</strong>; on
-              macOS, check{" "}
-              <strong style={{ color: "var(--text)" }}>Privacy &amp; Security &rarr; Open Anyway</strong>.
+              Download verification: always compare your installer&rsquo;s SHA-256 hash with the
+              published checksum file above before running it. If Windows Defender SmartScreen or
+              macOS Gatekeeper blocks or warns on a release, do not bypass the warning — email{" "}
+              <a href="mailto:support@replacer.space" style={{ color: "var(--accent)", textDecoration: "underline" }}>
+                support@replacer.space
+              </a>{" "}
+              with the file version and hash so we can investigate.
             </p>
             <div className="code-block">
               <div># Windows PowerShell checksum verification</div>
@@ -404,8 +406,8 @@ export function PricingSection({
                 )}
                 <div style={{ marginTop: 6, fontSize: 12.5, color: "var(--muted)" }}>
                   {osTab === "windows"
-                    ? "Includes WebView2 bootstrapper. SmartScreen: More info \u2192 Run anyway. "
-                    : "Drag to Applications. First open: Privacy & Security \u2192 Open Anyway. "}
+                    ? "Includes WebView2 bootstrapper. Verify checksum before running. "
+                    : "Drag to Applications. Verify checksum before opening. "}
                   <a
                     href={`${DOWNLOAD_BASE}/${activeChecksum}`}
                     target="_blank"

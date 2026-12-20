@@ -5,6 +5,77 @@ import { PageIcon } from "../components/Icons";
 import { SettingsRow, SettingsSection } from "../components/SettingsGroup";
 import { Switch } from "../components/Switch";
 
+const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
+
+interface ImportPreview {
+  valid: boolean;
+  error?: string;
+  macros: number;
+  words: number;
+  appRules: number;
+  duplicateTriggers: string[];
+  hasSettings: boolean;
+}
+
+function previewJsonBackup(raw: string): ImportPreview | null {
+  if (!raw.trim()) return null;
+  if (raw.length > MAX_IMPORT_BYTES) {
+    return {
+      valid: false,
+      error: "File exceeds the 5 MiB import safety limit.",
+      macros: 0,
+      words: 0,
+      appRules: 0,
+      duplicateTriggers: [],
+      hasSettings: false,
+    };
+  }
+  try {
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    if (!parsed || typeof parsed !== "object" || parsed.format_version !== 1) {
+      return {
+        valid: false,
+        error: "Unsupported or missing format_version (expected 1).",
+        macros: 0,
+        words: 0,
+        appRules: 0,
+        duplicateTriggers: [],
+        hasSettings: false,
+      };
+    }
+    const macros = Array.isArray(parsed.macros) ? parsed.macros : [];
+    const words = Array.isArray(parsed.words) ? parsed.words : [];
+    const appRules = Array.isArray(parsed.app_rules) ? parsed.app_rules : [];
+    const seen = new Set<string>();
+    const dupes = new Set<string>();
+    for (const item of macros) {
+      if (item && typeof item === "object" && typeof (item as { trigger?: unknown }).trigger === "string") {
+        const t = (item as { trigger: string }).trigger.trim();
+        if (t && seen.has(t)) dupes.add(t);
+        if (t) seen.add(t);
+      }
+    }
+    return {
+      valid: true,
+      macros: macros.length,
+      words: words.length,
+      appRules: appRules.length,
+      duplicateTriggers: Array.from(dupes).slice(0, 10),
+      hasSettings: Boolean(parsed.settings && typeof parsed.settings === "object"),
+    };
+  } catch {
+    return {
+      valid: false,
+      error: "Invalid JSON syntax.",
+      macros: 0,
+      words: 0,
+      appRules: 0,
+      duplicateTriggers: [],
+      hasSettings: false,
+    };
+  }
+}
+
 export function BackupImportPage() {
   const exportBackupJson = useReplacerStore((s) => s.exportBackupJson);
   const importBackupJson = useReplacerStore((s) => s.importBackupJson);
@@ -18,6 +89,7 @@ export function BackupImportPage() {
   const [replaceExisting, setReplaceExisting] = useState(false);
   const [espansoYamlText, setEspansoYamlText] = useState("");
   const [lastReport, setLastReport] = useState<ImportReport | null>(null);
+  const jsonPreview = previewJsonBackup(importJsonText);
 
   async function handleExport() {
     const json = await exportBackupJson();
@@ -72,6 +144,10 @@ export function BackupImportPage() {
 
   function loadFileText(file: File | undefined, onText: (text: string) => void) {
     if (!file) return;
+    if (file.size > MAX_IMPORT_BYTES) {
+      pushToast({ message: "Selected file exceeds the 5 MiB import safety limit." });
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === "string") onText(reader.result);
@@ -146,9 +222,36 @@ export function BackupImportPage() {
             value={importJsonText}
             onChange={(e) => setImportJsonText(e.target.value)}
           />
+          {jsonPreview && (
+            <div
+              className="warn-banner"
+              role={jsonPreview.valid ? "status" : "alert"}
+              style={{ marginTop: 4 }}
+            >
+              {jsonPreview.valid ? (
+                <>
+                  Preview ({replaceExisting ? "will replace existing data" : "will merge with existing data"}):{" "}
+                  <strong className="tnum">{jsonPreview.macros}</strong> macros ·{" "}
+                  <strong className="tnum">{jsonPreview.words}</strong> Word Guard words ·{" "}
+                  <strong className="tnum">{jsonPreview.appRules}</strong> App Rules
+                  {jsonPreview.hasSettings ? " · Settings included" : ""}
+                  {jsonPreview.duplicateTriggers.length > 0
+                    ? ` · Duplicate triggers in file (first kept, extras skipped): ${jsonPreview.duplicateTriggers.join(", ")}`
+                    : ""}
+                </>
+              ) : (
+                <>{jsonPreview.error}</>
+              )}
+            </div>
+          )}
           <div>
-            <button type="button" className="btn" onClick={() => void handleImportJson()}>
-              Import JSON backup
+            <button
+              type="button"
+              className="btn"
+              disabled={!importJsonText.trim() || Boolean(jsonPreview && !jsonPreview.valid)}
+              onClick={() => void handleImportJson()}
+            >
+              {replaceExisting ? "Replace data and import JSON" : "Import JSON backup"}
             </button>
           </div>
         </div>

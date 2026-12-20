@@ -1,9 +1,34 @@
+use std::collections::HashSet;
+
 use replacer_engine::macros::ExpandOn;
 use serde::Deserialize;
 
 use crate::error::StorageError;
-use crate::models::{BackupBundle, ImportReport, UpsertMacroInput};
+use crate::models::{AppSettings, BackupBundle, ImportReport, UpsertMacroInput};
 use crate::{now_unix_secs, Storage};
+
+/// Hard maximum size for imported JSON backup or Espanso YAML files (5 MiB).
+pub const MAX_IMPORT_BYTES: usize = 5 * 1024 * 1024;
+/// Highest supported Replacer backup JSON schema version.
+pub const MAX_BACKUP_FORMAT_VERSION: u32 = 1;
+/// Hard cap on macro entries accepted in a single import.
+pub const MAX_MACROS_PER_IMPORT: usize = 10_000;
+/// Hard cap on Word Guard entries accepted in a single import.
+pub const MAX_WORDS_PER_IMPORT: usize = 50_000;
+/// Hard cap on App Rule entries accepted in a single import.
+pub const MAX_APP_RULES_PER_IMPORT: usize = 5_000;
+/// Maximum character length of a macro trigger.
+pub const MAX_TRIGGER_LEN: usize = 128;
+/// Maximum character length of a macro expansion body.
+pub const MAX_BODY_LEN: usize = 16_384;
+/// Maximum character length of a macro group name.
+pub const MAX_GROUP_LEN: usize = 64;
+/// Maximum character length of a Word Guard entry.
+pub const MAX_WORD_LEN: usize = 128;
+/// Maximum character length of an App Rule identifier.
+pub const MAX_APP_ID_LEN: usize = 256;
+/// Maximum number of per-entry error/warning notes retained in a report.
+const MAX_REPORT_NOTES: usize = 50;
 
 #[derive(Debug, Deserialize)]
 #[serde(untagged)]
@@ -44,14 +69,60 @@ pub fn export_backup_json(storage: &Storage) -> Result<String, StorageError> {
 }
 
 /// Restores or merges a Replacer JSON backup inside a single SQLite transaction.
+/// Validates file size, schema version, entry counts, field lengths, control characters,
+/// duplicate triggers within the file, and numeric settings bounds.
 pub fn import_backup_json(
     storage: &mut Storage,
     json_str: &str,
     replace_existing: bool,
 ) -> Result<ImportReport, StorageError> {
-    let bundle: BackupBundle = serde_json::from_str(json_str)?;
+    if json_str.len() > MAX_IMPORT_BYTES {
+        return Err(StorageError::InvalidInput(format!(
+            "backup file exceeds maximum allowed size of {} bytes",
+            MAX_IMPORT_BYTES
+        )));
+    }
+    if json_str.contains('\0') {
+        return Err(StorageError::InvalidInput(
+            "backup file contains invalid NUL bytes".to_string(),
+        ));
+    }
+
+    let mut bundle: BackupBundle = serde_json::from_str(json_str)?;
+
+    if bundle.format_version == 0 || bundle.format_version > MAX_BACKUP_FORMAT_VERSION {
+        return Err(StorageError::InvalidInput(format!(
+            "unsupported backup format_version {} (supported: 1..={})",
+            bundle.format_version, MAX_BACKUP_FORMAT_VERSION
+        )));
+    }
+    if bundle.macros.len() > MAX_MACROS_PER_IMPORT {
+        return Err(StorageError::InvalidInput(format!(
+            "backup contains {} macros (max {})",
+            bundle.macros.len(),
+            MAX_MACROS_PER_IMPORT
+        )));
+    }
+    if bundle.words.len() > MAX_WORDS_PER_IMPORT {
+        return Err(StorageError::InvalidInput(format!(
+            "backup contains {} words (max {})",
+            bundle.words.len(),
+            MAX_WORDS_PER_IMPORT
+        )));
+    }
+    if bundle.app_rules.len() > MAX_APP_RULES_PER_IMPORT {
+        return Err(StorageError::InvalidInput(format!(
+            "backup contains {} app rules (max {})",
+            bundle.app_rules.len(),
+            MAX_APP_RULES_PER_IMPORT
+        )));
+    }
+
+    sanitize_imported_settings(&mut bundle.settings);
+
     let now = now_unix_secs();
     let mut report = ImportReport::default();
+    let mut seen_triggers: HashSet<String> = HashSet::new();
 
     let tx = storage.conn_mut().transaction()?;
 
@@ -68,17 +139,27 @@ pub fn import_backup_json(
         rusqlite::params![settings_json],
     )?;
 
-    for m in bundle.macros {
+    for (idx, m) in bundle.macros.into_iter().enumerate() {
         let trigger = m.trigger.trim().to_string();
-        if trigger.is_empty() {
+        if let Err(reason) = validate_macro_fields(&trigger, &m.body, &m.group) {
             report.skipped += 1;
+            push_note(&mut report.errors, format!("macro #{idx}: {reason}"));
             continue;
         }
+        if !seen_triggers.insert(trigger.clone()) {
+            report.skipped += 1;
+            push_note(
+                &mut report.errors,
+                format!("macro #{idx}: duplicate trigger '{trigger}' skipped"),
+            );
+            continue;
+        }
+
         let expand_on = expand_on_to_str(m.expand_on);
         let group = if m.group.trim().is_empty() {
             "All".to_string()
         } else {
-            m.group
+            m.group.trim().to_string()
         };
         let existed: bool = tx.query_row(
             "SELECT EXISTS(SELECT 1 FROM macros WHERE trigger = ?1)",
@@ -104,10 +185,17 @@ pub fn import_backup_json(
         }
     }
 
-    for word in bundle.words {
+    for (idx, word) in bundle.words.into_iter().enumerate() {
         let norm = word.trim().to_lowercase();
-        if norm.is_empty() {
+        if norm.is_empty()
+            || norm.chars().count() > MAX_WORD_LEN
+            || norm.chars().any(char::is_control)
+        {
             report.skipped += 1;
+            push_note(
+                &mut report.errors,
+                format!("word #{idx}: invalid or oversized word skipped"),
+            );
             continue;
         }
         let inserted = tx.execute(
@@ -121,10 +209,17 @@ pub fn import_backup_json(
         }
     }
 
-    for rule in bundle.app_rules {
+    for (idx, rule) in bundle.app_rules.into_iter().enumerate() {
         let app_id = rule.app_id.trim().to_lowercase();
-        if app_id.is_empty() {
+        if app_id.is_empty()
+            || app_id.chars().count() > MAX_APP_ID_LEN
+            || app_id.chars().any(char::is_control)
+        {
             report.skipped += 1;
+            push_note(
+                &mut report.errors,
+                format!("app rule #{idx}: invalid or oversized app_id skipped"),
+            );
             continue;
         }
         let existed: bool = tx.query_row(
@@ -149,25 +244,48 @@ pub fn import_backup_json(
 }
 
 /// One-way importer converting Espanso YAML match files into Replacer macros.
+/// Validates file size, entry count, field lengths, control characters, and duplicate triggers.
 pub fn import_espanso_yaml(
     storage: &mut Storage,
     yaml_str: &str,
 ) -> Result<ImportReport, StorageError> {
+    if yaml_str.len() > MAX_IMPORT_BYTES {
+        return Err(StorageError::InvalidInput(format!(
+            "YAML file exceeds maximum allowed size of {} bytes",
+            MAX_IMPORT_BYTES
+        )));
+    }
+    if yaml_str.contains('\0') {
+        return Err(StorageError::InvalidInput(
+            "YAML file contains invalid NUL bytes".to_string(),
+        ));
+    }
+
     let doc: EspansoDocument = serde_yaml_ng::from_str(yaml_str)?;
     let entries = match doc {
         EspansoDocument::Wrapped { matches } => matches,
         EspansoDocument::Bare(list) => list,
     };
 
+    if entries.len() > MAX_MACROS_PER_IMPORT {
+        return Err(StorageError::InvalidInput(format!(
+            "YAML contains {} entries (max {})",
+            entries.len(),
+            MAX_MACROS_PER_IMPORT
+        )));
+    }
+
     let mut report = ImportReport::default();
     let mut parsed_inputs = Vec::new();
+    let mut seen_triggers: HashSet<String> = HashSet::new();
 
     for (idx, entry) in entries.into_iter().enumerate() {
         let Some(replace) = entry.replace else {
             report.skipped += 1;
-            report.errors.push(format!(
-                "entry #{idx}: skipped non-text match without `replace`"
-            ));
+            push_note(
+                &mut report.errors,
+                format!("entry #{idx}: skipped non-text match without `replace`"),
+            );
             continue;
         };
 
@@ -193,9 +311,24 @@ pub fn import_espanso_yaml(
 
         for trigger in triggers {
             let trimmed = trigger.trim().to_string();
-            if trimmed.is_empty() {
+            if let Err(reason) = validate_macro_fields(&trimmed, &normalized_body, "Imported") {
                 report.skipped += 1;
+                push_note(&mut report.errors, format!("entry #{idx}: {reason}"));
                 continue;
+            }
+            if !seen_triggers.insert(trimmed.clone()) {
+                report.skipped += 1;
+                push_note(
+                    &mut report.errors,
+                    format!("entry #{idx}: duplicate trigger '{trimmed}' skipped"),
+                );
+                continue;
+            }
+            if parsed_inputs.len() >= MAX_MACROS_PER_IMPORT {
+                return Err(StorageError::InvalidInput(format!(
+                    "YAML expands to more than {} macros",
+                    MAX_MACROS_PER_IMPORT
+                )));
             }
             parsed_inputs.push(UpsertMacroInput {
                 id: None,
@@ -243,6 +376,51 @@ pub fn import_espanso_yaml(
     Ok(report)
 }
 
+fn validate_macro_fields(trigger: &str, body: &str, group: &str) -> Result<(), String> {
+    if trigger.is_empty() {
+        return Err("empty trigger skipped".to_string());
+    }
+    if trigger.chars().count() > MAX_TRIGGER_LEN {
+        return Err(format!("trigger exceeds {MAX_TRIGGER_LEN} characters"));
+    }
+    if trigger.chars().any(char::is_control) {
+        return Err("trigger contains control characters".to_string());
+    }
+    if body.chars().count() > MAX_BODY_LEN {
+        return Err(format!("body exceeds {MAX_BODY_LEN} characters"));
+    }
+    if body.contains('\0') {
+        return Err("body contains NUL byte".to_string());
+    }
+    if group.chars().count() > MAX_GROUP_LEN {
+        return Err(format!("group exceeds {MAX_GROUP_LEN} characters"));
+    }
+    Ok(())
+}
+
+fn sanitize_imported_settings(settings: &mut AppSettings) {
+    if !settings.caret_pill.opacity.is_finite() {
+        settings.caret_pill.opacity = 0.94;
+    } else {
+        settings.caret_pill.opacity = settings.caret_pill.opacity.clamp(0.1, 1.0);
+    }
+    settings.suggestions.max_items = settings.suggestions.max_items.clamp(1, 9);
+    settings.caret_pill.auto_hide_seconds = settings.caret_pill.auto_hide_seconds.min(60);
+    settings.caret_pill.fade_ms = settings.caret_pill.fade_ms.min(2000);
+    settings.caret_pill.vertical_offset = settings.caret_pill.vertical_offset.clamp(-200, 200);
+    if settings.pause_shortcut.chars().count() > 64
+        || settings.pause_shortcut.chars().any(char::is_control)
+    {
+        settings.pause_shortcut = AppSettings::default().pause_shortcut;
+    }
+}
+
+fn push_note(notes: &mut Vec<String>, note: String) {
+    if notes.len() < MAX_REPORT_NOTES {
+        notes.push(note);
+    }
+}
+
 pub(crate) fn expand_on_to_str(expand_on: ExpandOn) -> &'static str {
     match expand_on {
         ExpandOn::Space => "space",
@@ -256,5 +434,132 @@ pub(crate) fn app_mode_to_str(mode: replacer_engine::sink::AppRuleMode) -> &'sta
         replacer_engine::sink::AppRuleMode::On => "on",
         replacer_engine::sink::AppRuleMode::SuggestOnly => "suggest_only",
         replacer_engine::sink::AppRuleMode::Off => "off",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::models::{AppRuleRow, MacroRow};
+
+    fn sample_bundle() -> BackupBundle {
+        BackupBundle {
+            format_version: 1,
+            exported_at: 1_700_000_000,
+            settings: AppSettings::default(),
+            macros: vec![MacroRow {
+                id: 1,
+                trigger: ";sig".to_string(),
+                body: "Best regards".to_string(),
+                group: "Work".to_string(),
+                expand_on: ExpandOn::Space,
+                use_count: 3,
+                created_at: 1_700_000_000,
+                updated_at: 1_700_000_000,
+            }],
+            words: vec!["Replacer".to_string()],
+            app_rules: vec![AppRuleRow {
+                id: 1,
+                app_id: "code.exe".to_string(),
+                mode: replacer_engine::sink::AppRuleMode::SuggestOnly,
+            }],
+        }
+    }
+
+    #[test]
+    fn rejects_oversized_json_and_yaml() {
+        let mut storage = Storage::open_in_memory().expect("in-memory db");
+        let huge = "a".repeat(MAX_IMPORT_BYTES + 1);
+        assert!(import_backup_json(&mut storage, &huge, false).is_err());
+        assert!(import_espanso_yaml(&mut storage, &huge).is_err());
+    }
+
+    #[test]
+    fn rejects_unsupported_backup_version() {
+        let mut storage = Storage::open_in_memory().expect("in-memory db");
+        let mut bundle = sample_bundle();
+        bundle.format_version = 99;
+        let json = serde_json::to_string(&bundle).expect("serialize");
+        assert!(import_backup_json(&mut storage, &json, false).is_err());
+    }
+
+    #[test]
+    fn malformed_json_does_not_wipe_existing_data() {
+        let mut storage = Storage::open_in_memory().expect("in-memory db");
+        let valid = serde_json::to_string(&sample_bundle()).expect("serialize");
+        import_backup_json(&mut storage, &valid, false).expect("initial import");
+
+        assert!(import_backup_json(&mut storage, "{not valid json", true).is_err());
+        assert_eq!(storage.list_macros(None, None).expect("macros").len(), 1);
+    }
+
+    #[test]
+    fn skips_duplicate_triggers_and_control_chars() {
+        let mut storage = Storage::open_in_memory().expect("in-memory db");
+        let mut bundle = sample_bundle();
+        bundle.macros.push(MacroRow {
+            id: 2,
+            trigger: ";sig".to_string(),
+            body: "Duplicate".to_string(),
+            group: "Work".to_string(),
+            expand_on: ExpandOn::Space,
+            use_count: 0,
+            created_at: 0,
+            updated_at: 0,
+        });
+        bundle.macros.push(MacroRow {
+            id: 3,
+            trigger: ";bad\ntrig".to_string(),
+            body: "Nope".to_string(),
+            group: "Work".to_string(),
+            expand_on: ExpandOn::Space,
+            use_count: 0,
+            created_at: 0,
+            updated_at: 0,
+        });
+        let json = serde_json::to_string(&bundle).expect("serialize");
+        let report = import_backup_json(&mut storage, &json, false).expect("import");
+        assert_eq!(report.skipped, 2);
+        assert!(report.errors.iter().any(|e| e.contains("duplicate trigger")));
+        assert!(report.errors.iter().any(|e| e.contains("control characters")));
+        let macros = storage.list_macros(None, None).expect("macros");
+        assert_eq!(macros.len(), 1);
+        assert_eq!(macros[0].body, "Best regards");
+    }
+
+    #[test]
+    fn sanitizes_out_of_range_settings() {
+        let mut storage = Storage::open_in_memory().expect("in-memory db");
+        let mut bundle = sample_bundle();
+        bundle.settings.caret_pill.opacity = 99.0;
+        bundle.settings.suggestions.max_items = 250;
+        bundle.settings.caret_pill.auto_hide_seconds = 9999;
+        let json = serde_json::to_string(&bundle).expect("serialize");
+        import_backup_json(&mut storage, &json, false).expect("import");
+        let settings = storage.get_settings().expect("settings");
+        assert!((settings.caret_pill.opacity - 1.0).abs() < f32::EPSILON);
+        assert_eq!(settings.suggestions.max_items, 9);
+        assert_eq!(settings.caret_pill.auto_hide_seconds, 60);
+    }
+
+    #[test]
+    fn export_excludes_license_and_trial_anchor_secrets() {
+        let storage = Storage::open_in_memory().expect("in-memory db");
+        let exported = export_backup_json(&storage).expect("export");
+        assert!(!exported.contains("license_key"));
+        assert!(!exported.contains("trial_state"));
+        assert!(!exported.contains("hmac"));
+    }
+
+    #[test]
+    fn espanso_yaml_skips_duplicate_and_oversized_triggers() {
+        let mut storage = Storage::open_in_memory().expect("in-memory db");
+        let long_trigger = "x".repeat(MAX_TRIGGER_LEN + 5);
+        let yaml = format!(
+            "matches:\n  - trigger: \":hi\"\n    replace: \"hello\"\n  - trigger: \":hi\"\n    replace: \"dup\"\n  - trigger: \"{long_trigger}\"\n    replace: \"too long\"\n"
+        );
+        let report = import_espanso_yaml(&mut storage, &yaml).expect("yaml import");
+        assert_eq!(report.imported, 1);
+        assert_eq!(report.skipped, 2);
     }
 }
