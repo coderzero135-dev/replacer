@@ -220,14 +220,25 @@ function extractIdempotencyKey(
   eventType: string
 ): string | null {
   if (provider === "dodo") {
-    // Prefer canonical transaction/subscription ID so distinct event types for one purchase deduplicate.
+    // Renewals get a distinct key per renewal payment/delivery.
+    if (eventType === "subscription.renewed") {
+      if (dodoData?.payment_id) {
+        return `dodo:payment:${String(dodoData.payment_id).trim()}`;
+      }
+      const deliveryId = headerValue(req, "webhook-id");
+      if (dodoData?.subscription_id && deliveryId) {
+        return `dodo:renew:${String(dodoData.subscription_id).trim()}:${String(deliveryId).trim()}`;
+      }
+    }
+    // For initial subscription purchases, prefer subscription_id so payment.succeeded (with both IDs)
+    // and subscription.active (with only subscription_id) always share the same canonical key.
+    if (dodoData?.subscription_id) {
+      return `dodo:sub:${String(dodoData.subscription_id).trim()}`;
+    }
     if (dodoData?.payment_id) {
       return `dodo:payment:${String(dodoData.payment_id).trim()}`;
     }
-    if (dodoData?.subscription_id && eventType !== "subscription.renewed") {
-      return `dodo:sub:${String(dodoData.subscription_id).trim()}`;
-    }
-    const id = headerValue(req, "webhook-id") ?? dodoData?.subscription_id;
+    const id = headerValue(req, "webhook-id");
     return id ? `dodo:${String(id).trim()}` : null;
   }
   if (provider === "lemon") {
@@ -335,6 +346,9 @@ export function createIssueLicenseHandler(deps?: {
     const seedHex = process.env.REPLACER_ED25519_PRIVATE_KEY;
     if (!seedHex) {
       return res.status(500).json({ error: "Signing key not configured" });
+    }
+    if (!hasBlobStore()) {
+      return res.status(500).json({ error: "Storage backend not configured" });
     }
 
     let rawBody = "";

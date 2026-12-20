@@ -507,11 +507,10 @@ test("Dodo deduplicates distinct event types sharing one payment_id and Lemon ig
   assert.equal(res1.statusCode, 200);
   assert.equal(res1.body.duplicate, undefined);
 
-  // Different event type and different delivery ID, SAME payment_id -> deduplicated
+  // Different event type and different delivery ID, ONLY subscription_id -> still deduplicated
   const ev2 = JSON.stringify({
     type: "subscription.active",
     data: {
-      payment_id: "pay_shared_42",
       subscription_id: "sub_shared_42",
       product_id: "pdt_0NuTbDs7XAnF5BsnLAOWB",
       customer: { email: "canon@example.com" },
@@ -556,4 +555,16 @@ test("Dodo deduplicates distinct event types sharing one payment_id and Lemon ig
   );
   assert.equal(resInit.statusCode, 200);
   assert.equal(resInit.body.ignored, "initial_subscription_payment");
+});
+
+test("webhook fails closed when BLOB_READ_WRITE_TOKEN is missing", async () => {
+  process.env.REPLACER_ED25519_PRIVATE_KEY = TEST_ED25519_SEED;
+  process.env.DODO_WEBHOOK_SECRET = TEST_DODO_SECRET;
+  const handler = createIssueLicenseHandler({
+    store: makeMemoryStore(),
+    hasBlobStore: () => false,
+  });
+  const res = makeMockRes();
+  await handler({ method: "POST", rawBody: "{}", headers: {} }, res);
+  assert.equal(res.statusCode, 500);
 });
