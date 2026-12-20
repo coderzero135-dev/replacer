@@ -13,13 +13,24 @@
   --accent-hover: #174a3a;
   --accent-soft: #e7f0ec;
   --accent-ink: #ffffff;
-  --danger: #9f2d2d;
-  --danger-bg: #fdf2f2;
+  --danger: #8f322a;
+  --danger-bg: #f6ecea;
+  --shadow-tint: 23, 35, 31;
+  --shadow-soft: 0 1px 2px rgba(var(--shadow-tint), 0.04), 0 8px 24px -10px rgba(var(--shadow-tint), 0.1);
+  --shadow-elevated: 0 2px 6px rgba(var(--shadow-tint), 0.06), 0 18px 40px -16px rgba(var(--shadow-tint), 0.16);
+  --ease-gradient-surface: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--accent-soft) 0%, transparent) 0%,
+    color-mix(in srgb, var(--accent-soft) 14%, transparent) 28%,
+    color-mix(in srgb, var(--accent-soft) 38%, transparent) 64%,
+    color-mix(in srgb, var(--accent-soft) 68%, transparent) 100%
+  );
   --radius: 10px;
   --radius-pill: 999px;
   --ease: cubic-bezier(0.32, 0.72, 0, 1);
   --font-display: "Literata", Georgia, "Times New Roman", serif;
   --font-sans: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-ui-small: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
 }
 
@@ -38,8 +49,11 @@
     --accent-hover: #90d3b7;
     --accent-soft: #1c3128;
     --accent-ink: #0d1713;
-    --danger: #f08a8a;
-    --danger-bg: #2a1818;
+    --danger: #e09b90;
+    --danger-bg: #271d1b;
+    --shadow-tint: 7, 13, 11;
+    --shadow-soft: 0 1px 2px rgba(var(--shadow-tint), 0.28), 0 10px 28px -12px rgba(var(--shadow-tint), 0.45);
+    --shadow-elevated: 0 2px 8px rgba(var(--shadow-tint), 0.36), 0 22px 48px -18px rgba(var(--shadow-tint), 0.58);
   }
 }
 
@@ -57,8 +71,11 @@
   --accent-hover: #90d3b7;
   --accent-soft: #1c3128;
   --accent-ink: #0d1713;
-  --danger: #f08a8a;
-  --danger-bg: #2a1818;
+  --danger: #e09b90;
+  --danger-bg: #271d1b;
+  --shadow-tint: 7, 13, 11;
+  --shadow-soft: 0 1px 2px rgba(var(--shadow-tint), 0.28), 0 10px 28px -12px rgba(var(--shadow-tint), 0.45);
+  --shadow-elevated: 0 2px 8px rgba(var(--shadow-tint), 0.36), 0 22px 48px -18px rgba(var(--shadow-tint), 0.58);
 }
 
 *,
@@ -71,6 +88,7 @@ html {
   scroll-behavior: smooth;
   background: var(--bg);
   color: var(--text);
+  overflow-x: clip;
 }
 
 body {
@@ -81,7 +99,7 @@ body {
   color: var(--text);
   background: var(--bg);
   -webkit-font-smoothing: antialiased;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 button,
@@ -132,6 +150,8 @@ a {
 
 .mono {
   font-family: var(--font-mono);
+  font-variant-numeric: slashed-zero tabular-nums;
+  font-feature-settings: "zero" 1, "tnum" 1;
 }
 
 .display {
@@ -141,6 +161,7 @@ a {
 }
 
 .tnum {
+  font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum" 1;
 }
 
@@ -1234,6 +1255,152 @@ a {
   gap: 12px;
   font-size: 13.5px;
   color: var(--muted);
+}
+
+/* =========================================================
+   Visual Craft & Polish Layer
+   - Fewer alignment lines, same-hue sage shadows & surfaces
+   - Slashed zeros in code, built-in fonts on small UI text
+   - Non-wrapping buttons, clipped horizontal overflow
+   - Group opacity isolation, highlight bleed, SVG stability
+   - Eased gradients, urgent text+border alerts, out-of-box paint
+   ========================================================= */
+
+/* Keep overlapping translucent layers fading as a single group */
+.nav-wrap,
+.modal-backdrop,
+.price-card,
+.trust-verify-card,
+.spotlight-card,
+.offline-scene-card {
+  isolation: isolate;
+}
+
+/* Fewer alignment lines: rely on whitespace & subtle surface shifts */
+.section-band,
+.footer,
+.footer-bottom {
+  border-top-color: color-mix(in srgb, var(--line) 52%, transparent);
+}
+
+.nav-wrap {
+  border-bottom-color: color-mix(in srgb, var(--line) 60%, transparent);
+  background: color-mix(in srgb, var(--bg) 94%, transparent);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: 0 1px 0 rgba(var(--shadow-tint), 0.04);
+}
+
+/* Code, shortcuts, and license keys always use slashed zeros */
+code,
+pre,
+kbd,
+.code-block,
+.portal-key-value {
+  font-variant-numeric: slashed-zero tabular-nums;
+  font-feature-settings: "zero" 1, "tnum" 1;
+}
+
+/* Never let button or tab labels wrap onto two lines */
+.btn-primary,
+.btn-secondary,
+.btn-sm,
+.pg-chip-btn,
+.nav-link,
+.walkthrough-tab,
+.showcase-tab,
+[role="tab"] {
+  white-space: nowrap;
+}
+
+/* Crisp built-in system fonts on small text (<= 13.5px) */
+.footer-bottom,
+.footer-col h3,
+.price-cadence,
+.os-badge,
+.section-kicker,
+.meta-note,
+small {
+  font-family: var(--font-ui-small);
+}
+
+/* Inline highlights extend slightly past text bounds */
+mark,
+.highlight-bleed {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-radius: 5px;
+  padding-inline: 0.24em;
+  margin-inline: -0.24em;
+  padding-block: 0.04em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* Hue-tinted shadows on colored/elevated surfaces & slight out-of-box depth */
+.price-card.is-highlighted,
+.trust-verify-card {
+  overflow: visible;
+  box-shadow: var(--shadow-elevated);
+}
+
+.price-card.is-highlighted {
+  transform: translateY(-2px);
+}
+
+.modal-card {
+  box-shadow: var(--shadow-elevated);
+}
+
+/* Eased multi-stop gradient scrim instead of harsh linear two-stop fade */
+.section-band-tinted {
+  background-image: var(--ease-gradient-surface);
+}
+
+/* Prevent inline SVGs from causing layout jumps on mobile */
+svg {
+  display: inline-block;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
+/* GPU-composited transitions only (stays well above 24fps on mobile) */
+.btn-primary,
+.btn-secondary,
+.price-card,
+.nav-link,
+.faq-item {
+  transition-property: transform, opacity, background-color, border-color, color;
+  transition-timing-function: var(--ease);
+}
+
+/* Never rely on color alone for urgency or errors */
+[role="alert"],
+.portal-error,
+.form-error {
+  border-left: 3px solid var(--danger);
+  padding: 10px 14px;
+  border-radius: 0 var(--radius) var(--radius) 0;
+  background: var(--danger-bg);
+  color: var(--danger);
+  font-weight: 500;
+}
+
+/* Keep focus ring clearly visible everywhere */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .price-card.is-highlighted {
+    transform: none;
+  }
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+  }
 }
 
 /* Modals */
