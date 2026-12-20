@@ -220,7 +220,14 @@ function extractIdempotencyKey(
   eventType: string
 ): string | null {
   if (provider === "dodo") {
-    const id = headerValue(req, "webhook-id") ?? dodoData?.payment_id ?? dodoData?.subscription_id;
+    // Prefer canonical transaction/subscription ID so distinct event types for one purchase deduplicate.
+    if (dodoData?.payment_id) {
+      return `dodo:payment:${String(dodoData.payment_id).trim()}`;
+    }
+    if (dodoData?.subscription_id && eventType !== "subscription.renewed") {
+      return `dodo:sub:${String(dodoData.subscription_id).trim()}`;
+    }
+    const id = headerValue(req, "webhook-id") ?? dodoData?.subscription_id;
     return id ? `dodo:${String(id).trim()}` : null;
   }
   if (provider === "lemon") {
@@ -454,8 +461,9 @@ export function createIssueLicenseHandler(deps?: {
         return res.status(400).json({ error: "Unrecognized product or variant" });
       }
 
-      // LemonSqueezy sends order_created alongside subscription_created for subscriptions.
-      // Let subscription_created be the canonical initial event for yearly/team subscriptions.
+      // LemonSqueezy sends order_created alongside subscription_created for subscriptions,
+      // and sends subscription_payment_success with billing_reason="initial" for the first charge.
+      // Use subscription_created as the single canonical initial issuance event.
       if (
         provider === "lemon" &&
         eventType === "order_created" &&
@@ -464,6 +472,13 @@ export function createIssueLicenseHandler(deps?: {
           Boolean(attrs?.subscription_id))
       ) {
         return res.status(200).json({ ok: true, ignored: "order_created_for_subscription" });
+      }
+      if (
+        provider === "lemon" &&
+        eventType === "subscription_payment_success" &&
+        String(attrs?.billing_reason ?? "").trim().toLowerCase() === "initial"
+      ) {
+        return res.status(200).json({ ok: true, ignored: "initial_subscription_payment" });
       }
 
       // Recoverable durable idempotency: pending -> completed marker lifecycle.
@@ -489,14 +504,17 @@ export function createIssueLicenseHandler(deps?: {
           if (prevStatus === "completed") {
             return res.status(200).json({ ok: true, duplicate: true });
           }
-          const startedMs = Date.parse(String(existingEvent.data?.startedAt ?? ""));
-          const ageSecs = Number.isFinite(startedMs)
-            ? Math.floor((now.getTime() - startedMs) / 1000)
-            : PENDING_LEASE_SECS + 1;
-          if (ageSecs < PENDING_LEASE_SECS) {
-            return res.status(409).json({ error: "Event is already being processed" });
+          // A previous attempt marked "failed" is immediately reclaimable (supports short 5s/25s retries).
+          if (prevStatus !== "failed") {
+            const startedMs = Date.parse(String(existingEvent.data?.startedAt ?? ""));
+            const ageSecs = Number.isFinite(startedMs)
+              ? Math.floor((now.getTime() - startedMs) / 1000)
+              : PENDING_LEASE_SECS + 1;
+            if (ageSecs < PENDING_LEASE_SECS) {
+              return res.status(409).json({ error: "Event is already being processed" });
+            }
           }
-          // Previous attempt stalled in pending beyond lease; reclaim with optimistic locking.
+          // Reclaim failed or lease-expired pending marker with optimistic locking.
           try {
             await store.putJson(
               eventMarkerPath,
@@ -567,46 +585,64 @@ export function createIssueLicenseHandler(deps?: {
       const licenseKey = signRpl1License(seedHex, payload);
 
       if (hasBlobStore()) {
-        const accountHash = crypto.createHash("sha256").update(email).digest("hex");
-        const blobPath = `portal/accounts/${accountHash}.json`;
-        for (let attempt = 0; attempt < MAX_ACCOUNT_WRITE_RETRIES; attempt++) {
-          const existing = await store.getJson(blobPath);
-          const prev = existing?.data && typeof existing.data === "object" ? existing.data : {};
-          const nextAccount = {
-            ...prev,
-            email,
-            createdAt: prev?.createdAt ?? now.toISOString(),
-            licenseKey,
-            licensePayload: payload,
-            devices: Array.isArray(prev?.devices) ? prev.devices : [],
-          };
-          try {
-            await store.putJson(blobPath, nextAccount, {
-              allowOverwrite: Boolean(existing),
-              ifMatch: existing?.etag,
-            });
-            break;
-          } catch (err) {
-            if (isConflictError(err) && attempt < MAX_ACCOUNT_WRITE_RETRIES - 1) {
-              continue;
+        try {
+          const accountHash = crypto.createHash("sha256").update(email).digest("hex");
+          const blobPath = `portal/accounts/${accountHash}.json`;
+          for (let attempt = 0; attempt < MAX_ACCOUNT_WRITE_RETRIES; attempt++) {
+            const existing = await store.getJson(blobPath);
+            const prev = existing?.data && typeof existing.data === "object" ? existing.data : {};
+            const nextAccount = {
+              ...prev,
+              email,
+              createdAt: prev?.createdAt ?? now.toISOString(),
+              licenseKey,
+              licensePayload: payload,
+              devices: Array.isArray(prev?.devices) ? prev.devices : [],
+            };
+            try {
+              await store.putJson(blobPath, nextAccount, {
+                allowOverwrite: Boolean(existing),
+                ifMatch: existing?.etag,
+              });
+              break;
+            } catch (err) {
+              if (isConflictError(err) && attempt < MAX_ACCOUNT_WRITE_RETRIES - 1) {
+                continue;
+              }
+              throw err;
             }
-            throw err;
           }
-        }
 
-        // Only mark completed AFTER the customer's license record is durably saved.
-        const currentMarker = await store.getJson(eventMarkerPath);
-        await store.putJson(
-          eventMarkerPath,
-          {
-            status: "completed",
-            provider,
-            eventType,
-            licenseId: payload.id,
-            completedAt: now.toISOString(),
-          },
-          { allowOverwrite: true, ifMatch: currentMarker?.etag }
-        );
+          // Only mark completed AFTER the customer's license record is durably saved.
+          const currentMarker = await store.getJson(eventMarkerPath);
+          await store.putJson(
+            eventMarkerPath,
+            {
+              status: "completed",
+              provider,
+              eventType,
+              licenseId: payload.id,
+              completedAt: now.toISOString(),
+            },
+            { allowOverwrite: true, ifMatch: currentMarker?.etag }
+          );
+        } catch (err) {
+          // Mark failed so short provider retries (e.g. LemonSqueezy 5s/25s) reclaim immediately.
+          const currentMarker = await store.getJson(eventMarkerPath).catch(() => null);
+          await store
+            .putJson(
+              eventMarkerPath,
+              {
+                status: "failed",
+                provider,
+                eventType,
+                failedAt: now.toISOString(),
+              },
+              { allowOverwrite: true, ifMatch: currentMarker?.etag }
+            )
+            .catch(() => null);
+          throw err;
+        }
       }
 
       // Do not echo the full license key in webhook responses; buyers retrieve it in the signed-in portal.

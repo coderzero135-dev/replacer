@@ -434,24 +434,8 @@ test("webhook recovers from failed account save after pending lease expires", as
   );
   assert.equal(res1.statusCode, 500);
 
-  // Immediate retry during active lease -> 409
-  const resSoon = makeMockRes();
-  await handler(
-    {
-      method: "POST",
-      rawBody: body,
-      headers: {
-        "webhook-id": "msg_retry_1",
-        "webhook-timestamp": String(ts1),
-        "webhook-signature": signDodo(TEST_DODO_SECRET, "msg_retry_1", ts1, body),
-      },
-    },
-    resSoon
-  );
-  assert.equal(resSoon.statusCode, 409);
-
-  // Retry after lease (>60s) -> recovers, saves account, marks completed
-  now = new Date("2026-12-20T07:02:00Z");
+  // Immediate retry 5 seconds later (e.g. LemonSqueezy 5s retry) reclaims "failed" marker and succeeds
+  now = new Date("2026-12-20T07:00:05Z");
   const ts2 = Math.floor(now.getTime() / 1000);
   const resRetry = makeMockRes();
   await handler(
@@ -486,4 +470,90 @@ test("webhook recovers from failed account save after pending lease expires", as
   );
   assert.equal(resDup.statusCode, 200);
   assert.equal(resDup.body.duplicate, true);
+});
+
+test("Dodo deduplicates distinct event types sharing one payment_id and Lemon ignores initial payment", async () => {
+  process.env.REPLACER_ED25519_PRIVATE_KEY = TEST_ED25519_SEED;
+  process.env.DODO_WEBHOOK_SECRET = TEST_DODO_SECRET;
+  process.env.LEMONSQUEEZY_WEBHOOK_SECRET = TEST_LEMON_SECRET;
+  process.env.LEMON_VARIANT_YEARLY_ID = "var_yearly_ok";
+  const store = makeMemoryStore();
+  const now = new Date("2026-12-20T07:00:00Z");
+  const ts = Math.floor(now.getTime() / 1000);
+  const handler = createIssueLicenseHandler({ store, now: () => now, hasBlobStore: () => true });
+
+  const ev1 = JSON.stringify({
+    type: "payment.succeeded",
+    data: {
+      payment_id: "pay_shared_42",
+      subscription_id: "sub_shared_42",
+      product_id: "pdt_0NuTbDs7XAnF5BsnLAOWB",
+      customer: { email: "canon@example.com" },
+    },
+  });
+  const res1 = makeMockRes();
+  await handler(
+    {
+      method: "POST",
+      rawBody: ev1,
+      headers: {
+        "webhook-id": "delivery_A",
+        "webhook-timestamp": String(ts),
+        "webhook-signature": signDodo(TEST_DODO_SECRET, "delivery_A", ts, ev1),
+      },
+    },
+    res1
+  );
+  assert.equal(res1.statusCode, 200);
+  assert.equal(res1.body.duplicate, undefined);
+
+  // Different event type and different delivery ID, SAME payment_id -> deduplicated
+  const ev2 = JSON.stringify({
+    type: "subscription.active",
+    data: {
+      payment_id: "pay_shared_42",
+      subscription_id: "sub_shared_42",
+      product_id: "pdt_0NuTbDs7XAnF5BsnLAOWB",
+      customer: { email: "canon@example.com" },
+    },
+  });
+  const res2 = makeMockRes();
+  await handler(
+    {
+      method: "POST",
+      rawBody: ev2,
+      headers: {
+        "webhook-id": "delivery_B",
+        "webhook-timestamp": String(ts),
+        "webhook-signature": signDodo(TEST_DODO_SECRET, "delivery_B", ts, ev2),
+      },
+    },
+    res2
+  );
+  assert.equal(res2.statusCode, 200);
+  assert.equal(res2.body.duplicate, true);
+
+  // LemonSqueezy subscription_payment_success with billing_reason=initial -> ignored
+  const lemonInitial = JSON.stringify({
+    meta: { event_name: "subscription_payment_success", event_created_at: now.toISOString() },
+    data: {
+      id: "inv_init_1",
+      attributes: {
+        user_email: "canon@example.com",
+        variant_id: "var_yearly_ok",
+        billing_reason: "initial",
+      },
+    },
+  });
+  const resInit = makeMockRes();
+  await handler(
+    {
+      method: "POST",
+      rawBody: lemonInitial,
+      headers: { "x-signature": signLemon(TEST_LEMON_SECRET, lemonInitial) },
+    },
+    resInit
+  );
+  assert.equal(resInit.statusCode, 200);
+  assert.equal(resInit.body.ignored, "initial_subscription_payment");
 });
