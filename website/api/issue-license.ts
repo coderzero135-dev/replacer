@@ -15,6 +15,7 @@ const DEFAULT_LIFETIME_PRODUCT_ID = "pdt_0NuTbDkv4kEBlTDBuvuxJ";
 const DEFAULT_YEARLY_PRODUCT_ID = "pdt_0NuTbDs7XAnF5BsnLAOWB";
 const MAX_WEBHOOK_BODY_BYTES = 512 * 1024;
 const REPLAY_WINDOW_SECS = 300;
+const PENDING_LEASE_SECS = 60;
 const MAX_ACCOUNT_WRITE_RETRIES = 3;
 
 export const DODO_PAID_EVENTS = new Set([
@@ -215,23 +216,97 @@ function extractIdempotencyKey(
   req: any,
   parsed: any,
   dodoData: any,
-  attrs: any
+  attrs: any,
+  eventType: string
 ): string | null {
   if (provider === "dodo") {
     const id = headerValue(req, "webhook-id") ?? dodoData?.payment_id ?? dodoData?.subscription_id;
     return id ? `dodo:${String(id).trim()}` : null;
   }
   if (provider === "lemon") {
-    const id =
-      parsed?.meta?.custom_data?.event_id ??
+    // Renewals carry a distinct invoice/payment record ID; initial purchases deduplicate across order_id.
+    if (eventType === "subscription_payment_success") {
+      const payId = parsed?.data?.id ?? attrs?.identifier;
+      return payId ? `lemon:sub_pay:${String(payId).trim()}` : null;
+    }
+    const orderId =
+      attrs?.order_id ??
+      parsed?.data?.attributes?.order_id ??
       parsed?.data?.id ??
       attrs?.identifier ??
       attrs?.order_number;
-    const ev = String(parsed?.meta?.event_name ?? "").trim();
-    return id ? `lemon:${ev}:${String(id).trim()}` : null;
+    return orderId ? `lemon:order:${String(orderId).trim()}` : null;
   }
   const id = parsed?.event_id ?? parsed?.id ?? attrs?.id;
   return id ? `bearer:${String(id).trim()}` : null;
+}
+
+type PlanMatch = { plan: "yearly" | "lifetime" | "team"; isTeam: boolean };
+
+function resolveApprovedPlan(
+  provider: WebhookProvider,
+  dodoData: any,
+  attrs: any
+): PlanMatch | null {
+  const lifetimeProductId = String(
+    process.env.DODO_PRODUCT_LIFETIME_ID || DEFAULT_LIFETIME_PRODUCT_ID
+  ).trim();
+  const yearlyProductId = String(
+    process.env.DODO_PRODUCT_YEARLY_ID || DEFAULT_YEARLY_PRODUCT_ID
+  ).trim();
+  const lemonLifetimeId = String(process.env.LEMON_VARIANT_LIFETIME_ID ?? "").trim();
+  const lemonYearlyId = String(process.env.LEMON_VARIANT_YEARLY_ID ?? "").trim();
+  const lemonTeamId = String(process.env.LEMON_VARIANT_TEAM_ID ?? "").trim();
+
+  if (provider === "dodo") {
+    const productIds: string[] = [];
+    if (typeof dodoData?.product_id === "string") {
+      productIds.push(dodoData.product_id.trim());
+    }
+    if (Array.isArray(dodoData?.product_cart)) {
+      for (const item of dodoData.product_cart) {
+        if (typeof item?.product_id === "string") {
+          productIds.push(item.product_id.trim());
+        }
+      }
+    }
+    if (productIds.length === 0) return null;
+    if (lifetimeProductId && productIds.includes(lifetimeProductId)) {
+      return { plan: "lifetime", isTeam: false };
+    }
+    if (yearlyProductId && productIds.includes(yearlyProductId)) {
+      return { plan: "yearly", isTeam: false };
+    }
+    return null;
+  }
+
+  if (provider === "lemon") {
+    const variantId = String(
+      attrs?.first_order_item?.variant_id ?? attrs?.variant_id ?? ""
+    ).trim();
+    if (!variantId) return null;
+    if (lemonLifetimeId && variantId === lemonLifetimeId) {
+      return { plan: "lifetime", isTeam: false };
+    }
+    if (lemonYearlyId && variantId === lemonYearlyId) {
+      return { plan: "yearly", isTeam: false };
+    }
+    if (lemonTeamId && variantId === lemonTeamId) {
+      return { plan: "team", isTeam: true };
+    }
+    return null;
+  }
+
+  // Bearer direct issuance must explicitly specify an approved product_id.
+  const explicitProductId = String(attrs?.product_id ?? dodoData?.product_id ?? "").trim();
+  if (!explicitProductId) return null;
+  if (lifetimeProductId && explicitProductId === lifetimeProductId) {
+    return { plan: "lifetime", isTeam: false };
+  }
+  if (yearlyProductId && explicitProductId === yearlyProductId) {
+    return { plan: "yearly", isTeam: false };
+  }
+  return null;
 }
 
 export function createIssueLicenseHandler(deps?: {
@@ -373,8 +448,33 @@ export function createIssueLicenseHandler(deps?: {
         return res.status(400).json({ error: "Missing or invalid buyer email" });
       }
 
-      // Durable idempotency check & atomic marker creation (prevents duplicate issuance / date extension).
-      const idempotencyKey = extractIdempotencyKey(provider, req, parsed, dodoData, attrs);
+      // Strict approved product/variant allowlist per provider (reject unknown products).
+      const planMatch = resolveApprovedPlan(provider, dodoData, attrs);
+      if (!planMatch) {
+        return res.status(400).json({ error: "Unrecognized product or variant" });
+      }
+
+      // LemonSqueezy sends order_created alongside subscription_created for subscriptions.
+      // Let subscription_created be the canonical initial event for yearly/team subscriptions.
+      if (
+        provider === "lemon" &&
+        eventType === "order_created" &&
+        (planMatch.plan === "yearly" ||
+          planMatch.plan === "team" ||
+          Boolean(attrs?.subscription_id))
+      ) {
+        return res.status(200).json({ ok: true, ignored: "order_created_for_subscription" });
+      }
+
+      // Recoverable durable idempotency: pending -> completed marker lifecycle.
+      const idempotencyKey = extractIdempotencyKey(
+        provider,
+        req,
+        parsed,
+        dodoData,
+        attrs,
+        eventType
+      );
       if (!idempotencyKey) {
         return res.status(400).json({ error: "Missing provider event/payment ID" });
       }
@@ -385,57 +485,58 @@ export function createIssueLicenseHandler(deps?: {
       if (hasBlobStore()) {
         const existingEvent = await store.getJson(eventMarkerPath);
         if (existingEvent) {
-          return res.status(200).json({ ok: true, duplicate: true });
-        }
-        try {
-          await store.putJson(
-            eventMarkerPath,
-            {
-              provider,
-              eventType,
-              processedAt: now.toISOString(),
-            },
-            { allowOverwrite: false }
-          );
-        } catch (err) {
-          if (isConflictError(err)) {
+          const prevStatus = String(existingEvent.data?.status ?? "completed");
+          if (prevStatus === "completed") {
             return res.status(200).json({ ok: true, duplicate: true });
           }
-          throw err;
-        }
-      }
-
-      const lifetimeProductId =
-        process.env.DODO_PRODUCT_LIFETIME_ID || DEFAULT_LIFETIME_PRODUCT_ID;
-      const yearlyProductId = process.env.DODO_PRODUCT_YEARLY_ID || DEFAULT_YEARLY_PRODUCT_ID;
-
-      const productIds: string[] = [];
-      if (typeof dodoData?.product_id === "string") {
-        productIds.push(dodoData.product_id);
-      }
-      if (Array.isArray(dodoData?.product_cart)) {
-        for (const item of dodoData.product_cart) {
-          if (typeof item?.product_id === "string") {
-            productIds.push(item.product_id);
+          const startedMs = Date.parse(String(existingEvent.data?.startedAt ?? ""));
+          const ageSecs = Number.isFinite(startedMs)
+            ? Math.floor((now.getTime() - startedMs) / 1000)
+            : PENDING_LEASE_SECS + 1;
+          if (ageSecs < PENDING_LEASE_SECS) {
+            return res.status(409).json({ error: "Event is already being processed" });
+          }
+          // Previous attempt stalled in pending beyond lease; reclaim with optimistic locking.
+          try {
+            await store.putJson(
+              eventMarkerPath,
+              {
+                status: "pending",
+                provider,
+                eventType,
+                startedAt: now.toISOString(),
+              },
+              { allowOverwrite: true, ifMatch: existingEvent.etag }
+            );
+          } catch (err) {
+            if (isConflictError(err)) {
+              return res.status(409).json({ error: "Event is already being processed" });
+            }
+            throw err;
+          }
+        } else {
+          try {
+            await store.putJson(
+              eventMarkerPath,
+              {
+                status: "pending",
+                provider,
+                eventType,
+                startedAt: now.toISOString(),
+              },
+              { allowOverwrite: false }
+            );
+          } catch (err) {
+            if (isConflictError(err)) {
+              return res.status(409).json({ error: "Event is already being processed" });
+            }
+            throw err;
           }
         }
       }
 
-      const variantName = String(
-        attrs?.first_order_item?.variant_name ?? attrs?.plan ?? attrs?.tier ?? ""
-      ).toLowerCase();
-
-      const matchedLifetime = productIds.includes(lifetimeProductId);
-      const matchedYearly = productIds.includes(yearlyProductId);
-      const isTeam = variantName.includes("team");
-      const isYearly =
-        matchedYearly ||
-        (!matchedLifetime &&
-          (Boolean(dodoData?.subscription_id) ||
-            eventType.startsWith("subscription") ||
-            variantName.includes("year") ||
-            variantName.includes("annual") ||
-            variantName.includes("pass")));
+      const isTeam = planMatch.isTeam;
+      const isYearly = planMatch.plan === "yearly" || planMatch.plan === "team";
 
       const orderId = String(
         dodoData?.payment_id ??
@@ -447,7 +548,7 @@ export function createIssueLicenseHandler(deps?: {
 
       const issuedAt = now.toISOString().slice(0, 10);
       let updatesUntil: string | null = null;
-      if (isYearly && !matchedLifetime && !variantName.includes("lifetime")) {
+      if (isYearly) {
         const nextYear = new Date(now);
         nextYear.setUTCFullYear(nextYear.getUTCFullYear() + 1);
         updatesUntil = nextYear.toISOString().slice(0, 10);
@@ -492,6 +593,20 @@ export function createIssueLicenseHandler(deps?: {
             throw err;
           }
         }
+
+        // Only mark completed AFTER the customer's license record is durably saved.
+        const currentMarker = await store.getJson(eventMarkerPath);
+        await store.putJson(
+          eventMarkerPath,
+          {
+            status: "completed",
+            provider,
+            eventType,
+            licenseId: payload.id,
+            completedAt: now.toISOString(),
+          },
+          { allowOverwrite: true, ifMatch: currentMarker?.etag }
+        );
       }
 
       // Do not echo the full license key in webhook responses; buyers retrieve it in the signed-in portal.

@@ -271,3 +271,219 @@ test("vercel.json includes HSTS, Permissions-Policy, and object-src 'none'", () 
   assert.match(headers["Content-Security-Policy"], /https:\/\/fonts\.googleapis\.com/);
   assert.match(headers["Content-Security-Policy"], /https:\/\/checkout\.dodopayments\.com/);
 });
+
+test("webhook rejects unapproved Dodo and LemonSqueezy products", async () => {
+  process.env.REPLACER_ED25519_PRIVATE_KEY = TEST_ED25519_SEED;
+  process.env.DODO_WEBHOOK_SECRET = TEST_DODO_SECRET;
+  process.env.LEMONSQUEEZY_WEBHOOK_SECRET = TEST_LEMON_SECRET;
+  process.env.LEMON_VARIANT_YEARLY_ID = "var_yearly_ok";
+  const store = makeMemoryStore();
+  const now = new Date("2026-12-20T07:00:00Z");
+  const nowSecs = Math.floor(now.getTime() / 1000);
+  const handler = createIssueLicenseHandler({ store, now: () => now, hasBlobStore: () => true });
+
+  // Unapproved Dodo product_id -> 400
+  const dodoBad = JSON.stringify({
+    type: "payment.succeeded",
+    data: {
+      payment_id: "pay_bad",
+      product_id: "pdt_SOME_OTHER_PRODUCT",
+      customer: { email: "buyer@example.com" },
+    },
+  });
+  const resDodo = makeMockRes();
+  await handler(
+    {
+      method: "POST",
+      rawBody: dodoBad,
+      headers: {
+        "webhook-id": "msg_bad_pdt",
+        "webhook-timestamp": String(nowSecs),
+        "webhook-signature": signDodo(TEST_DODO_SECRET, "msg_bad_pdt", nowSecs, dodoBad),
+      },
+    },
+    resDodo
+  );
+  assert.equal(resDodo.statusCode, 400);
+  assert.equal(store.blobs.size, 0);
+
+  // Unapproved LemonSqueezy variant_id -> 400
+  const lemonBad = JSON.stringify({
+    meta: { event_name: "order_created", event_created_at: now.toISOString() },
+    data: {
+      id: "ord_bad",
+      attributes: {
+        user_email: "buyer@example.com",
+        first_order_item: { variant_id: "var_unapproved" },
+      },
+    },
+  });
+  const resLemon = makeMockRes();
+  await handler(
+    {
+      method: "POST",
+      rawBody: lemonBad,
+      headers: { "x-signature": signLemon(TEST_LEMON_SECRET, lemonBad) },
+    },
+    resLemon
+  );
+  assert.equal(resLemon.statusCode, 400);
+  assert.equal(store.blobs.size, 0);
+});
+
+test("LemonSqueezy subscription ignores order_created and issues once via subscription_created", async () => {
+  process.env.REPLACER_ED25519_PRIVATE_KEY = TEST_ED25519_SEED;
+  process.env.LEMONSQUEEZY_WEBHOOK_SECRET = TEST_LEMON_SECRET;
+  process.env.LEMON_VARIANT_YEARLY_ID = "var_yearly_ok";
+  const store = makeMemoryStore();
+  const now = new Date("2026-12-20T07:00:00Z");
+  const handler = createIssueLicenseHandler({ store, now: () => now, hasBlobStore: () => true });
+
+  const orderBody = JSON.stringify({
+    meta: { event_name: "order_created", event_created_at: now.toISOString() },
+    data: {
+      id: "ord_sub_1",
+      attributes: {
+        user_email: "sub@example.com",
+        first_order_item: { variant_id: "var_yearly_ok" },
+      },
+    },
+  });
+  const resOrder = makeMockRes();
+  await handler(
+    {
+      method: "POST",
+      rawBody: orderBody,
+      headers: { "x-signature": signLemon(TEST_LEMON_SECRET, orderBody) },
+    },
+    resOrder
+  );
+  assert.equal(resOrder.statusCode, 200);
+  assert.equal(resOrder.body.ignored, "order_created_for_subscription");
+
+  const subBody = JSON.stringify({
+    meta: { event_name: "subscription_created", event_created_at: now.toISOString() },
+    data: {
+      id: "sub_1",
+      attributes: {
+        order_id: "ord_sub_1",
+        user_email: "sub@example.com",
+        variant_id: "var_yearly_ok",
+      },
+    },
+  });
+  const resSub = makeMockRes();
+  await handler(
+    {
+      method: "POST",
+      rawBody: subBody,
+      headers: { "x-signature": signLemon(TEST_LEMON_SECRET, subBody) },
+    },
+    resSub
+  );
+  assert.equal(resSub.statusCode, 200);
+  assert.equal(resSub.body.ok, true);
+  assert.equal(resSub.body.license_key, undefined);
+});
+
+test("webhook recovers from failed account save after pending lease expires", async () => {
+  process.env.REPLACER_ED25519_PRIVATE_KEY = TEST_ED25519_SEED;
+  process.env.DODO_WEBHOOK_SECRET = TEST_DODO_SECRET;
+  const baseStore = makeMemoryStore();
+  let failAccountWriteOnce = true;
+  const flakyStore = {
+    blobs: baseStore.blobs,
+    getJson: (k) => baseStore.getJson(k),
+    async putJson(k, d, o) {
+      if (k.startsWith("portal/accounts/") && failAccountWriteOnce) {
+        failAccountWriteOnce = false;
+        throw new Error("Simulated transient blob outage");
+      }
+      return baseStore.putJson(k, d, o);
+    },
+  };
+
+  let now = new Date("2026-12-20T07:00:00Z");
+  const handler = createIssueLicenseHandler({
+    store: flakyStore,
+    now: () => now,
+    hasBlobStore: () => true,
+  });
+
+  const body = JSON.stringify({
+    type: "payment.succeeded",
+    data: {
+      payment_id: "pay_retry_1",
+      product_id: "pdt_0NuTbDkv4kEBlTDBuvuxJ",
+      customer: { email: "retry@example.com" },
+    },
+  });
+  const ts1 = Math.floor(now.getTime() / 1000);
+  const res1 = makeMockRes();
+  await handler(
+    {
+      method: "POST",
+      rawBody: body,
+      headers: {
+        "webhook-id": "msg_retry_1",
+        "webhook-timestamp": String(ts1),
+        "webhook-signature": signDodo(TEST_DODO_SECRET, "msg_retry_1", ts1, body),
+      },
+    },
+    res1
+  );
+  assert.equal(res1.statusCode, 500);
+
+  // Immediate retry during active lease -> 409
+  const resSoon = makeMockRes();
+  await handler(
+    {
+      method: "POST",
+      rawBody: body,
+      headers: {
+        "webhook-id": "msg_retry_1",
+        "webhook-timestamp": String(ts1),
+        "webhook-signature": signDodo(TEST_DODO_SECRET, "msg_retry_1", ts1, body),
+      },
+    },
+    resSoon
+  );
+  assert.equal(resSoon.statusCode, 409);
+
+  // Retry after lease (>60s) -> recovers, saves account, marks completed
+  now = new Date("2026-12-20T07:02:00Z");
+  const ts2 = Math.floor(now.getTime() / 1000);
+  const resRetry = makeMockRes();
+  await handler(
+    {
+      method: "POST",
+      rawBody: body,
+      headers: {
+        "webhook-id": "msg_retry_1",
+        "webhook-timestamp": String(ts2),
+        "webhook-signature": signDodo(TEST_DODO_SECRET, "msg_retry_1", ts2, body),
+      },
+    },
+    resRetry
+  );
+  assert.equal(resRetry.statusCode, 200);
+  assert.equal(resRetry.body.ok, true);
+  assert.equal(resRetry.body.duplicate, undefined);
+
+  // Subsequent retry after completion -> 200 duplicate: true
+  const resDup = makeMockRes();
+  await handler(
+    {
+      method: "POST",
+      rawBody: body,
+      headers: {
+        "webhook-id": "msg_retry_1",
+        "webhook-timestamp": String(ts2),
+        "webhook-signature": signDodo(TEST_DODO_SECRET, "msg_retry_1", ts2, body),
+      },
+    },
+    resDup
+  );
+  assert.equal(resDup.statusCode, 200);
+  assert.equal(resDup.body.duplicate, true);
+});
