@@ -1301,16 +1301,23 @@ kbd,
   font-feature-settings: "zero" 1, "tnum" 1;
 }
 
-/* Never let button or tab labels wrap onto two lines */
+/* Never let single-line button or nav labels wrap onto two lines */
 .btn-primary,
 .btn-secondary,
 .btn-sm,
 .pg-chip-btn,
-.nav-link,
-.walkthrough-tab,
-.showcase-tab,
-[role="tab"] {
+.nav-link {
   white-space: nowrap;
+}
+
+/* Multi-line card tabs must wrap text cleanly inside their bounds */
+.showcase-tab,
+.walkthrough-tab,
+.app-sidebar button[role="tab"],
+.walk-list button[role="tab"] {
+  white-space: normal;
+  min-width: 0;
+  overflow-wrap: break-word;
 }
 
 /* Crisp built-in system fonts on small text (<= 13.5px) */
