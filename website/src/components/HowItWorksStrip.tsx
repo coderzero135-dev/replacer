@@ -197,10 +197,10 @@ export function HowItWorksStrip() {
                   <div>
                     <strong>Local SQLite vault only</strong>
                     <div style={{ fontSize: 13.5, color: "var(--muted)" }}>
-                      No networking code in the desktop application
+                      No background network requests; voice model download is optional
                     </div>
                   </div>
-                  <span className="kbd-chip">Offline</span>
+                  <span className="kbd-chip">On-device</span>
                 </div>
               </div>
             )}
@@ -213,19 +213,20 @@ export function HowItWorksStrip() {
                     Non-focusing overlay
                   </span>
                 </div>
+                <div className="discord-pill-capture">
+                  <img
+                    src="/media/caret-pill-discord.webp"
+                    alt="Real Replacer Caret Pill floating above Discord offering defined, definition, and define while typing def"
+                    width={673}
+                    height={103}
+                    loading="lazy"
+                    decoding="async"
+                  />
+                </div>
                 <div className="vf-demo-lines">
                   <div className="vf-line">
-                    <span className="mono">Typing &ldquo;def&rdquo;</span>
-                    <div className="mini-pill">
-                      <span className="mini-pill-chip top">
-                        definitely <span className="kbd-chip">Tab</span>
-                      </span>
-                      <span className="mini-pill-chip">default</span>
-                    </div>
-                  </div>
-                  <div className="vf-line">
-                    <span>Accepts from words and bigrams you actually chose</span>
-                    <span className="kbd-chip">Alt+1..3</span>
+                    <span>Real capture inside Discord — floats above the cursor without taking focus</span>
+                    <span className="kbd-chip">Tab · Alt+1..3</span>
                   </div>
                 </div>
               </div>

@@ -1649,3 +1649,56 @@ a {
     transition: none;
   }
 }
+
+/* Real theme-matched desktop & Caret Pill screenshots */
+.theme-img-dark {
+  display: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .theme-img-light {
+    display: none;
+  }
+
+  :root:not([data-theme="light"]) .theme-img-dark {
+    display: block;
+  }
+}
+
+:root[data-theme="dark"] .theme-img-light {
+  display: none;
+}
+
+:root[data-theme="dark"] .theme-img-dark {
+  display: block;
+}
+
+.real-shot-frame {
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  overflow: hidden;
+  background: var(--bg-subtle);
+}
+
+.real-shot-img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1157 / 772;
+  object-fit: cover;
+}
+
+.discord-pill-capture {
+  margin-top: 12px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: #1a1c20;
+  padding: 12px;
+}
+
+.discord-pill-capture img {
+  display: block;
+  width: 100%;
+  max-width: 673px;
+  height: auto;
+  border-radius: 6px;
+}

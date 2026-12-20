@@ -1,35 +1,52 @@
-import { animate, AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { useRef, useState } from "react";
 import { APP_VERSION, SHOWCASE_SCREENS, SitePalette } from "../data/siteData";
-
-function CountUp({ to }: { to: number }) {
-  const prefersReduced = useReducedMotion();
-  const ref = useRef<HTMLSpanElement>(null);
-
-  useEffect(() => {
-    if (prefersReduced) {
-      if (ref.current) ref.current.textContent = to.toLocaleString();
-      return;
-    }
-    const controls = animate(0, to, {
-      duration: 0.85,
-      ease: [0.32, 0.72, 0, 1],
-      onUpdate: (v) => {
-        if (ref.current) {
-          ref.current.textContent = Math.round(v).toLocaleString();
-        }
-      },
-    });
-    return () => controls.stop();
-  }, [prefersReduced, to]);
-
-  return <span ref={ref}>{prefersReduced ? to.toLocaleString() : "0"}</span>;
-}
 
 interface AppShowcaseProps {
   palette?: SitePalette;
   onPaletteChange?: (p: SitePalette) => void;
 }
+
+const SCREEN_MEDIA: Record<
+  "typo" | "macros" | "overview" | "pill" | "rules",
+  { light: string; dark: string; w: number; h: number; alt: string }
+> = {
+  typo: {
+    light: "/media/app-typo-light.webp",
+    dark: "/media/app-typo-dark.webp",
+    w: 1157,
+    h: 772,
+    alt: "Replacer Typo and casing settings showing SymSpell autocorrect, 9 dictionary languages, Balanced aggressiveness, and capitalization rules",
+  },
+  macros: {
+    light: "/media/app-macros-light.webp",
+    dark: "/media/app-macros-dark.webp",
+    w: 1154,
+    h: 770,
+    alt: "Replacer Text macros editor with trigger search, Chat/Email/Support filters, dynamic variable chips, and live You type / You get preview",
+  },
+  overview: {
+    light: "/media/app-overview-light.webp",
+    dark: "/media/app-overview-dark.webp",
+    w: 1180,
+    h: 775,
+    alt: "Replacer Overview screen showing local SQLite fix counters, 14-day activity bars, and offline engine status",
+  },
+  pill: {
+    light: "/media/app-pill-light.webp",
+    dark: "/media/app-pill-dark.webp",
+    w: 1151,
+    h: 772,
+    alt: "Replacer Caret pill settings with live preview, Above/Below placement, opacity, vertical offset, and auto-hide timer",
+  },
+  rules: {
+    light: "/media/app-rules-light.webp",
+    dark: "/media/app-rules-dark.webp",
+    w: 1155,
+    h: 769,
+    alt: "Replacer App rules list configuring On, Suggest only, and Off behavior for apps like code.exe, cursor.exe, chatgpt.exe, and cs2.exe",
+  },
+};
 
 export function AppShowcase(_props: AppShowcaseProps) {
   const [screenId, setScreenId] = useState<
@@ -39,6 +56,7 @@ export function AppShowcase(_props: AppShowcaseProps) {
 
   const activeScreen =
     SHOWCASE_SCREENS.find((s) => s.id === screenId) ?? SHOWCASE_SCREENS[0];
+  const media = SCREEN_MEDIA[activeScreen.id];
 
   function handleTabKeyDown(e: React.KeyboardEvent<HTMLButtonElement>, idx: number) {
     let nextIdx: number | null = null;
@@ -66,12 +84,13 @@ export function AppShowcase(_props: AppShowcaseProps) {
           <div>
             <div className="eyebrow">Desktop interface</div>
             <h2 className="section-title">
-              Inspect every setting inside the native app window
+              Real screenshots from the Windows and macOS app
             </h2>
           </div>
           <p className="section-sub">
-            Built in Tauri 2 so the settings window launches immediately and
-            reads from your local SQLite database.
+            Built in Rust and Tauri 2 so every setting opens quickly and reads
+            from your local SQLite vault. Switches automatically with your light
+            or dark appearance setting.
           </p>
         </div>
 
@@ -138,8 +157,8 @@ export function AppShowcase(_props: AppShowcaseProps) {
                   color: "var(--muted)",
                 }}
               >
-                <strong style={{ color: "var(--accent)" }}>Local storage</strong> ·
-                SQLite on disk
+                <strong style={{ color: "var(--accent)" }}>100% Offline</strong> ·
+                Local SQLite database
               </div>
             </aside>
 
@@ -176,175 +195,26 @@ export function AppShowcase(_props: AppShowcaseProps) {
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -4 }}
                   transition={{ duration: 0.16, ease: [0.32, 0.72, 0, 1] }}
+                  className="real-shot-frame"
                 >
-              {screenId === "typo" && (
-                <div style={{ display: "grid", gap: 10 }}>
-                  <div className="app-setting-row">
-                    <div>
-                      <strong>SymSpell autocorrect (en_US)</strong>
-                      <div style={{ fontSize: 13.5, color: "var(--muted)" }}>
-                        Local spelling fixes across active desktop windows.
-                      </div>
-                    </div>
-                    <span className="mini-toggle" aria-hidden="true" />
-                  </div>
-                  <div className="app-setting-row">
-                    <div>
-                      <strong>Aggressiveness level</strong>
-                      <div style={{ fontSize: 13.5, color: "var(--muted)" }}>
-                        Balanced checks edit distance 2 on words of 4+ characters.
-                      </div>
-                    </div>
-                    <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-                      <span className="kbd-chip">Conservative</span>
-                      <span
-                        className="kbd-chip"
-                        style={{
-                          borderColor: "var(--accent)",
-                          color: "var(--accent)",
-                          fontWeight: 600,
-                        }}
-                      >
-                        Balanced
-                      </span>
-                      <span className="kbd-chip">Bold</span>
-                    </div>
-                  </div>
-                  <div className="app-setting-row">
-                    <div>
-                      <strong>Smart casing and punctuation</strong>
-                      <div style={{ fontSize: 13.5, color: "var(--muted)" }}>
-                        Fixes &ldquo;i&rdquo; &rarr; &ldquo;I&rdquo;, THis &rarr; This,
-                        hELLO &rarr; Hello, double-space &rarr; period.
-                      </div>
-                    </div>
-                    <span className="mini-toggle" aria-hidden="true" />
-                  </div>
-                </div>
-              )}
-
-              {screenId === "macros" && (
-                <div className="app-macros-split">
-                  <div style={{ display: "grid", gap: 8 }}>
-                    <div className="app-setting-row" style={{ borderColor: "var(--accent)" }}>
-                      <span className="mono" style={{ color: "var(--accent)", fontWeight: 600 }}>
-                        winver
-                      </span>
-                      <span className="kbd-chip">Support</span>
-                    </div>
-                    <div className="app-setting-row">
-                      <span className="mono">omw</span>
-                      <span className="kbd-chip">Chat</span>
-                    </div>
-                    <div className="app-setting-row">
-                      <span className="mono">sig</span>
-                      <span className="kbd-chip">Email</span>
-                    </div>
-                  </div>
-                  <div className="code-block">
-                    <div style={{ color: "var(--accent)", marginBottom: 6 }}>
-                      You type: winver + Space
-                    </div>
-                    <div>
-                      You get: Press Win + R, type winver, press Enter, and send
-                      a screenshot.
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {screenId === "overview" && (
-                <div
-                  style={{
-                    display: "grid",
-                    gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))",
-                    gap: 12,
-                  }}
-                >
-                  <div className="case-cell">
-                    <div className="mono" style={{ fontSize: 12, color: "var(--muted)" }}>
-                      AUTOCORRECTS
-                    </div>
-                    <div style={{ fontSize: 24, fontWeight: 700, marginTop: 6 }} className="tnum">
-                      <CountUp to={1428} />
-                    </div>
-                  </div>
-                  <div className="case-cell">
-                    <div className="mono" style={{ fontSize: 12, color: "var(--muted)" }}>
-                      MACROS EXPANDED
-                    </div>
-                    <div style={{ fontSize: 24, fontWeight: 700, marginTop: 6 }} className="tnum">
-                      <CountUp to={612} />
-                    </div>
-                  </div>
-                  <div className="case-cell">
-                    <div className="mono" style={{ fontSize: 12, color: "var(--muted)" }}>
-                      KEYSTROKES SAVED
-                    </div>
-                    <div
-                      className="tnum"
-                      style={{
-                        fontSize: 24,
-                        fontWeight: 700,
-                        marginTop: 6,
-                        color: "var(--accent)",
-                      }}
-                    >
-                      <CountUp to={48910} />
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {screenId === "pill" && (
-                <div
-                  className="app-setting-row"
-                  style={{ flexDirection: "column", alignItems: "flex-start" }}
-                >
-                  <div style={{ fontSize: 14, color: "var(--muted)" }}>
-                    Caret placement:{" "}
-                    <strong style={{ color: "var(--text)" }}>Above</strong> · Offset{" "}
-                    <strong style={{ color: "var(--text)" }}>20px</strong> · Fade{" "}
-                    <strong style={{ color: "var(--text)" }}>150 ms</strong>
-                  </div>
-                  <div className="mini-pill">
-                    <span className="mini-pill-chip top">
-                      <span>definitely</span>
-                      <span className="kbd-chip">Tab</span>
-                    </span>
-                    <span className="mini-pill-chip">
-                      <span>default</span>
-                      <span className="kbd-chip">Alt+2</span>
-                    </span>
-                    <span className="mini-pill-chip">
-                      <span>define</span>
-                      <span className="kbd-chip">Alt+3</span>
-                    </span>
-                  </div>
-                </div>
-              )}
-
-              {screenId === "rules" && (
-                <div style={{ display: "grid", gap: 8 }}>
-                  <div className="app-setting-row">
-                    <span className="mono">discord.exe · slack.exe · whatsapp.exe</span>
-                    <span
-                      className="kbd-chip"
-                      style={{ color: "var(--accent)", borderColor: "var(--accent)" }}
-                    >
-                      Active
-                    </span>
-                  </div>
-                  <div className="app-setting-row">
-                    <span className="mono">code.exe · cursor.exe · zed.exe</span>
-                    <span className="kbd-chip">Suggest only</span>
-                  </div>
-                  <div className="app-setting-row">
-                    <span className="mono">cmd.exe · powershell.exe · valorant.exe</span>
-                    <span className="kbd-chip">Off</span>
-                  </div>
-                </div>
-              )}
+                  <img
+                    src={media.light}
+                    alt={media.alt}
+                    width={media.w}
+                    height={media.h}
+                    loading="lazy"
+                    decoding="async"
+                    className="real-shot-img theme-img-light"
+                  />
+                  <img
+                    src={media.dark}
+                    alt={media.alt}
+                    width={media.w}
+                    height={media.h}
+                    loading="lazy"
+                    decoding="async"
+                    className="real-shot-img theme-img-dark"
+                  />
                 </motion.div>
               </AnimatePresence>
             </div>
