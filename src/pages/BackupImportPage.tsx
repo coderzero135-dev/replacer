@@ -89,6 +89,7 @@ export function BackupImportPage() {
   const [replaceExisting, setReplaceExisting] = useState(false);
   const [espansoYamlText, setEspansoYamlText] = useState("");
   const [lastReport, setLastReport] = useState<ImportReport | null>(null);
+  const [rollbackSnapshot, setRollbackSnapshot] = useState<string | null>(null);
   const jsonPreview = previewJsonBackup(importJsonText);
 
   async function handleExport() {
@@ -110,14 +111,28 @@ export function BackupImportPage() {
 
   async function handleImportJson() {
     if (!importJsonText.trim()) return;
+    const beforeSnapshot = await exportBackupJson();
     const report = await importBackupJson(importJsonText, replaceExisting);
     if (report) {
+      if (beforeSnapshot) setRollbackSnapshot(beforeSnapshot);
       setLastReport(report);
       pushToast({
         message: `JSON import: ${report.imported} added, ${report.updated} updated`,
       });
     } else {
       pushToast({ message: "JSON import failed — check valid Replacer backup JSON." });
+    }
+  }
+
+  async function handleRollback() {
+    if (!rollbackSnapshot) return;
+    const report = await importBackupJson(rollbackSnapshot, true);
+    if (report) {
+      setRollbackSnapshot(null);
+      setLastReport(report);
+      pushToast({ message: "Rolled back to the snapshot taken before your last import." });
+    } else {
+      pushToast({ message: "Rollback failed — please try restoring your exported JSON manually." });
     }
   }
 
@@ -131,8 +146,10 @@ export function BackupImportPage() {
       return;
     }
     if (!espansoYamlText.trim()) return;
+    const beforeSnapshot = await exportBackupJson();
     const report = await importEspansoYaml(espansoYamlText);
     if (report) {
+      if (beforeSnapshot) setRollbackSnapshot(beforeSnapshot);
       setLastReport(report);
       pushToast({
         message: `Espanso YAML: ${report.imported} added, ${report.updated} updated`,
@@ -167,11 +184,28 @@ export function BackupImportPage() {
       </header>
 
       {lastReport && (
-        <div className="warn-banner" style={{ marginBottom: 16 }}>
-          Imported: <strong className="tnum">{lastReport.imported}</strong> · Updated:{" "}
-          <strong className="tnum">{lastReport.updated}</strong> · Skipped:{" "}
-          <strong className="tnum">{lastReport.skipped}</strong>
-          {lastReport.errors.length > 0 && ` · Notes: ${lastReport.errors.join("; ")}`}
+        <div
+          className="warn-banner"
+          style={{
+            marginBottom: 16,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 12,
+            flexWrap: "wrap",
+          }}
+        >
+          <div>
+            Imported: <strong className="tnum">{lastReport.imported}</strong> · Updated:{" "}
+            <strong className="tnum">{lastReport.updated}</strong> · Skipped:{" "}
+            <strong className="tnum">{lastReport.skipped}</strong>
+            {lastReport.errors.length > 0 && ` · Notes: ${lastReport.errors.join("; ")}`}
+          </div>
+          {rollbackSnapshot && (
+            <button type="button" className="btn" onClick={() => void handleRollback()}>
+              Undo last import
+            </button>
+          )}
         </div>
       )}
 
