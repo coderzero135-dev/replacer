@@ -520,8 +520,14 @@ mod tests {
         let json = serde_json::to_string(&bundle).expect("serialize");
         let report = import_backup_json(&mut storage, &json, false).expect("import");
         assert_eq!(report.skipped, 2);
-        assert!(report.errors.iter().any(|e| e.contains("duplicate trigger")));
-        assert!(report.errors.iter().any(|e| e.contains("control characters")));
+        assert!(report
+            .errors
+            .iter()
+            .any(|e| e.contains("duplicate trigger")));
+        assert!(report
+            .errors
+            .iter()
+            .any(|e| e.contains("control characters")));
         let macros = storage.list_macros(None, None).expect("macros");
         assert_eq!(macros.len(), 1);
         assert_eq!(macros[0].body, "Best regards");
