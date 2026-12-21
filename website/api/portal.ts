@@ -44,6 +44,7 @@ interface BackupRecord {
 interface AccountRecord {
   email: string;
   passwordHash?: string;
+  sessionVersion?: number;
   createdAt: string;
   licenseKey?: string;
   licensePayload?: LicensePayload;
@@ -180,12 +181,19 @@ function safeOriginFromUrl(rawUrl: string): string {
 }
 
 function getClientIp(req: any): string {
+  // Prefer Vercel edge-set headers over client-modifiable X-Forwarded-For.
+  const vercelForwarded = headerValue(req, "x-vercel-forwarded-for");
+  if (vercelForwarded) {
+    return vercelForwarded.split(",")[0].trim() || "unknown";
+  }
+  const realIp = headerValue(req, "x-real-ip");
+  if (realIp) {
+    return realIp.trim();
+  }
   const forwarded = headerValue(req, "x-forwarded-for");
   if (forwarded) {
     return forwarded.split(",")[0].trim() || "unknown";
   }
-  const realIp = headerValue(req, "x-real-ip");
-  if (realIp) return realIp.trim();
   return String(req.socket?.remoteAddress ?? "unknown");
 }
 
@@ -206,9 +214,12 @@ function parseCookies(req: any): Record<string, string> {
   return out;
 }
 
-function signSessionToken(email: string, nowSecs: number): string {
+function signSessionToken(email: string, nowSecs: number, sessionVersion: number): string {
   const exp = nowSecs + 60 * 60 * 24 * 30;
-  const body = Buffer.from(JSON.stringify({ email, exp }), "utf8").toString("base64url");
+  const body = Buffer.from(
+    JSON.stringify({ email, exp, ver: sessionVersion }),
+    "utf8"
+  ).toString("base64url");
   const sig = crypto
     .createHmac("sha256", getSessionSecret())
     .update(body)
@@ -216,7 +227,10 @@ function signSessionToken(email: string, nowSecs: number): string {
   return `${body}.${sig}`;
 }
 
-function verifySessionToken(token: string | undefined, nowSecs: number): string | null {
+function verifySessionToken(
+  token: string | undefined,
+  nowSecs: number
+): { email: string; ver: number } | null {
   if (!token) return null;
   const parts = token.split(".");
   if (parts.length !== 2) return null;
@@ -231,14 +245,15 @@ function verifySessionToken(token: string | undefined, nowSecs: number): string 
     const parsed = JSON.parse(Buffer.from(body, "base64url").toString("utf8"));
     if (typeof parsed?.email !== "string" || typeof parsed?.exp !== "number") return null;
     if (parsed.exp < nowSecs) return null;
-    return normalizeEmail(parsed.email);
+    const ver = typeof parsed?.ver === "number" && Number.isInteger(parsed.ver) ? parsed.ver : 1;
+    return { email: normalizeEmail(parsed.email), ver };
   } catch {
     return null;
   }
 }
 
-function setSessionCookie(res: any, email: string, nowSecs: number) {
-  const token = signSessionToken(email, nowSecs);
+function setSessionCookie(res: any, email: string, nowSecs: number, sessionVersion = 1) {
+  const token = signSessionToken(email, nowSecs, sessionVersion);
   res.setHeader(
     "Set-Cookie",
     `${SESSION_COOKIE}=${encodeURIComponent(token)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${60 * 60 * 24 * 30}`
@@ -461,13 +476,13 @@ export function createPortalHandler(deps?: {
       if (req.method === "GET") {
         // Validate session secret is configured before verifying cookie.
         getSessionSecret();
-        const email = verifySessionToken(parseCookies(req)[SESSION_COOKIE], nowSecs);
-        if (!email) {
+        const session = verifySessionToken(parseCookies(req)[SESSION_COOKIE], nowSecs);
+        if (!session) {
           return res.status(200).json({ authenticated: false });
         }
-        const existing = await store.getJson(accountBlobPath(email));
+        const existing = await store.getJson(accountBlobPath(session.email));
         const account = existing?.data as AccountRecord | undefined;
-        if (!account) {
+        if (!account || (account.sessionVersion ?? 1) !== session.ver) {
           clearSessionCookie(res);
           return res.status(200).json({ authenticated: false });
         }
@@ -493,6 +508,19 @@ export function createPortalHandler(deps?: {
       const action = String(body.action ?? "").trim();
 
       if (action === "logout") {
+        const session = verifySessionToken(parseCookies(req)[SESSION_COOKIE], nowSecs);
+        if (session) {
+          // Revoke all previously issued session cookies server-side.
+          await mutateAccountWithRetry(store, session.email, (existing) => {
+            if (!existing) {
+              throw new HttpError(401, "Account not found.");
+            }
+            return {
+              ...existing,
+              sessionVersion: (existing.sessionVersion ?? 1) + 1,
+            };
+          }).catch(() => null);
+        }
         clearSessionCookie(res);
         return res.status(200).json({ ok: true, authenticated: false });
       }
@@ -535,11 +563,15 @@ export function createPortalHandler(deps?: {
         }
 
         const record = await mutateAccountWithRetry(store, email, (existing) => {
-          if (existing?.passwordHash) {
-            throw new HttpError(409, "An account for this email already exists. Sign in instead.");
+          if (existing?.passwordHash || existing?.licenseKey) {
+            throw new HttpError(
+              409,
+              "An account for this email already exists. Sign in with your license key or password instead."
+            );
           }
           return {
             email,
+            sessionVersion: 1,
             createdAt: existing?.createdAt ?? now.toISOString(),
             passwordHash: hashPassword(password),
             licenseKey: existing?.licenseKey,
@@ -548,7 +580,7 @@ export function createPortalHandler(deps?: {
             backup: existing?.backup,
           };
         });
-        setSessionCookie(res, email, nowSecs);
+        setSessionCookie(res, email, nowSecs, record.sessionVersion ?? 1);
         return res
           .status(200)
           .json({ ok: true, authenticated: true, account: sanitizeAccount(record) });
@@ -565,7 +597,7 @@ export function createPortalHandler(deps?: {
         if (!account || !account.passwordHash || !verifyPassword(password, account.passwordHash)) {
           return res.status(401).json({ error: "Invalid email or password." });
         }
-        setSessionCookie(res, email, nowSecs);
+        setSessionCookie(res, email, nowSecs, account.sessionVersion ?? 1);
         return res
           .status(200)
           .json({ ok: true, authenticated: true, account: sanitizeAccount(account) });
@@ -575,29 +607,49 @@ export function createPortalHandler(deps?: {
         const rawKey = String(body.licenseKey ?? "").trim();
         const payload = verifyRpl1KeyServer(rawKey);
         const email = normalizeEmail(payload.email);
-        const record = await mutateAccountWithRetry(store, email, (existing) => ({
-          email,
-          createdAt: existing?.createdAt ?? now.toISOString(),
-          passwordHash: existing?.passwordHash,
-          licenseKey: rawKey,
-          licensePayload: payload,
-          devices: Array.isArray(existing?.devices) ? existing.devices : [],
-          backup: existing?.backup,
-        }));
-        setSessionCookie(res, email, nowSecs);
+        const record = await mutateAccountWithRetry(store, email, (existing) => {
+          // Do not let an older or lower-tier key overwrite an existing Lifetime or newer license.
+          const keepExistingLicense =
+            Boolean(existing?.licenseKey && existing?.licensePayload) &&
+            ((existing!.licensePayload!.updates_until === null && payload.updates_until !== null) ||
+              existing!.licensePayload!.issued_at > payload.issued_at);
+          return {
+            email,
+            sessionVersion: existing?.sessionVersion ?? 1,
+            createdAt: existing?.createdAt ?? now.toISOString(),
+            passwordHash: existing?.passwordHash,
+            licenseKey: keepExistingLicense ? existing!.licenseKey : rawKey,
+            licensePayload: keepExistingLicense ? existing!.licensePayload : payload,
+            devices: Array.isArray(existing?.devices) ? existing.devices : [],
+            backup: existing?.backup,
+          };
+        });
+        setSessionCookie(res, email, nowSecs, record.sessionVersion ?? 1);
         return res
           .status(200)
           .json({ ok: true, authenticated: true, account: sanitizeAccount(record) });
       }
 
-      const sessionEmail = verifySessionToken(parseCookies(req)[SESSION_COOKIE], nowSecs);
-      if (!sessionEmail) {
+      const session = verifySessionToken(parseCookies(req)[SESSION_COOKIE], nowSecs);
+      if (!session) {
         return res.status(401).json({ error: "Sign in required." });
       }
+      const sessionCheck = await store.getJson(accountBlobPath(session.email));
+      const sessionAccount = sessionCheck?.data as AccountRecord | undefined;
+      if (!sessionAccount || (sessionAccount.sessionVersion ?? 1) !== session.ver) {
+        clearSessionCookie(res);
+        return res.status(401).json({ error: "Session expired. Sign in again." });
+      }
+      const sessionEmail = session.email;
 
       if (action === "attach_key") {
         const rawKey = String(body.licenseKey ?? "").trim();
         const payload = verifyRpl1KeyServer(rawKey);
+        if (normalizeEmail(payload.email) !== sessionEmail) {
+          return res
+            .status(403)
+            .json({ error: "This license key belongs to a different email address." });
+        }
         const updated = await mutateAccountWithRetry(store, sessionEmail, (existing) => {
           if (!existing) {
             clearSessionCookie(res);

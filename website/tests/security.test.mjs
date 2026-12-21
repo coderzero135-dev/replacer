@@ -568,3 +568,177 @@ test("webhook fails closed when BLOB_READ_WRITE_TOKEN is missing", async () => {
   await handler({ method: "POST", rawBody: "{}", headers: {} }, res);
   assert.equal(res.statusCode, 500);
 });
+
+function signTestRpl1(seedHex, payload) {
+  const prefix = Buffer.from("302e020100300506032b657004220420", "hex");
+  const privKey = crypto.createPrivateKey({
+    key: Buffer.concat([prefix, Buffer.from(seedHex, "hex")]),
+    format: "der",
+    type: "pkcs8",
+  });
+  const payloadB64 = Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
+  const msg = `RPL1.${payloadB64}`;
+  const sig = crypto.sign(null, Buffer.from(msg, "utf8"), privKey).toString("base64url");
+  return `${msg}.${sig}`;
+}
+
+test("portal blocks register takeover, foreign attach_key, lifetime downgrade, and revokes sessions on logout", async () => {
+  process.env.PORTAL_SESSION_SECRET = TEST_SESSION_SECRET;
+  process.env.REPLACER_ED25519_PRIVATE_KEY = TEST_ED25519_SEED;
+  process.env.NODE_ENV = "production";
+  const store = makeMemoryStore();
+  const now = new Date("2026-12-21T15:00:00Z");
+  const handler = createPortalHandler({ store, now: () => now, enforceRateLimit: false });
+
+  const aliceLifetimeKey = signTestRpl1(TEST_ED25519_SEED, {
+    v: 1,
+    id: "lic_alice_lt",
+    email: "alice@example.com",
+    tier: "pro",
+    seats: 3,
+    issued_at: "2026-12-01",
+    updates_until: null,
+  });
+  const aliceYearlyKey = signTestRpl1(TEST_ED25519_SEED, {
+    v: 1,
+    id: "lic_alice_yr",
+    email: "alice@example.com",
+    tier: "pro",
+    seats: 3,
+    issued_at: "2026-12-15",
+    updates_until: "2027-12-15",
+  });
+
+  // Pre-seed Alice's paid account with no passwordHash (as created by webhook)
+  const aliceHash = crypto.createHash("sha256").update("alice@example.com").digest("hex");
+  await store.putJson(
+    `portal/accounts/${aliceHash}.json`,
+    {
+      email: "alice@example.com",
+      createdAt: "2026-12-01T00:00:00Z",
+      licenseKey: aliceLifetimeKey,
+      licensePayload: {
+        v: 1,
+        id: "lic_alice_lt",
+        email: "alice@example.com",
+        tier: "pro",
+        seats: 3,
+        issued_at: "2026-12-01",
+        updates_until: null,
+      },
+      devices: [],
+    },
+    { allowOverwrite: false }
+  );
+
+  // 1) Intruder cannot claim Alice's pre-created paid account via register -> 409
+  const resTakeover = makeMockRes();
+  await handler(
+    {
+      method: "POST",
+      headers: { origin: "https://replacer.space" },
+      body: { action: "register", email: "alice@example.com", password: "attackerpassword1" },
+    },
+    resTakeover
+  );
+  assert.equal(resTakeover.statusCode, 409);
+
+  // 2) Yearly key login must NOT overwrite Alice's existing Lifetime license
+  const resKeyLogin = makeMockRes();
+  await handler(
+    {
+      method: "POST",
+      headers: { origin: "https://replacer.space" },
+      body: { action: "login_with_key", licenseKey: aliceYearlyKey },
+    },
+    resKeyLogin
+  );
+  assert.equal(resKeyLogin.statusCode, 200);
+  assert.equal(resKeyLogin.body.account.licensePayload.updates_until, null);
+  assert.equal(resKeyLogin.body.account.licenseKey, aliceLifetimeKey);
+
+  // 3) Logout revokes Alice's copied session cookie server-side
+  const aliceCookie = String(resKeyLogin.headers["set-cookie"]).split(";")[0];
+  const resLogout = makeMockRes();
+  await handler(
+    {
+      method: "POST",
+      headers: { origin: "https://replacer.space", cookie: aliceCookie },
+      body: { action: "logout" },
+    },
+    resLogout
+  );
+  assert.equal(resLogout.statusCode, 200);
+
+  const resStaleGet = makeMockRes();
+  await handler({ method: "GET", headers: { cookie: aliceCookie } }, resStaleGet);
+  assert.equal(resStaleGet.statusCode, 200);
+  assert.equal(resStaleGet.body.authenticated, false);
+
+  // 4) Bob cannot attach Alice's key onto Bob's account -> 403
+  const resBobReg = makeMockRes();
+  await handler(
+    {
+      method: "POST",
+      headers: { origin: "https://replacer.space" },
+      body: { action: "register", email: "bob@example.com", password: "bobstrongpassword" },
+    },
+    resBobReg
+  );
+  assert.equal(resBobReg.statusCode, 200);
+  const bobCookie = String(resBobReg.headers["set-cookie"]).split(";")[0];
+
+  const resForeignKey = makeMockRes();
+  await handler(
+    {
+      method: "POST",
+      headers: { origin: "https://replacer.space", cookie: bobCookie },
+      body: { action: "attach_key", licenseKey: aliceLifetimeKey },
+    },
+    resForeignKey
+  );
+  assert.equal(resForeignKey.statusCode, 403);
+});
+
+test("portal rate limit prefers x-vercel-forwarded-for over spoofed x-forwarded-for", async () => {
+  process.env.PORTAL_SESSION_SECRET = TEST_SESSION_SECRET;
+  process.env.REPLACER_ED25519_PRIVATE_KEY = TEST_ED25519_SEED;
+  process.env.NODE_ENV = "production";
+  const store = makeMemoryStore();
+  const handler = createPortalHandler({
+    store,
+    now: () => new Date("2026-12-21T15:00:00Z"),
+  });
+
+  // Rotate spoofed X-Forwarded-For while keeping same edge-set x-vercel-forwarded-for -> still hits 429
+  for (let i = 0; i < 10; i++) {
+    const r = makeMockRes();
+    await handler(
+      {
+        method: "POST",
+        headers: {
+          origin: "https://replacer.space",
+          "x-vercel-forwarded-for": "203.0.113.50",
+          "x-forwarded-for": `198.51.100.${i}`,
+        },
+        body: { action: "login_with_key", licenseKey: "invalid" },
+      },
+      r
+    );
+    assert.equal(r.statusCode, 400);
+  }
+  const rBlocked = makeMockRes();
+  await handler(
+    {
+      method: "POST",
+      headers: {
+        origin: "https://replacer.space",
+        "x-vercel-forwarded-for": "203.0.113.50",
+        "x-forwarded-for": "198.51.100.99",
+      },
+      body: { action: "login_with_key", licenseKey: "invalid" },
+    },
+    rBlocked
+  );
+  assert.equal(rBlocked.statusCode, 429);
+});
