@@ -1,0 +1,38 @@
+name: Uptime Check
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 */6 * * *" # Every 6 hours UTC
+
+permissions: {}
+
+jobs:
+  health-check:
+    name: Verify replacer.space endpoints
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check homepage, portal, webhook, and Discord endpoint
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          check() {
+            local name="$1"
+            local expected="$2"
+            shift 2
+            local code
+            code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 "$@")"
+            echo "$name -> HTTP $code (expected $expected)"
+            if [ "$code" != "$expected" ]; then
+              echo "::error::$name returned HTTP $code (expected $expected)"
+              exit 1
+            fi
+          }
+
+          check "Homepage" "200" -L "https://replacer.space/"
+          check "SEO Windows page" "200" -L "https://replacer.space/offline-autocorrect-windows/"
+          check "SEO Espanso page" "200" -L "https://replacer.space/espanso-alternative/"
+          check "Portal GET" "200" "https://replacer.space/api/portal"
+          check "Webhook unsigned POST" "401" -X POST -H "Content-Type: application/json" -d '{}' "https://replacer.space/api/issue-license"
+          check "Discord unsigned POST" "401" -X POST -H "Content-Type: application/json" -d '{}' "https://replacer.space/api/discord"

@@ -5,6 +5,48 @@ import { PageIcon } from "../components/Icons";
 import { Segmented } from "../components/Segmented";
 import { SettingsRow, SettingsSection } from "../components/SettingsGroup";
 
+const PROFILE_PRESETS: Array<{
+  id: string;
+  label: string;
+  mode: AppRuleMode;
+  summary: string;
+  winApps: string[];
+  macApps: string[];
+}> = [
+  {
+    id: "email",
+    label: "Email",
+    mode: "on",
+    summary: "Full macros & autocorrect",
+    winApps: ["outlook.exe", "thunderbird.exe"],
+    macApps: ["com.apple.mail", "com.microsoft.Outlook"],
+  },
+  {
+    id: "chat",
+    label: "Chat",
+    mode: "on",
+    summary: "Fast macros & typo fixes",
+    winApps: ["discord.exe", "slack.exe", "whatsapp.exe"],
+    macApps: ["com.hnc.Discord", "com.tinyspeck.slackmacgap"],
+  },
+  {
+    id: "code",
+    label: "Code editors",
+    mode: "suggest_only",
+    summary: "Suggest only (no auto-edits)",
+    winApps: ["code.exe", "windowsterminal.exe", "cursor.exe"],
+    macApps: ["com.microsoft.VSCode", "com.apple.Terminal"],
+  },
+  {
+    id: "games",
+    label: "Games",
+    mode: "off",
+    summary: "Off (zero hook interference)",
+    winApps: ["valorant-win64-shipping.exe", "cs2.exe", "steam.exe"],
+    macApps: ["com.valvesoftware.steam"],
+  },
+];
+
 export function AppRulesPage() {
   const rules = useReplacerStore((s) => s.appRules);
   const upsertAppRule = useReplacerStore((s) => s.upsertAppRule);
@@ -14,6 +56,18 @@ export function AppRulesPage() {
 
   const [appIdInput, setAppIdInput] = useState("");
   const [newMode, setNewMode] = useState<AppRuleMode>("suggest_only");
+
+  async function applyProfilePreset(preset: (typeof PROFILE_PRESETS)[number]) {
+    const targets = isMacPlatform() ? preset.macApps : preset.winApps;
+    let added = 0;
+    for (const appId of targets) {
+      const saved = await upsertAppRule(appId, preset.mode);
+      if (saved) added++;
+    }
+    pushToast({
+      message: `Applied ${preset.label} profile (${added} app rule${added === 1 ? "" : "s"}).`,
+    });
+  }
 
   async function handleAdd(e: React.FormEvent) {
     e.preventDefault();
@@ -69,6 +123,25 @@ export function AppRulesPage() {
           Add rule
         </button>
       </form>
+
+      <SettingsSection caption="Quick per-app profiles">
+        <div
+          className="settings-row"
+          style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}
+        >
+          {PROFILE_PRESETS.map((preset) => (
+            <button
+              key={preset.id}
+              type="button"
+              className="btn"
+              title={preset.summary}
+              onClick={() => void applyProfilePreset(preset)}
+            >
+              {preset.label} · {preset.summary}
+            </button>
+          ))}
+        </div>
+      </SettingsSection>
 
       <SettingsSection caption="Configured application rules">
         {rules.length === 0 ? (
