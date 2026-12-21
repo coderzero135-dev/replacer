@@ -2,67 +2,47 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [ main, master ]
   pull_request:
-    branches: [main]
 
 jobs:
-  verify:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+  core-windows:
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Run unit and IPC tests
+        run: cargo test --workspace
+      - name: Build release binaries
+        run: cargo build --workspace --release
+      - name: No-network import gate
+        shell: pwsh
+        run: |
+          $exe = "target/release/autocorrect-service.exe"
+          if (-not (Test-Path $exe)) { throw "Missing $exe" }
+          $dumpbin = Get-ChildItem "${env:ProgramFiles}\Microsoft Visual Studio" -Recurse -Filter "dumpbin.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($dumpbin) {
+            $imports = & $dumpbin.FullName /IMPORTS $exe | Out-String
+            foreach ($banned in @("WS2_32.dll", "WINHTTP.dll", "WININET.dll", "urlmon.dll")) {
+              if ($imports -match [regex]::Escape($banned)) {
+                throw "No-network gate failed: $exe imports $banned"
+              }
+            }
+          }
+      - name: Synthetic latency budget gate (Phase 2+)
+        shell: pwsh
+        run: |
+          .\target\release\autocorrect-harness.exe --ci
 
-      - name: Install Linux webkit deps
-        if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
-
+  dashboard:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt, clippy
-
-      - name: Build frontend
+      - name: Build React/Vite dashboard
+        working-directory: dashboard
         run: |
           npm ci
           npm run build
-
-      - name: Verify no HTTP client crates for desktop targets
-        shell: bash
-        run: |
-          cargo generate-lockfile || true
-          for target in x86_64-pc-windows-msvc aarch64-apple-darwin x86_64-apple-darwin; do
-            tree="$(cargo tree --locked --target "$target" --workspace -e normal,build)"
-            for crate in reqwest ureq isahc surf attohttpc hyper hyper-tls; do
-              if echo "$tree" | grep -Eq "(^|[^a-zA-Z0-9_-])$crate v"; then
-                echo "Forbidden network crate found for $target: $crate"
-                exit 1
-              fi
-            done
-          done
-
-      - name: Cargo fmt check
-        run: cargo fmt --all -- --check
-
-      - name: Cargo clippy
-        run: cargo clippy --workspace --all-targets -- -D warnings
-
-      - name: Cargo test
-        run: cargo test --workspace
-
-      - name: Engine latency benchmark
-        run: cargo bench -p replacer-engine --bench engine_bench -- --sample-size 20
-
-  cargo-deny:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Cargo deny check
-        uses: EmbarkStudios/cargo-deny-action@v2

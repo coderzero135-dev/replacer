@@ -1,0 +1,88 @@
+name: Security Scan
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 6 * * 1" # Weekly every Monday at 06:00 UTC
+  push:
+    branches: [main]
+    paths:
+      - "website/api/**"
+      - "website/vercel.json"
+      - "crates/storage/**"
+      - "src-tauri/capabilities/**"
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  secret-scan:
+    name: Gitleaks (secret scan)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Run Gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  sast-semgrep:
+    name: Semgrep (static analysis)
+    runs-on: ubuntu-latest
+    container:
+      image: semgrep/semgrep
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Run Semgrep security rules
+        run: |
+          semgrep scan \
+            --config p/security-audit \
+            --config p/typescript \
+            --config p/owasp-top-ten \
+            --exclude node_modules \
+            --exclude dist \
+            --exclude target \
+            --json \
+            --output semgrep-report.json \
+            website/api website/src src crates/storage/src || true
+          test -f semgrep-report.json
+
+      - name: Upload Semgrep report
+        uses: actions/upload-artifact@v4
+        with:
+          name: semgrep-report
+          path: semgrep-report.json
+          retention-days: 30
+
+  dast-zap-baseline:
+    name: OWASP ZAP Baseline (replacer.space)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Run ZAP passive baseline scan
+        uses: zaproxy/action-baseline@v0.14.0
+        with:
+          target: "https://replacer.space"
+          fail_action: false
+          cmd_options: "-a"
+
+      - name: Upload ZAP report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zap-baseline-report
+          path: |
+            report_html.html
+            report_md.md
+            report_json.json
+          if-no-files-found: warn
+          retention-days: 30

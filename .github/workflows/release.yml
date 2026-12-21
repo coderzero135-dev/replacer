@@ -7,24 +7,26 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   verify:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
           targets: x86_64-pc-windows-msvc, aarch64-apple-darwin, x86_64-apple-darwin
 
-      - name: Verify zero HTTP client crates across desktop targets
+      - name: Verify only the optional model downloader uses HTTP
         shell: bash
         run: |
           for target in x86_64-pc-windows-msvc aarch64-apple-darwin x86_64-apple-darwin; do
             tree="$(cargo tree --locked --target "$target" --workspace -e normal,build)"
-            for crate in reqwest ureq isahc surf attohttpc hyper hyper-tls; do
+            for crate in ureq isahc surf attohttpc hyper-tls native-tls; do
               if echo "$tree" | grep -Eq "(^|[^a-zA-Z0-9_-])$crate v"; then
                 echo "Forbidden network crate found for $target: $crate"
                 exit 1
@@ -52,6 +54,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@v4
         with:
@@ -74,21 +78,36 @@ jobs:
         env:
           WINDOWS_CERTIFICATE_BASE64: ${{ secrets.WINDOWS_CERTIFICATE_BASE64 }}
           WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+          AZURE_SIGNING_ENABLED: ${{ vars.AZURE_SIGNING_ENABLED }}
+          IS_TAG_RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') }}
         run: |
           if ([string]::IsNullOrWhiteSpace($env:WINDOWS_CERTIFICATE_BASE64)) {
-            Write-Host "WINDOWS_CERTIFICATE_BASE64 not set; skipping Authenticode PFX signing."
+            if ($env:AZURE_SIGNING_ENABLED -eq 'true') {
+              Write-Host "PFX secret not set; Azure Trusted Signing step will sign and verify."
+              exit 0
+            }
+            if ($env:IS_TAG_RELEASE -eq 'true') {
+              throw "Production tag releases require Windows code signing (WINDOWS_CERTIFICATE_BASE64 or AZURE_SIGNING_ENABLED=true)."
+            }
+            Write-Host "::warning::WINDOWS_CERTIFICATE_BASE64 not set; skipping Authenticode PFX signing for non-tag dry run."
             exit 0
           }
           $pfxPath = Join-Path $env:RUNNER_TEMP "replacer-codesign.pfx"
-          [IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE_BASE64))
-          $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
-          if (-not $signtool) { throw "signtool.exe not found on runner" }
-          $targets = Get-ChildItem target -Recurse -File | Where-Object { $_.Name -like "*-setup.exe" -or $_.Extension -eq ".msi" -or $_.Name -eq "replacer.exe" }
-          foreach ($file in $targets) {
-            & $signtool sign /f $pfxPath /p $env:WINDOWS_CERTIFICATE_PASSWORD /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 $file.FullName
-            if ($LASTEXITCODE -ne 0) { throw "signtool failed for $($file.FullName)" }
+          try {
+            [IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE_BASE64))
+            $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
+            if (-not $signtool) { throw "signtool.exe not found on runner" }
+            $targets = Get-ChildItem target -Recurse -File | Where-Object { $_.Name -like "*-setup.exe" -or $_.Extension -eq ".msi" -or $_.Name -eq "replacer.exe" }
+            if (-not $targets) { throw "No Windows release binaries found to sign" }
+            foreach ($file in $targets) {
+              & $signtool sign /f $pfxPath /p $env:WINDOWS_CERTIFICATE_PASSWORD /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 $file.FullName
+              if ($LASTEXITCODE -ne 0) { throw "signtool sign failed for $($file.FullName)" }
+              & $signtool verify /pa /v $file.FullName
+              if ($LASTEXITCODE -ne 0) { throw "signtool verify failed for $($file.FullName)" }
+            }
+          } finally {
+            if (Test-Path $pfxPath) { Remove-Item $pfxPath -Force }
           }
-          Remove-Item $pfxPath -Force
 
       - name: Sign Windows installers (Azure Trusted Signing if enabled)
         if: matrix.os == 'windows-latest' && vars.AZURE_SIGNING_ENABLED == 'true'
@@ -107,6 +126,18 @@ jobs:
           timestamp-rfc3161: http://timestamp.acs.microsoft.com
           timestamp-digest: SHA256
 
+      - name: Verify Windows Authenticode signatures (Azure Trusted Signing)
+        if: matrix.os == 'windows-latest' && vars.AZURE_SIGNING_ENABLED == 'true'
+        shell: pwsh
+        run: |
+          $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
+          if (-not $signtool) { throw "signtool.exe not found on runner" }
+          $targets = Get-ChildItem target -Recurse -File | Where-Object { $_.Name -like "*-setup.exe" -or $_.Extension -eq ".msi" -or $_.Name -eq "replacer.exe" }
+          foreach ($file in $targets) {
+            & $signtool verify /pa /v $file.FullName
+            if ($LASTEXITCODE -ne 0) { throw "signtool verify failed for $($file.FullName)" }
+          }
+
       - name: Build Tauri Universal DMG (macOS)
         if: matrix.os == 'macos-latest'
         shell: bash
@@ -123,22 +154,61 @@ jobs:
           APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
 
-      - name: Generate SHA256 checksums
+      - name: Generate and verify SHA256 checksums
         shell: bash
         run: |
           mkdir -p release-artifacts
           find target -type f \( -name "*.msi" -o -name "*-setup.exe" -o -name "*.dmg" \) -exec cp {} release-artifacts/ \;
           cd release-artifacts
+          test -n "$(ls -A .)" || { echo "No installer artifacts found"; exit 1; }
           if command -v sha256sum >/dev/null 2>&1; then
             sha256sum * > "SHA256SUMS-${{ matrix.target }}.txt"
+            sha256sum -c "SHA256SUMS-${{ matrix.target }}.txt"
           else
             shasum -a 256 * > "SHA256SUMS-${{ matrix.target }}.txt"
+            shasum -a 256 -c "SHA256SUMS-${{ matrix.target }}.txt"
           fi
 
-      - name: Upload assets to GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Upload built artifacts for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.target }}
+          path: release-artifacts/*
+          if-no-files-found: error
+
+  publish-release:
+    needs: build-release
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    environment: production-release
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - name: Download release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist-artifacts
+          merge-multiple: true
+
+      - name: Verify artifact checksums match built outputs
+        shell: bash
+        run: |
+          cd dist-artifacts
+          for sums in SHA256SUMS-*.txt; do
+            echo "Verifying $sums"
+            sha256sum -c "$sums"
+          done
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: "dist-artifacts/*"
+
+      - name: Upload verified assets to draft GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           draft: true
           generate_release_notes: true
-          files: release-artifacts/*
+          files: dist-artifacts/*
