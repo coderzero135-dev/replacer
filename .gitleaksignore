@@ -1,0 +1,4 @@
+# Confirmed non-secret test fixtures flagged by Gitleaks generic-api-key rule
+3616792a862d4cc8f15369a9bae5bfa2f2bfc0fe:website/tests/security.test.mjs:generic-api-key:14
+17b40ed1d56b885d73fdf2d77e25940eb7cbb054:src-tauri/src/deeplink.rs:generic-api-key:281
+17b40ed1d56b885d73fdf2d77e25940eb7cbb054:src-tauri/src/deeplink.rs:generic-api-key:283
