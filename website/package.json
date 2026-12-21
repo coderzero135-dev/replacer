@@ -10,7 +10,7 @@
     "test:security": "node --test tests/security.test.mjs"
   },
   "dependencies": {
-    "@vercel/blob": "^2.9.0",
+    "@vercel/blob": "^3.0.1",
     "@vercel/speed-insights": "^2.1.1",
     "motion": "^12.4.7",
     "react": "^18.3.1",
