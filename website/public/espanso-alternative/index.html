@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f7f8f6" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#111614" media="(prefers-color-scheme: dark)" />
+    <title>Espanso Alternative with GUI &amp; Autocorrect — Windows &amp; macOS | Replacer</title>
+    <meta
+      name="description"
+      content="Looking for an Espanso alternative with a visual dashboard, one-way Espanso YAML import, offline SymSpell autocorrect, and a floating caret suggestion pill? Meet Replacer."
+    />
+    <link rel="canonical" href="https://replacer.space/espanso-alternative/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Replacer" />
+    <meta property="og:url" content="https://replacer.space/espanso-alternative/" />
+    <meta property="og:title" content="Espanso Alternative with GUI &amp; Autocorrect — Replacer" />
+    <meta
+      property="og:description"
+      content="Import your Espanso YAML matches into a fast offline desktop app with visual macro editing, autocorrect, and caret suggestions."
+    />
+    <meta property="og:image" content="https://replacer.space/replacer-product.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" type="image/png" href="/replacer-icon.png" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #f7f8f6;
+        --card: #ffffff;
+        --subtle: #eff2ef;
+        --text: #17231f;
+        --muted: #55645d;
+        --line: #dde3df;
+        --accent: #1d5c48;
+        --accent-ink: #ffffff;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #111614;
+          --card: #1a211e;
+          --subtle: #202925;
+          --text: #eef2ef;
+          --muted: #a6b4ad;
+          --line: #29332f;
+          --accent: #7cc6a7;
+          --accent-ink: #0d1713;
+        }
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+        line-height: 1.65;
+        font-size: 16px;
+      }
+      main { max-width: 780px; margin: 0 auto; padding: 56px 24px 80px; }
+      header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 48px; }
+      .brand { display: inline-flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; font-weight: 600; }
+      .brand img { width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--line); }
+      h1 { font-family: Georgia, "Times New Roman", serif; font-size: clamp(32px, 5vw, 46px); line-height: 1.15; letter-spacing: -0.02em; margin: 0 0 18px; }
+      h2 { font-family: Georgia, "Times New Roman", serif; font-size: 24px; margin: 40px 0 12px; }
+      p, li { color: var(--muted); max-width: 65ch; }
+      .lead { font-size: 18px; color: var(--text); margin-bottom: 28px; }
+      .cta-row { display: flex; flex-wrap: wrap; gap: 12px; margin: 28px 0 40px; }
+      .btn {
+        display: inline-flex; align-items: center; justify-content: center;
+        min-height: 44px; padding: 0 20px; border-radius: 10px;
+        text-decoration: none; font-weight: 600; font-size: 15px; white-space: nowrap;
+      }
+      .btn-primary { background: var(--accent); color: var(--accent-ink); border: 1px solid var(--accent); }
+      .btn-secondary { background: var(--card); color: var(--text); border: 1px solid var(--line); }
+      table { width: 100%; border-collapse: collapse; margin: 20px 0; background: var(--card); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+      th, td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--line); font-size: 14.5px; }
+      th { color: var(--text); background: var(--subtle); }
+      td { color: var(--muted); }
+      tr:last-child td { border-bottom: none; }
+      code { font-family: ui-monospace, Consolas, monospace; font-size: 0.92em; background: var(--subtle); padding: 2px 6px; border-radius: 5px; color: var(--text); }
+      footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; }
+      footer a { color: var(--accent); text-decoration: none; }
+      footer a:hover { text-decoration: underline; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <a class="brand" href="/">
+          <img src="/replacer-icon.png" alt="Replacer logo" width="30" height="30" />
+          <span>Replacer</span>
+        </a>
+        <a class="btn btn-primary" href="/#pricing">Start free trial</a>
+      </header>
+
+      <h1>An Espanso alternative with a visual UI and offline autocorrect</h1>
+      <p class="lead">
+        Espanso is great if you love editing YAML files by hand. Replacer gives you the same
+        fast, local-first text expansion on Windows 11 and macOS 13+ — plus a clean visual dashboard,
+        SymSpell autocorrect, a floating caret suggestion pill, and one-way Espanso YAML import.
+      </p>
+
+      <div class="cta-row">
+        <a class="btn btn-primary" href="/#pricing">Try Replacer free for 14 days</a>
+        <a class="btn btn-secondary" href="/#walkthrough">See how it works</a>
+      </div>
+
+      <h2>Quick comparison</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Feature</th>
+            <th>Replacer</th>
+            <th>Espanso</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Visual macro editor &amp; conflict preview</td>
+            <td>Built in</td>
+            <td>Config files (YAML)</td>
+          </tr>
+          <tr>
+            <td>One-way Espanso YAML import</td>
+            <td>Supported (with undo rollback)</td>
+            <td>Native</td>
+          </tr>
+          <tr>
+            <td>On-device SymSpell autocorrect</td>
+            <td>Built in (Conservative / Balanced / Bold)</td>
+            <td>Manual matches</td>
+          </tr>
+          <tr>
+            <td>Floating Caret Pill suggestions</td>
+            <td>Built in (<code>Tab</code> / <code>Alt+1..3</code>)</td>
+            <td>Not built in</td>
+          </tr>
+          <tr>
+            <td>Local SQLite vault &amp; password skipping</td>
+            <td>Built in</td>
+            <td>File-based</td>
+          </tr>
+          <tr>
+            <td>Pricing</td>
+            <td>14-day trial, then $10/yr or $25 once</td>
+            <td>Free &amp; open source</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2>Switch in under a minute</h2>
+      <p>
+        Open <strong>Backup and import</strong> inside Replacer, paste or upload your existing
+        Espanso <code>match/*.yml</code> file, preview every entry, and import cleanly. You get a
+        one-click <strong>Undo last import</strong> rollback if you change your mind.
+      </p>
+
+      <footer>
+        <span>Replacer · Built by nips</span>
+        <span>
+          <a href="/">Home</a> ·
+          <a href="/offline-autocorrect-windows/">Windows offline autocorrect</a> ·
+          <a href="/#pricing">Pricing</a> ·
+          <a href="/#faq">FAQ</a>
+        </span>
+      </footer>
+    </main>
+  </body>
+</html>

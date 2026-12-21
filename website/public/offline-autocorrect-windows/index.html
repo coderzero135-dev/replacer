@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f7f8f6" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#111614" media="(prefers-color-scheme: dark)" />
+    <title>Offline Autocorrect for Windows 11 — System-Wide | Replacer</title>
+    <meta
+      name="description"
+      content="System-wide offline autocorrect for Windows 11. Fix typos in Chrome, Discord, Slack, Word, and VS Code with zero cloud uploads, 2-second undo, and password-field skipping."
+    />
+    <link rel="canonical" href="https://replacer.space/offline-autocorrect-windows/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Replacer" />
+    <meta property="og:url" content="https://replacer.space/offline-autocorrect-windows/" />
+    <meta property="og:title" content="Offline Autocorrect for Windows 11 — Replacer" />
+    <meta
+      property="og:description"
+      content="Fix typos across every Windows 11 app on-device. 14-day free trial, then $10/year or $25 one-time."
+    />
+    <meta property="og:image" content="https://replacer.space/replacer-product.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" type="image/png" href="/replacer-icon.png" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #f7f8f6;
+        --card: #ffffff;
+        --subtle: #eff2ef;
+        --text: #17231f;
+        --muted: #55645d;
+        --line: #dde3df;
+        --accent: #1d5c48;
+        --accent-ink: #ffffff;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #111614;
+          --card: #1a211e;
+          --subtle: #202925;
+          --text: #eef2ef;
+          --muted: #a6b4ad;
+          --line: #29332f;
+          --accent: #7cc6a7;
+          --accent-ink: #0d1713;
+        }
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+        line-height: 1.65;
+        font-size: 16px;
+      }
+      main { max-width: 780px; margin: 0 auto; padding: 56px 24px 80px; }
+      header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 48px; }
+      .brand { display: inline-flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; font-weight: 600; }
+      .brand img { width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--line); }
+      h1 { font-family: Georgia, "Times New Roman", serif; font-size: clamp(32px, 5vw, 46px); line-height: 1.15; letter-spacing: -0.02em; margin: 0 0 18px; }
+      h2 { font-family: Georgia, "Times New Roman", serif; font-size: 24px; margin: 40px 0 12px; }
+      p, li { color: var(--muted); max-width: 65ch; }
+      .lead { font-size: 18px; color: var(--text); margin-bottom: 28px; }
+      .cta-row { display: flex; flex-wrap: wrap; gap: 12px; margin: 28px 0 40px; }
+      .btn {
+        display: inline-flex; align-items: center; justify-content: center;
+        min-height: 44px; padding: 0 20px; border-radius: 10px;
+        text-decoration: none; font-weight: 600; font-size: 15px; white-space: nowrap;
+      }
+      .btn-primary { background: var(--accent); color: var(--accent-ink); border: 1px solid var(--accent); }
+      .btn-secondary { background: var(--card); color: var(--text); border: 1px solid var(--line); }
+      .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin: 24px 0; }
+      .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 18px; }
+      .card strong { display: block; margin-bottom: 6px; color: var(--text); }
+      code { font-family: ui-monospace, Consolas, monospace; font-size: 0.92em; background: var(--subtle); padding: 2px 6px; border-radius: 5px; color: var(--text); }
+      footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; }
+      footer a { color: var(--accent); text-decoration: none; }
+      footer a:hover { text-decoration: underline; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <a class="brand" href="/">
+          <img src="/replacer-icon.png" alt="Replacer logo" width="30" height="30" />
+          <span>Replacer</span>
+        </a>
+        <a class="btn btn-primary" href="/#pricing">Start free trial</a>
+      </header>
+
+      <h1>Offline autocorrect for Windows 11, across every app</h1>
+      <p class="lead">
+        Replacer runs natively in Rust on your PC to fix typos, double capitals, and standalone
+        <code>i</code> anywhere you type — Chrome, Discord, Slack, Notepad, Outlook, and VS Code —
+        without sending your keystrokes to the cloud.
+      </p>
+
+      <div class="cta-row">
+        <a class="btn btn-primary" href="/#pricing">Download 14-day free trial</a>
+        <a class="btn btn-secondary" href="/#playground">Try the live demo</a>
+      </div>
+
+      <div class="grid">
+        <div class="card">
+          <strong>On-device SymSpell engine</strong>
+          <span>Choose Conservative, Balanced, or Bold correction modes across English and 8 European dictionaries.</span>
+        </div>
+        <div class="card">
+          <strong>2-second undo &amp; Word Guard</strong>
+          <span>Press <code>Backspace</code> within 2 seconds to undo. Undo a word twice and Replacer learns to leave it alone.</span>
+        </div>
+        <div class="card">
+          <strong>Password fields skipped</strong>
+          <span>Windows UIA password controls and apps set to Off in App Rules bypass the engine completely.</span>
+        </div>
+        <div class="card">
+          <strong>Macros &amp; Caret Pill</strong>
+          <span>Expand shortcuts with variables like <code>{date}</code> and accept suggestions with <code>Tab</code>.</span>
+        </div>
+      </div>
+
+      <h2>Why not just use Windows built-in spellcheck?</h2>
+      <p>
+        Windows hardware-keyboard autocorrect does not work consistently inside desktop chat apps,
+        browsers, Electron apps, or code editors. Replacer hooks cleanly at the OS level, respects
+        <code>AltGr</code> layouts, pauses anytime with <code>Ctrl+Alt+A</code>, and stores your
+        rules in a local SQLite database on your PC.
+      </p>
+
+      <h2>Simple, honest pricing</h2>
+      <ul>
+        <li><strong>14-day free trial:</strong> Every feature included. No card or account required.</li>
+        <li><strong>Pro Yearly:</strong> $10/year for 3 devices, including updates.</li>
+        <li><strong>Pro Lifetime:</strong> $25 once for 3 devices, with a 30-day refund guarantee.</li>
+      </ul>
+
+      <footer>
+        <span>Replacer · Built by nips</span>
+        <span>
+          <a href="/">Home</a> ·
+          <a href="/espanso-alternative/">Espanso alternative</a> ·
+          <a href="/#pricing">Pricing</a> ·
+          <a href="/#faq">FAQ</a>
+        </span>
+      </footer>
+    </main>
+  </body>
+</html>

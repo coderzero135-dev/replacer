@@ -2,7 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
     {
-      "source": "/((?!api/).*)",
+      "source": "/((?!api/|offline-autocorrect-windows|espanso-alternative).*)",
       "destination": "/index.html"
     }
   ],
