@@ -10,6 +10,7 @@
 
   <p>
     <a href="https://replacer.space"><img src="https://img.shields.io/badge/website-replacer.space-1d5c48?style=flat-square" alt="Website" /></a>
+    <a href="https://discord.gg/r82ksjDGQn"><img src="https://img.shields.io/badge/Discord-Join%20Community-5865F2?style=flat-square&logo=discord&logoColor=white" alt="Discord Community" /></a>
     <a href="https://github.com/coderzero135-dev/replacer/actions/workflows/ci.yml"><img src="https://github.com/coderzero135-dev/replacer/actions/workflows/ci.yml/badge.svg?style=flat-square" alt="CI" /></a>
     <a href="https://github.com/coderzero135-dev/replacer-downloads/releases/latest"><img src="https://img.shields.io/badge/release-v0.1.7-17231f?style=flat-square" alt="Latest release v0.1.7" /></a>
     <img src="https://img.shields.io/badge/platform-Windows%2011%20%7C%20macOS%2013%2B-293832?style=flat-square" alt="Platforms" />
@@ -150,5 +151,6 @@ npm --prefix website run build
 
 - **License:** Proprietary (`LicenseRef-Proprietary`)
 - **Website:** [https://replacer.space](https://replacer.space)
+- **Community:** [Discord Server](https://discord.gg/r82ksjDGQn)
 - **Support & Security:** `support@replacer.space`
 - **Built by:** nips

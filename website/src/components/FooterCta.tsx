@@ -193,6 +193,15 @@ export function FooterCta({
               <li>
                 <a href="mailto:support@replacer.space">support@replacer.space</a>
               </li>
+              <li>
+                <a
+                  href="https://discord.gg/r82ksjDGQn"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Discord community
+                </a>
+              </li>
             </ul>
           </div>
 

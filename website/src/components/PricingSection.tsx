@@ -343,6 +343,14 @@ export function PricingSection({
           <a href="mailto:support@replacer.space" className="btn-secondary btn-sm">
             Email support@replacer.space
           </a>
+          <a
+            href="https://discord.gg/r82ksjDGQn"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn-secondary btn-sm"
+          >
+            Join Discord
+          </a>
         </div>
       </div>
 
