@@ -83,6 +83,17 @@ impl Default for CaretPillSettings {
     }
 }
 
+fn default_voice_shortcut() -> String {
+    #[cfg(target_os = "macos")]
+    {
+        "Ctrl+Option+V".to_string()
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        "Ctrl+Alt+V".to_string()
+    }
+}
+
 /// Complete persistent application configuration stored in `settings`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AppSettings {
@@ -92,6 +103,8 @@ pub struct AppSettings {
     pub palette: ThemePalette,
     pub theme_mode: ThemeMode,
     pub pause_shortcut: String,
+    #[serde(default = "default_voice_shortcut")]
+    pub voice_shortcut: String,
     pub store_typed_text: bool,
     pub launch_at_login: bool,
     pub onboarding_completed: bool,
@@ -113,6 +126,7 @@ impl Default for AppSettings {
             pause_shortcut: "Ctrl+Option+A".to_string(),
             #[cfg(not(target_os = "macos"))]
             pause_shortcut: "Ctrl+Alt+A".to_string(),
+            voice_shortcut: default_voice_shortcut(),
             store_typed_text: false,
             launch_at_login: true,
             onboarding_completed: false,

@@ -79,6 +79,7 @@ export interface AppSettings {
   palette: ThemePalette;
   theme_mode: ThemeMode;
   pause_shortcut: string;
+  voice_shortcut: string;
   store_typed_text: boolean;
   launch_at_login: boolean;
   onboarding_completed: boolean;

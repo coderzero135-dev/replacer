@@ -62,6 +62,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   palette: "emerald",
   theme_mode: "system",
   pause_shortcut: isMacPlatform() ? "Ctrl+Option+A" : "Ctrl+Alt+A",
+  voice_shortcut: isMacPlatform() ? "Ctrl+Option+V" : "Ctrl+Alt+V",
   store_typed_text: false,
   launch_at_login: true,
   onboarding_completed: false,

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { invokeSafe, useReplacerStore } from "../app/store";
-import { formatShortcut, PasteMode, ThemeMode, ThemePalette } from "../app/types";
+import { formatShortcut, isMacPlatform, PasteMode, ThemeMode, ThemePalette } from "../app/types";
 import { PageIcon } from "../components/Icons";
 import { Segmented } from "../components/Segmented";
 import { SettingsRow, SettingsSection } from "../components/SettingsGroup";
@@ -54,6 +54,48 @@ export function PreferencesPage() {
     }
   }
   const [voiceModelCancelling, setVoiceModelCancelling] = useState(false);
+  const [capturingVoiceKey, setCapturingVoiceKey] = useState(false);
+
+  const defaultVoiceShortcut = isMacPlatform() ? "Ctrl+Option+V" : "Ctrl+Alt+V";
+
+  useEffect(() => {
+    if (!capturingVoiceKey) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.key === "Escape") {
+        setCapturingVoiceKey(false);
+        return;
+      }
+      const lower = event.key.toLowerCase();
+      if (["control", "alt", "shift", "meta", "os"].includes(lower)) {
+        return;
+      }
+      const parts: string[] = [];
+      if (event.ctrlKey) parts.push("Ctrl");
+      if (event.altKey) parts.push(isMacPlatform() ? "Option" : "Alt");
+      if (event.shiftKey) parts.push("Shift");
+      if (event.metaKey) parts.push(isMacPlatform() ? "Cmd" : "Win");
+      const keyLabel =
+        event.key === " "
+          ? "Space"
+          : event.key.length === 1
+          ? event.key.toUpperCase()
+          : event.key;
+      parts.push(keyLabel);
+      const combo = parts.join("+");
+      if (combo.toLowerCase() === settings.pause_shortcut.toLowerCase()) {
+        pushToast({ message: "That shortcut is already used for Pause/Resume." });
+        return;
+      }
+      setCapturingVoiceKey(false);
+      void saveSettings({ ...settings, voice_shortcut: combo }).then(() =>
+        pushToast({ message: `Push-to-record shortcut set to ${combo}.` })
+      );
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [capturingVoiceKey, pushToast, saveSettings, settings]);
 
   useEffect(() => {
     void invokeSafe<boolean>("voice_model_installed").then((installed) => {
@@ -318,6 +360,45 @@ export function PreferencesPage() {
                   }}
                 >
                   Download model · 77.7 MB
+                </button>
+              )}
+            </div>
+          }
+        />
+        <SettingsRow
+          title="Push-to-record shortcut"
+          description="Click Set shortcut, press your key combination (Escape to cancel). Saved locally in your settings."
+          control={
+            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+              <span className="kbd-chip">
+                {capturingVoiceKey
+                  ? "Press keys…"
+                  : settings.voice_shortcut || defaultVoiceShortcut}
+              </span>
+              <button
+                type="button"
+                className={`btn${capturingVoiceKey ? " primary" : ""}`}
+                onClick={() => setCapturingVoiceKey((v) => !v)}
+              >
+                {capturingVoiceKey ? "Cancel" : "Set shortcut"}
+              </button>
+              {settings.voice_shortcut !== defaultVoiceShortcut && (
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => {
+                    setCapturingVoiceKey(false);
+                    void saveSettings({
+                      ...settings,
+                      voice_shortcut: defaultVoiceShortcut,
+                    }).then(() =>
+                      pushToast({
+                        message: `Push-to-record shortcut reset to ${defaultVoiceShortcut}.`,
+                      })
+                    );
+                  }}
+                >
+                  Reset
                 </button>
               )}
             </div>
