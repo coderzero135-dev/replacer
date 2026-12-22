@@ -31,7 +31,6 @@ jobs:
         env:
           WEBHOOK_URL: ${{ secrets.DISCORD_CHANGELOG_WEBHOOK_URL }}
           EVENT_NAME: ${{ github.event_name }}
-          EVENT_PATH: ${{ github.event_path }}
           MANUAL_TITLE: ${{ inputs.title }}
           MANUAL_MESSAGE: ${{ inputs.message }}
         run: |
@@ -44,7 +43,10 @@ jobs:
             }
 
             const eventName = process.env.EVENT_NAME;
-            const payload = JSON.parse(fs.readFileSync(process.env.EVENT_PATH, "utf8"));
+            const payload =
+              eventName !== "workflow_dispatch" && process.env.GITHUB_EVENT_PATH
+                ? JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH, "utf8"))
+                : {};
             const EMERALD = 0x10b981;
 
             let embed = null;
