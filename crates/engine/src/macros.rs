@@ -50,6 +50,8 @@ pub struct MacroDef {
     pub group: String,
     pub expand_on: ExpandOn,
     pub use_count: u64,
+    #[serde(default)]
+    pub paste_mode: Option<PasteMode>,
 }
 
 /// Unit for `{{date+N<unit>}}` arithmetic.

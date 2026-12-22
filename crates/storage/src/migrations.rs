@@ -2,7 +2,12 @@ use rusqlite::Connection;
 
 use crate::error::StorageError;
 
-pub const CURRENT_SCHEMA_VERSION: i64 = 7;
+pub const CURRENT_SCHEMA_VERSION: i64 = 8;
+
+const MIGRATION_V8_SQL: &str = r#"
+ALTER TABLE macros ADD COLUMN paste_mode TEXT
+    CHECK (paste_mode IS NULL OR paste_mode IN ('auto', 'collective_paste', 'keystroke'));
+"#;
 
 const MIGRATION_V7_SQL: &str = r#"
 CREATE TABLE IF NOT EXISTS app_overrides (
@@ -92,6 +97,16 @@ pub fn apply_migrations(conn: &mut Connection, now_ts: i64) -> Result<i64, Stora
         tx.execute(
             "INSERT INTO schema_migrations (version, applied_at) VALUES (?1, ?2)",
             rusqlite::params![7_i64, now_ts],
+        )?;
+        tx.commit()?;
+    }
+
+    if current < 8 {
+        let tx = conn.transaction()?;
+        tx.execute_batch(MIGRATION_V8_SQL)?;
+        tx.execute(
+            "INSERT INTO schema_migrations (version, applied_at) VALUES (?1, ?2)",
+            rusqlite::params![8_i64, now_ts],
         )?;
         tx.commit()?;
     }

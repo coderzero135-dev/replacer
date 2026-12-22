@@ -273,7 +273,12 @@ impl Engine {
         if erase_count > 0 {
             sink.send_backspaces(erase_count)?;
         }
-        let use_paste = should_use_clipboard_paste(&rendered.text, self.config.paste_mode);
+        let effective_paste_mode = self
+            .macros
+            .get_mut_by_trigger(&prompt.trigger)
+            .and_then(|m| m.paste_mode)
+            .unwrap_or(self.config.paste_mode);
+        let use_paste = should_use_clipboard_paste(&rendered.text, effective_paste_mode);
         emit_rendered(sink, &rendered.text, use_paste, rendered.caret_left_chars)?;
 
         if let Some(m) = self.macros.get_mut_by_trigger(&prompt.trigger) {
@@ -906,7 +911,8 @@ impl Engine {
                 if erase_on_screen > 0 {
                     sink.send_backspaces(erase_on_screen)?;
                 }
-                let use_paste = should_use_clipboard_paste(&rendered.text, self.config.paste_mode);
+                let effective_paste_mode = macro_def.paste_mode.unwrap_or(self.config.paste_mode);
+                let use_paste = should_use_clipboard_paste(&rendered.text, effective_paste_mode);
                 emit_rendered(sink, &rendered.text, use_paste, rendered.caret_left_chars)?;
 
                 if let Some(m) = self.macros.get_mut_by_trigger(&macro_def.trigger) {
@@ -1027,6 +1033,7 @@ mod tests {
                 group: "Chat".to_string(),
                 expand_on: ExpandOn::Space,
                 use_count: 0,
+                paste_mode: None,
             },
             MacroDef {
                 id: 2,
@@ -1035,6 +1042,7 @@ mod tests {
                 group: "Email".to_string(),
                 expand_on: ExpandOn::Tab,
                 use_count: 0,
+                paste_mode: None,
             },
             MacroDef {
                 id: 3,
@@ -1043,6 +1051,7 @@ mod tests {
                 group: "Chat".to_string(),
                 expand_on: ExpandOn::Instantly,
                 use_count: 0,
+                paste_mode: None,
             },
             MacroDef {
                 id: 4,
@@ -1051,6 +1060,7 @@ mod tests {
                 group: "Support".to_string(),
                 expand_on: ExpandOn::Space,
                 use_count: 0,
+                paste_mode: None,
             },
             MacroDef {
                 id: 5,
@@ -1059,6 +1069,7 @@ mod tests {
                 group: "Email".to_string(),
                 expand_on: ExpandOn::Space,
                 use_count: 0,
+                paste_mode: None,
             },
             MacroDef {
                 id: 6,
@@ -1067,6 +1078,7 @@ mod tests {
                 group: "Support".to_string(),
                 expand_on: ExpandOn::Space,
                 use_count: 0,
+                paste_mode: None,
             },
             MacroDef {
                 id: 7,
@@ -1075,6 +1087,7 @@ mod tests {
                 group: "Support".to_string(),
                 expand_on: ExpandOn::Space,
                 use_count: 0,
+                paste_mode: None,
             },
         ]
     }
@@ -1509,6 +1522,7 @@ mod tests {
                 group: "All".to_string(),
                 expand_on: ExpandOn::Space,
                 use_count: 0,
+                paste_mode: None,
             })
             .is_err());
 
@@ -1521,6 +1535,7 @@ mod tests {
                 group: "All".to_string(),
                 expand_on: ExpandOn::Space,
                 use_count: 0,
+                paste_mode: None,
             })
             .expect("valid macro");
         let mut sink = MemoryTextSink::default();
@@ -1614,5 +1629,47 @@ mod tests {
         type_seq(&mut engine, &mut sink, &st, "their is ");
         assert_eq!(sink.text(), "their is ");
         assert!(engine.grammar_hints().active_hint().is_none());
+    }
+
+    #[test]
+    fn per_macro_paste_mode_overrides_global_setting() {
+        let cfg = EngineConfig {
+            paste_mode: PasteMode::Auto,
+            ..EngineConfig::default()
+        };
+        let macros = vec![
+            MacroDef {
+                id: 1,
+                trigger: "mline_type".to_string(),
+                body: "line1\nline2".to_string(),
+                group: "All".to_string(),
+                expand_on: ExpandOn::Space,
+                use_count: 0,
+                paste_mode: Some(PasteMode::Keystroke),
+            },
+            MacroDef {
+                id: 2,
+                trigger: "short_paste".to_string(),
+                body: "hi".to_string(),
+                group: "All".to_string(),
+                expand_on: ExpandOn::Space,
+                use_count: 0,
+                paste_mode: Some(PasteMode::CollectivePaste),
+            },
+        ];
+        let mut engine = Engine::new(cfg, macros, []).expect("engine init");
+        let mut sink = MemoryTextSink::default();
+        let st = test_state();
+
+        // Multi-line macro with Keystroke override uses direct typing, NOT clipboard paste.
+        type_seq(&mut engine, &mut sink, &st, "mline_type ");
+        assert_eq!(sink.paste_calls, 0);
+        assert_eq!(sink.text(), "line1\nline2 ");
+
+        // Short single-line macro with CollectivePaste override uses clipboard paste.
+        sink = MemoryTextSink::default();
+        type_seq(&mut engine, &mut sink, &st, "short_paste ");
+        assert_eq!(sink.paste_calls, 1);
+        assert_eq!(sink.text(), "hi ");
     }
 }

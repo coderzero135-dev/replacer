@@ -107,6 +107,7 @@ export interface MacroRow {
   group: string;
   expand_on: ExpandOn;
   use_count: number;
+  paste_mode?: PasteMode | null;
   created_at: number;
   updated_at: number;
 }
@@ -117,6 +118,7 @@ export interface UpsertMacroInput {
   body: string;
   group: string;
   expand_on: ExpandOn;
+  paste_mode?: PasteMode | null;
 }
 
 export interface MacroPreviewResult {

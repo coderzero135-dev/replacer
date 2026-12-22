@@ -21,11 +21,11 @@ fn disk_migration_and_reopen_idempotency() {
     let db_path = temp_db_path("migrations");
     {
         let store = Storage::open(&db_path).expect("open first time");
-        assert_eq!(store.schema_version(), 7);
+        assert_eq!(store.schema_version(), 8);
     }
     {
         let store = Storage::open(&db_path).expect("reopen idempotent");
-        assert_eq!(store.schema_version(), 7);
+        assert_eq!(store.schema_version(), 8);
         assert!(store.list_macros(None, None).expect("macros").is_empty());
     }
     let _ = fs::remove_file(&db_path);
@@ -42,6 +42,7 @@ fn macros_word_guard_and_app_rules_crud() {
             body: "on my way".to_string(),
             group: "Chat".to_string(),
             expand_on: ExpandOn::Space,
+            paste_mode: None,
         })
         .expect("insert omw");
     let sig = store
@@ -51,6 +52,7 @@ fn macros_word_guard_and_app_rules_crud() {
             body: "Best,\nNips".to_string(),
             group: "Email".to_string(),
             expand_on: ExpandOn::Tab,
+            paste_mode: None,
         })
         .expect("insert sig");
 
@@ -69,6 +71,7 @@ fn macros_word_guard_and_app_rules_crud() {
             body: "Warm regards,\nNips".to_string(),
             group: "Email".to_string(),
             expand_on: ExpandOn::Tab,
+            paste_mode: None,
         })
         .expect("update sig");
     assert_eq!(updated.body, "Warm regards,\nNips");
@@ -215,6 +218,7 @@ fn trial_anchors_survive_db_deletion_and_forget_everything_and_stay_out_of_expor
                 body: "Best regards".to_string(),
                 group: "Work".to_string(),
                 expand_on: ExpandOn::Space,
+                paste_mode: None,
             })
             .expect("insert macro");
 

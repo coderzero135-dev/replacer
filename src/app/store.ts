@@ -14,6 +14,7 @@ import {
   MacroRow,
   OverviewStats,
   PageId,
+  PasteMode,
   SuggestionStats,
   ThemeMode,
   ThemePalette,
@@ -156,7 +157,8 @@ interface ReplacerStore {
   previewMacro: (
     typedTrigger: string,
     body: string,
-    expandOn: ExpandOn
+    expandOn: ExpandOn,
+    pasteMode?: PasteMode | null
   ) => Promise<MacroPreviewResult>;
 
   loadWordGuard: () => Promise<void>;
@@ -347,11 +349,12 @@ export const useReplacerStore = create<ReplacerStore>((set, get) => ({
     return true;
   },
 
-  previewMacro: async (typedTrigger, body, expandOn) => {
+  previewMacro: async (typedTrigger, body, expandOn, pasteModeOverride) => {
     const res = await invokeSafe<MacroPreviewResult>("preview_macro", {
       typedTrigger,
       body,
       expandOn,
+      pasteMode: pasteModeOverride ?? null,
       clipboard: "clipboard-text",
       promptValues: null,
     });
@@ -362,7 +365,7 @@ export const useReplacerStore = create<ReplacerStore>((set, get) => ({
       .replace(/\{time\}/g, new Date().toTimeString().slice(0, 5))
       .replace(/\{clipboard\}/g, "clipboard-text")
       .replace(/\{\{cursor\}\}/g, "");
-    const pasteMode = get().settings.engine.paste_mode ?? "auto";
+    const pasteMode = pasteModeOverride ?? get().settings.engine.paste_mode ?? "auto";
     return {
       rendered: rendered + suffix,
       needs_prompt: /\{\{[a-zA-Z0-9_-]+\}\}/.test(rendered),

@@ -63,6 +63,7 @@ fn bench_key_handling(c: &mut Criterion) {
         group: "Chat".to_string(),
         expand_on: ExpandOn::Space,
         use_count: 0,
+        paste_mode: None,
     }];
 
     let mut engine = match Engine::new(cfg, macros, []) {

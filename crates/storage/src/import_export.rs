@@ -180,16 +180,18 @@ pub fn import_backup_json(
             |row| row.get(0),
         )?;
 
+        let paste_mode_sql = m.paste_mode.map(crate::paste_mode_to_str);
         let use_count_sql = i64::try_from(m.use_count).unwrap_or(i64::MAX);
         tx.execute(
-            "INSERT INTO macros (trigger, body, \"group\", expand_on, use_count, created_at, updated_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+            "INSERT INTO macros (trigger, body, \"group\", expand_on, paste_mode, use_count, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
              ON CONFLICT(trigger) DO UPDATE SET
                body = excluded.body,
                \"group\" = excluded.\"group\",
                expand_on = excluded.expand_on,
+               paste_mode = excluded.paste_mode,
                updated_at = excluded.updated_at",
-            rusqlite::params![trigger, m.body, group, expand_on, use_count_sql, now, now],
+            rusqlite::params![trigger, m.body, group, expand_on, paste_mode_sql, use_count_sql, now, now],
         )?;
         if existed {
             report.updated += 1;
@@ -425,6 +427,7 @@ pub fn import_espanso_yaml(
                 body: normalized_body.clone(),
                 group: "Imported".to_string(),
                 expand_on,
+                paste_mode: None,
             });
         }
     }
@@ -543,6 +546,7 @@ mod tests {
                 group: "Work".to_string(),
                 expand_on: ExpandOn::Space,
                 use_count: 3,
+                paste_mode: None,
                 created_at: 1_700_000_000,
                 updated_at: 1_700_000_000,
             }],
@@ -594,6 +598,7 @@ mod tests {
             group: "Work".to_string(),
             expand_on: ExpandOn::Space,
             use_count: 0,
+            paste_mode: None,
             created_at: 0,
             updated_at: 0,
         });
@@ -604,6 +609,7 @@ mod tests {
             group: "Work".to_string(),
             expand_on: ExpandOn::Space,
             use_count: 0,
+            paste_mode: None,
             created_at: 0,
             updated_at: 0,
         });

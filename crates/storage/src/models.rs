@@ -144,6 +144,8 @@ pub struct MacroRow {
     pub group: String,
     pub expand_on: ExpandOn,
     pub use_count: u64,
+    #[serde(default)]
+    pub paste_mode: Option<replacer_engine::macros::PasteMode>,
     pub created_at: i64,
     pub updated_at: i64,
 }
@@ -157,6 +159,7 @@ impl From<&MacroRow> for MacroDef {
             group: row.group.clone(),
             expand_on: row.expand_on,
             use_count: row.use_count,
+            paste_mode: row.paste_mode,
         }
     }
 }
@@ -169,6 +172,8 @@ pub struct UpsertMacroInput {
     pub body: String,
     pub group: String,
     pub expand_on: ExpandOn,
+    #[serde(default)]
+    pub paste_mode: Option<replacer_engine::macros::PasteMode>,
 }
 
 /// Stored Word Guard item.

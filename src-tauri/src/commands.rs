@@ -435,16 +435,18 @@ pub fn preview_macro(
     typed_trigger: String,
     body: String,
     expand_on: ExpandOn,
+    paste_mode: Option<PasteMode>,
     clipboard: Option<String>,
     prompt_values: Option<HashMap<String, String>>,
 ) -> MacroPreviewResult {
-    let paste_mode = state
+    let global_paste_mode = state
         .storage
         .lock()
         .ok()
         .and_then(|s| s.get_settings().ok())
         .map(|s| s.engine.paste_mode)
         .unwrap_or(PasteMode::Auto);
+    let effective_paste_mode = paste_mode.unwrap_or(global_paste_mode);
     let now_local = Local::now().naive_local();
     let trailing = match expand_on {
         ExpandOn::Space => Some(' '),
@@ -467,7 +469,7 @@ pub fn preview_macro(
             uses_clipboard_paste: false,
         },
         MacroRenderOutcome::Ready(r) => {
-            let uses_clipboard_paste = should_use_clipboard_paste(&r.text, paste_mode);
+            let uses_clipboard_paste = should_use_clipboard_paste(&r.text, effective_paste_mode);
             MacroPreviewResult {
                 rendered: r.text,
                 needs_prompt: false,

@@ -190,7 +190,7 @@ impl Storage {
             .map(str::to_string);
 
         let mut stmt = self.conn.prepare(
-            "SELECT id, trigger, body, \"group\", expand_on, use_count, created_at, updated_at
+            "SELECT id, trigger, body, \"group\", expand_on, use_count, created_at, updated_at, paste_mode
              FROM macros
              WHERE (?1 IS NULL OR LOWER(trigger) LIKE ?1 OR LOWER(body) LIKE ?1)
                AND (?2 IS NULL OR \"group\" = ?2)
@@ -199,6 +199,7 @@ impl Storage {
 
         let rows = stmt.query_map(params![search_filter, group_filter], |row| {
             let expand_str: String = row.get(4)?;
+            let paste_mode_str: Option<String> = row.get(8)?;
             Ok(MacroRow {
                 id: row.get(0)?,
                 trigger: row.get(1)?,
@@ -206,6 +207,7 @@ impl Storage {
                 group: row.get(3)?,
                 expand_on: str_to_expand_on(&expand_str),
                 use_count: row.get::<_, i64>(5)?.max(0) as u64,
+                paste_mode: paste_mode_str.as_deref().and_then(str_to_paste_mode),
                 created_at: row.get(6)?,
                 updated_at: row.get(7)?,
             })
@@ -231,26 +233,28 @@ impl Storage {
             input.group.trim().to_string()
         };
         let expand_str = expand_on_to_str(input.expand_on);
+        let paste_mode_sql = input.paste_mode.map(paste_mode_to_str);
         let now = now_unix_secs();
 
         let row_id = if let Some(existing_id) = input.id {
             self.conn.execute(
                 "UPDATE macros
-                 SET trigger = ?1, body = ?2, \"group\" = ?3, expand_on = ?4, updated_at = ?5
-                 WHERE id = ?6",
-                params![trigger, input.body, group, expand_str, now, existing_id],
+                 SET trigger = ?1, body = ?2, \"group\" = ?3, expand_on = ?4, paste_mode = ?5, updated_at = ?6
+                 WHERE id = ?7",
+                params![trigger, input.body, group, expand_str, paste_mode_sql, now, existing_id],
             )?;
             existing_id
         } else {
             self.conn.execute(
-                "INSERT INTO macros (trigger, body, \"group\", expand_on, use_count, created_at, updated_at)
-                 VALUES (?1, ?2, ?3, ?4, 0, ?5, ?6)
+                "INSERT INTO macros (trigger, body, \"group\", expand_on, paste_mode, use_count, created_at, updated_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, 0, ?6, ?7)
                  ON CONFLICT(trigger) DO UPDATE SET
                    body = excluded.body,
                    \"group\" = excluded.\"group\",
                    expand_on = excluded.expand_on,
+                   paste_mode = excluded.paste_mode,
                    updated_at = excluded.updated_at",
-                params![trigger, input.body, group, expand_str, now, now],
+                params![trigger, input.body, group, expand_str, paste_mode_sql, now, now],
             )?;
             self.conn.query_row(
                 "SELECT id FROM macros WHERE trigger = ?1",
@@ -266,11 +270,12 @@ impl Storage {
     pub fn get_macro_by_id(&self, id: i64) -> Result<Option<MacroRow>, StorageError> {
         self.conn
             .query_row(
-                "SELECT id, trigger, body, \"group\", expand_on, use_count, created_at, updated_at
+                "SELECT id, trigger, body, \"group\", expand_on, use_count, created_at, updated_at, paste_mode
                  FROM macros WHERE id = ?1",
                 params![id],
                 |row| {
                     let expand_str: String = row.get(4)?;
+                    let paste_mode_str: Option<String> = row.get(8)?;
                     Ok(MacroRow {
                         id: row.get(0)?,
                         trigger: row.get(1)?,
@@ -278,6 +283,7 @@ impl Storage {
                         group: row.get(3)?,
                         expand_on: str_to_expand_on(&expand_str),
                         use_count: row.get::<_, i64>(5)?.max(0) as u64,
+                        paste_mode: paste_mode_str.as_deref().and_then(str_to_paste_mode),
                         created_at: row.get(6)?,
                         updated_at: row.get(7)?,
                     })
@@ -919,6 +925,23 @@ fn str_to_expand_on(s: &str) -> ExpandOn {
         "tab" => ExpandOn::Tab,
         "instantly" => ExpandOn::Instantly,
         _ => ExpandOn::Space,
+    }
+}
+
+pub(crate) fn paste_mode_to_str(mode: replacer_engine::macros::PasteMode) -> &'static str {
+    match mode {
+        replacer_engine::macros::PasteMode::Auto => "auto",
+        replacer_engine::macros::PasteMode::CollectivePaste => "collective_paste",
+        replacer_engine::macros::PasteMode::Keystroke => "keystroke",
+    }
+}
+
+fn str_to_paste_mode(s: &str) -> Option<replacer_engine::macros::PasteMode> {
+    match s {
+        "auto" => Some(replacer_engine::macros::PasteMode::Auto),
+        "collective_paste" => Some(replacer_engine::macros::PasteMode::CollectivePaste),
+        "keystroke" => Some(replacer_engine::macros::PasteMode::Keystroke),
+        _ => None,
     }
 }
 

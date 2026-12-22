@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { installStarterPackMacros, STARTER_PACKS } from "../app/starterPacks";
 import { useReplacerStore } from "../app/store";
-import { ExpandOn, MacroPreviewResult, MacroRow } from "../app/types";
+import { ExpandOn, MacroPreviewResult, MacroRow, PasteMode } from "../app/types";
 import { SearchIcon } from "../components/Icons";
 import { Segmented } from "../components/Segmented";
 
@@ -33,6 +33,7 @@ export function TextMacrosPage() {
   const [body, setBody] = useState("");
   const [group, setGroup] = useState("Chat");
   const [expandOn, setExpandOn] = useState<ExpandOn>("space");
+  const [pasteMode, setPasteMode] = useState<"default" | PasteMode>("default");
   const [preview, setPreview] = useState<MacroPreviewResult | null>(null);
   const [tryInput, setTryInput] = useState("");
   const [tryNotice, setTryNotice] = useState("");
@@ -77,6 +78,7 @@ export function TextMacrosPage() {
     setBody(m.body);
     setGroup(m.group || "Chat");
     setExpandOn(m.expand_on);
+    setPasteMode(m.paste_mode ?? "default");
     setTryInput("");
     setTryNotice("");
   }
@@ -87,6 +89,7 @@ export function TextMacrosPage() {
     setBody("");
     setGroup(tabGroup === "All" ? "Chat" : tabGroup);
     setExpandOn("space");
+    setPasteMode("default");
     setTryInput("");
     setTryNotice("");
   }
@@ -107,13 +110,18 @@ export function TextMacrosPage() {
       return;
     }
     let cancelled = false;
-    void previewMacro(trimmedTrigger || "omw", body, expandOn).then((res) => {
+    void previewMacro(
+      trimmedTrigger || "omw",
+      body,
+      expandOn,
+      pasteMode === "default" ? null : pasteMode
+    ).then((res) => {
       if (!cancelled) setPreview(res);
     });
     return () => {
       cancelled = true;
     };
-  }, [trimmedTrigger, body, expandOn, previewMacro]);
+  }, [trimmedTrigger, body, expandOn, pasteMode, previewMacro]);
 
   function insertChip(chip: string) {
     const el = bodyRef.current;
@@ -143,6 +151,7 @@ export function TextMacrosPage() {
       body,
       group,
       expand_on: expandOn,
+      paste_mode: pasteMode === "default" ? null : pasteMode,
     });
     if (saved) {
       setSelectedId(saved.id);
@@ -166,6 +175,7 @@ export function TextMacrosPage() {
           body: deleted.body,
           group: deleted.group,
           expand_on: deleted.expand_on,
+          paste_mode: deleted.paste_mode ?? null,
         }).then((restored) => {
           if (restored) selectMacro(restored);
         });
@@ -443,6 +453,25 @@ export function TextMacrosPage() {
                   { value: "instantly", label: "Instantly" },
                 ]}
                 onChange={setExpandOn}
+              />
+            </div>
+            <div className="settings-row">
+              <div className="row-copy">
+                <div className="row-title">Insert mode</div>
+                <div className="row-desc">
+                  Override global delivery: paste collectively via clipboard, or type line by line.
+                </div>
+              </div>
+              <Segmented<"default" | PasteMode>
+                id="macro-paste-mode"
+                ariaLabel="Macro insert mode"
+                value={pasteMode}
+                options={[
+                  { value: "default", label: "Default" },
+                  { value: "collective_paste", label: "Collective" },
+                  { value: "keystroke", label: "Line by line" },
+                ]}
+                onChange={setPasteMode}
               />
             </div>
           </div>
