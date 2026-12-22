@@ -338,13 +338,13 @@ export function PreferencesPage() {
         />
       </SettingsSection>
 
-      <SettingsSection caption="Voice keyboard · Vencord">
+      <SettingsSection caption="Voice keyboard · Local speech">
         <SettingsRow
           title="Local speech model"
           description={
             voiceModelInstalled
               ? "Ready for on-device transcription (max 90s clip). Audio stays on localhost (127.0.0.1:47632), requires a per-launch token, and is never saved."
-              : "The Vencord chat-bar mic records up to 90 seconds and transcribes on this device. Install the English model once (77.7 MB); audio is sent only to Replacer over localhost and is not saved."
+              : "Records up to 90 seconds and transcribes locally on this device. Install the English model once (77.7 MB); audio stays on localhost (127.0.0.1:47632) and is never saved."
           }
           control={
             <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
