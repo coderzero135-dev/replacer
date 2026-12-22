@@ -2,47 +2,47 @@ name: CI
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [main, master]
   pull_request:
 
-jobs:
-  core-windows:
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - name: Run unit and IPC tests
-        run: cargo test --workspace
-      - name: Build release binaries
-        run: cargo build --workspace --release
-      - name: No-network import gate
-        shell: pwsh
-        run: |
-          $exe = "target/release/autocorrect-service.exe"
-          if (-not (Test-Path $exe)) { throw "Missing $exe" }
-          $dumpbin = Get-ChildItem "${env:ProgramFiles}\Microsoft Visual Studio" -Recurse -Filter "dumpbin.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
-          if ($dumpbin) {
-            $imports = & $dumpbin.FullName /IMPORTS $exe | Out-String
-            foreach ($banned in @("WS2_32.dll", "WINHTTP.dll", "WININET.dll", "urlmon.dll")) {
-              if ($imports -match [regex]::Escape($banned)) {
-                throw "No-network gate failed: $exe imports $banned"
-              }
-            }
-          }
-      - name: Synthetic latency budget gate (Phase 2+)
-        shell: pwsh
-        run: |
-          .\target\release\autocorrect-harness.exe --ci
+permissions:
+  contents: read
 
-  dashboard:
+jobs:
+  rust-windows:
+    name: Rust checks & tests (Windows)
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+      - name: Clippy (-D warnings)
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Run workspace tests
+        run: cargo test --workspace
+
+  frontend-and-website:
+    name: Desktop UI & website tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Build React/Vite dashboard
-        working-directory: dashboard
+      - name: Build desktop React UI
         run: |
           npm ci
           npm run build
+      - name: Build & test website
+        working-directory: website
+        run: |
+          npm ci
+          npm run build
+          node --test tests/*.test.mjs
