@@ -21,8 +21,11 @@ export function DiagnosticsPage() {
     (s) => s.refreshOverviewAndDiagnostics
   );
   const deleteFix = useReplacerStore((s) => s.deleteFix);
+  const addWordGuard = useReplacerStore((s) => s.addWordGuard);
   const clearHistory = useReplacerStore((s) => s.clearHistory);
   const pushToast = useReplacerStore((s) => s.pushToast);
+
+  const [selectedFixId, setSelectedFixId] = useState<number | null>(null);
 
   const [explainAppId, setExplainAppId] = useState("");
   const [effective, setEffective] = useState<EffectiveProfile | null>(null);
@@ -168,36 +171,94 @@ export function DiagnosticsPage() {
         )}
       </SettingsSection>
 
-      <SettingsSection caption={`Recent fix history (${fixes.length})`}>
+      <SettingsSection caption={`Recent fix history & typo report (${fixes.length})`}>
         {fixes.length === 0 ? (
           <div className="settings-row" style={{ color: "var(--muted)" }}>
             No recorded fixes in history.
           </div>
         ) : (
-          fixes.map((fix) => (
-            <SettingsRow
-              key={fix.id}
-              title={fix.result}
-              description={
-                fix.typed
-                  ? `From "${fix.typed}" · ${new Date(fix.ts * 1000).toLocaleString()}`
-                  : `Typed text omitted · ${new Date(fix.ts * 1000).toLocaleString()}`
-              }
-              control={
-                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <span className="badge">{fix.kind}</span>
-                  <button
-                    type="button"
-                    className="btn"
-                    style={{ height: 26, padding: "0 8px", fontSize: 12 }}
-                    onClick={() => void deleteFix(fix.id)}
+          fixes.map((fix) => {
+            const expanded = selectedFixId === fix.id;
+            const reason =
+              fix.kind === "autocorrect"
+                ? "Matched SymSpell dictionary / contraction rule above your aggressiveness threshold."
+                : fix.kind === "casing"
+                  ? "Applied capitalization rule (sentence start, standalone I, or Caps Lock inversion)."
+                  : fix.kind === "punctuation"
+                    ? "Applied punctuation spacing or double-space-to-period rule."
+                    : fix.kind === "macro"
+                      ? "Expanded a user-defined text shortcut trigger."
+                      : "Inserted after you accepted a suggestion or grammar hint.";
+            return (
+              <div key={fix.id}>
+                <SettingsRow
+                  title={fix.result}
+                  description={
+                    fix.typed
+                      ? `From "${fix.typed}" · ${new Date(fix.ts * 1000).toLocaleString()}`
+                      : `Typed text omitted · ${new Date(fix.ts * 1000).toLocaleString()}`
+                  }
+                  control={
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                      <span className="badge" title={reason}>
+                        {fix.kind}
+                      </span>
+                      <button
+                        type="button"
+                        className="btn"
+                        style={{ height: 26, padding: "0 8px", fontSize: 12 }}
+                        onClick={() => setSelectedFixId(expanded ? null : fix.id)}
+                      >
+                        {expanded ? "Hide" : "Why?"}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn"
+                        style={{ height: 26, padding: "0 8px", fontSize: 12 }}
+                        onClick={() => void deleteFix(fix.id)}
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  }
+                />
+                {expanded && (
+                  <div
+                    className="settings-row"
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      gap: 12,
+                      flexWrap: "wrap",
+                      fontSize: 12.5,
+                      color: "var(--muted)",
+                    }}
                   >
-                    Remove
-                  </button>
-                </div>
-              }
-            />
-          ))
+                    <span>
+                      <strong style={{ color: "var(--text)" }}>Why it fired:</strong> {reason}
+                    </span>
+                    {fix.typed && (fix.kind === "autocorrect" || fix.kind === "casing") && (
+                      <button
+                        type="button"
+                        className="btn"
+                        style={{ height: 26, padding: "0 10px", fontSize: 12 }}
+                        onClick={() => {
+                          void addWordGuard(fix.typed ?? "").then(() =>
+                            pushToast({
+                              message: `Added "${fix.typed}" to Word Guard — it will never be changed again.`,
+                            })
+                          );
+                        }}
+                      >
+                        Never change &ldquo;{fix.typed}&rdquo;
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })
         )}
       </SettingsSection>
     </div>

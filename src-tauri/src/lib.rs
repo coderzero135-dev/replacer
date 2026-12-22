@@ -424,6 +424,7 @@ pub fn run() -> anyhow::Result<()> {
             commands::export_backup_json_cmd,
             commands::import_backup_json_cmd,
             commands::import_espanso_yaml_cmd,
+            commands::import_textexpander_cmd,
             commands::get_mac_permissions,
             commands::open_mac_privacy_pane,
             commands::start_mac_runtime_after_onboarding,

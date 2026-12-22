@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useReplacerStore } from "../app/store";
+import { invokeSafe, useReplacerStore } from "../app/store";
 import { ImportReport } from "../app/types";
 import { PageIcon } from "../components/Icons";
 import { SettingsRow, SettingsSection } from "../components/SettingsGroup";
@@ -88,6 +88,7 @@ export function BackupImportPage() {
   const [importJsonText, setImportJsonText] = useState("");
   const [replaceExisting, setReplaceExisting] = useState(false);
   const [espansoYamlText, setEspansoYamlText] = useState("");
+  const [textExpanderRaw, setTextExpanderRaw] = useState("");
   const [lastReport, setLastReport] = useState<ImportReport | null>(null);
   const [rollbackSnapshot, setRollbackSnapshot] = useState<string | null>(null);
   const jsonPreview = previewJsonBackup(importJsonText);
@@ -121,6 +122,20 @@ export function BackupImportPage() {
       });
     } else {
       pushToast({ message: "JSON import failed — check valid Replacer backup JSON." });
+    }
+  }
+
+  async function handleImportTextExpander() {
+    if (!textExpanderRaw.trim()) return;
+    const report = await invokeSafe<ImportReport>("import_textexpander_cmd", {
+      raw: textExpanderRaw,
+    });
+    if (report) {
+      setLastReport(report);
+      setTextExpanderRaw("");
+      pushToast({
+        message: `TextExpander import: ${report.imported} added, ${report.updated} updated, ${report.skipped} skipped`,
+      });
     }
   }
 
@@ -313,6 +328,32 @@ export function BackupImportPage() {
           <div>
             <button type="button" className="btn" onClick={() => void handleImportEspanso()}>
               Import Espanso YAML
+            </button>
+          </div>
+        </div>
+      </SettingsSection>
+
+      <SettingsSection caption="One-way import from TextExpander (CSV or .textexpander XML)">
+        <div style={{ padding: "12px 16px", display: "flex", flexDirection: "column", gap: 10 }}>
+          <input
+            type="file"
+            accept=".csv,.textexpander,.xml,.plist"
+            onChange={(e) => loadFileText(e.target.files?.[0], setTextExpanderRaw)}
+          />
+          <textarea
+            className="text-area mono"
+            placeholder={'abbreviation,expansion,label\n;addr,"123 Main St, Suite 4",Office'}
+            value={textExpanderRaw}
+            onChange={(e) => setTextExpanderRaw(e.target.value)}
+          />
+          <div>
+            <button
+              type="button"
+              className="btn"
+              disabled={!textExpanderRaw.trim()}
+              onClick={() => void handleImportTextExpander()}
+            >
+              Import TextExpander
             </button>
           </div>
         </div>

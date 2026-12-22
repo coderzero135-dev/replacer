@@ -13,9 +13,10 @@ use replacer_engine::macros::{
 use replacer_engine::profiles::{Effective, ForegroundAppCache, Profiles};
 use replacer_engine::sink::{AppRuleMode, FixKind};
 use replacer_storage::{
-    export_backup_json, import_backup_json, import_espanso_yaml, now_unix_secs, AppOverrideRow,
-    AppRuleRow, AppSettings, DiagnosticsInfo, FixRow, ImportReport, LicenseStatus, MacroRow,
-    OverviewStats, Storage, SuggestionStats, ThemePalette, UpsertMacroInput, WordGuardRow,
+    export_backup_json, import_backup_json, import_espanso_yaml, import_textexpander,
+    now_unix_secs, AppOverrideRow, AppRuleRow, AppSettings, DiagnosticsInfo, FixRow, ImportReport,
+    LicenseStatus, MacroRow, OverviewStats, Storage, SuggestionStats, ThemePalette,
+    UpsertMacroInput, WordGuardRow,
 };
 use serde::{Deserialize, Serialize};
 use tauri::{Emitter, State};
@@ -747,6 +748,17 @@ pub fn import_espanso_yaml_cmd(
         );
     }
     let report = import_espanso_yaml(&mut storage, &yaml_str).map_err(|e| e.to_string())?;
+    state.sync_macros_from_db(&storage);
+    Ok(report)
+}
+
+#[tauri::command]
+pub fn import_textexpander_cmd(
+    state: State<'_, AppState>,
+    raw: String,
+) -> Result<ImportReport, String> {
+    let mut storage = lock_storage(&state)?;
+    let report = import_textexpander(&mut storage, &raw).map_err(|e| e.to_string())?;
     state.sync_macros_from_db(&storage);
     Ok(report)
 }

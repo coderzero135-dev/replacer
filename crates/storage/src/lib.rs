@@ -20,7 +20,9 @@ use rusqlite::{params, Connection, OptionalExtension};
 
 pub use error::StorageError;
 use import_export::{app_mode_to_str, expand_on_to_str};
-pub use import_export::{export_backup_json, import_backup_json, import_espanso_yaml};
+pub use import_export::{
+    export_backup_json, import_backup_json, import_espanso_yaml, import_textexpander,
+};
 pub use license::{
     build_os_anchor_stores, current_utc_secs, evaluate, parse_ymd_start_utc, resolve_trial_anchors,
     sign_anchor, verify_anchor_hmac, verify_license_key, Anchor, Clock, Entitlement,

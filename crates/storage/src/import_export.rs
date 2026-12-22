@@ -529,6 +529,184 @@ pub(crate) fn app_mode_to_str(mode: replacer_engine::sink::AppRuleMode) -> &'sta
     }
 }
 
+/// Imports TextExpander snippets from either CSV (`abbreviation,expansion[,label]`)
+/// or XML plist (`.textexpander` containing `<key>abbreviation</key>` / `<key>plainText</key>`).
+pub fn import_textexpander(storage: &mut Storage, raw: &str) -> Result<ImportReport, StorageError> {
+    if raw.len() > MAX_IMPORT_BYTES {
+        return Err(StorageError::InvalidInput(format!(
+            "TextExpander import exceeds maximum allowed size of {} bytes",
+            MAX_IMPORT_BYTES
+        )));
+    }
+    if raw.contains('\0') {
+        return Err(StorageError::InvalidInput(
+            "TextExpander import contains invalid NUL bytes".to_string(),
+        ));
+    }
+
+    let trimmed = raw.trim_start();
+    let pairs = if trimmed.starts_with("<?xml")
+        || trimmed.starts_with("<plist")
+        || trimmed.contains("<key>abbreviation</key>")
+    {
+        parse_textexpander_plist(trimmed)
+    } else {
+        parse_textexpander_csv(trimmed)
+    };
+
+    let mut report = ImportReport::default();
+    let mut seen_triggers: HashSet<String> = HashSet::new();
+    let mut parsed_inputs: Vec<UpsertMacroInput> = Vec::new();
+
+    for (idx, (trigger_raw, body_raw)) in pairs.into_iter().enumerate() {
+        let trigger = trigger_raw.trim().to_string();
+        if let Err(reason) = validate_macro_fields(&trigger, &body_raw, "TextExpander") {
+            report.skipped += 1;
+            push_note(&mut report.errors, format!("entry #{idx}: {reason}"));
+            continue;
+        }
+        if !seen_triggers.insert(trigger.to_lowercase()) {
+            report.skipped += 1;
+            push_note(
+                &mut report.errors,
+                format!("entry #{idx}: duplicate trigger '{trigger}' skipped"),
+            );
+            continue;
+        }
+        if parsed_inputs.len() >= MAX_MACROS_PER_IMPORT {
+            return Err(StorageError::InvalidInput(format!(
+                "TextExpander import exceeds {} macros",
+                MAX_MACROS_PER_IMPORT
+            )));
+        }
+        parsed_inputs.push(UpsertMacroInput {
+            id: None,
+            trigger,
+            body: body_raw,
+            group: "TextExpander".to_string(),
+            expand_on: ExpandOn::Space,
+            paste_mode: None,
+        });
+    }
+
+    let now = now_unix_secs();
+    let tx = storage.conn_mut().transaction()?;
+    for item in parsed_inputs {
+        let existed: bool = tx.query_row(
+            "SELECT EXISTS(SELECT 1 FROM macros WHERE trigger = ?1)",
+            rusqlite::params![item.trigger],
+            |row| row.get(0),
+        )?;
+        tx.execute(
+            "INSERT INTO macros (trigger, body, \"group\", expand_on, paste_mode, use_count, created_at, updated_at)
+             VALUES (?1, ?2, ?3, 'space', NULL, 0, ?4, ?5)
+             ON CONFLICT(trigger) DO UPDATE SET
+               body = excluded.body,
+               \"group\" = excluded.\"group\",
+               updated_at = excluded.updated_at",
+            rusqlite::params![item.trigger, item.body, item.group, now, now],
+        )?;
+        if existed {
+            report.updated += 1;
+        } else {
+            report.imported += 1;
+        }
+    }
+    tx.commit()?;
+    Ok(report)
+}
+
+fn parse_textexpander_csv(raw: &str) -> Vec<(String, String)> {
+    let mut rows = Vec::new();
+    for (line_idx, line) in raw.lines().enumerate() {
+        let line = line.trim();
+        if line.is_empty() {
+            continue;
+        }
+        let cols = split_csv_row(line);
+        if cols.len() < 2 {
+            continue;
+        }
+        let first_low = cols[0].trim().to_ascii_lowercase();
+        let second_low = cols[1].trim().to_ascii_lowercase();
+        if line_idx == 0
+            && matches!(first_low.as_str(), "abbreviation" | "shortcut" | "trigger")
+            && matches!(
+                second_low.as_str(),
+                "expansion" | "plain text" | "plaintext" | "replace" | "snippet"
+            )
+        {
+            continue;
+        }
+        rows.push((cols[0].clone(), cols[1].clone()));
+    }
+    rows
+}
+
+fn split_csv_row(line: &str) -> Vec<String> {
+    let mut fields = Vec::new();
+    let mut current = String::new();
+    let mut in_quotes = false;
+    let mut chars = line.chars().peekable();
+    while let Some(ch) = chars.next() {
+        if ch == '"' {
+            if in_quotes && chars.peek() == Some(&'"') {
+                current.push('"');
+                let _ = chars.next();
+            } else {
+                in_quotes = !in_quotes;
+            }
+        } else if ch == ',' && !in_quotes {
+            fields.push(std::mem::take(&mut current));
+        } else {
+            current.push(ch);
+        }
+    }
+    fields.push(current);
+    fields
+}
+
+fn parse_textexpander_plist(raw: &str) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    let mut cursor = raw;
+    while let Some(abbr_pos) = cursor.find("<key>abbreviation</key>") {
+        let after_abbr = &cursor[abbr_pos + "<key>abbreviation</key>".len()..];
+        let Some(abbr_val) = extract_next_xml_string(after_abbr) else {
+            cursor = after_abbr;
+            continue;
+        };
+        let next_abbr_pos = after_abbr
+            .find("<key>abbreviation</key>")
+            .unwrap_or(after_abbr.len());
+        let block = &after_abbr[..next_abbr_pos];
+        if let Some(plain_pos) = block.find("<key>plainText</key>") {
+            let after_plain = &block[plain_pos + "<key>plainText</key>".len()..];
+            if let Some(body_val) = extract_next_xml_string(after_plain) {
+                out.push((unescape_xml(&abbr_val), unescape_xml(&body_val)));
+            }
+        }
+        cursor = &after_abbr[next_abbr_pos..];
+    }
+    out
+}
+
+fn extract_next_xml_string(slice: &str) -> Option<String> {
+    let start_tag = "<string>";
+    let end_tag = "</string>";
+    let start = slice.find(start_tag)? + start_tag.len();
+    let rest = &slice[start..];
+    let end = rest.find(end_tag)?;
+    Some(rest[..end].to_string())
+}
+
+fn unescape_xml(raw: &str) -> String {
+    raw.replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&apos;", "'")
+        .replace("&amp;", "&")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -688,5 +866,27 @@ mod tests {
         assert_eq!(macros.len(), 1);
         assert_eq!(macros[0].body, "Best regards");
         assert!(storage.list_app_overrides().expect("overrides").is_empty());
+    }
+
+    #[test]
+    fn textexpander_csv_and_plist_import_with_dedup() {
+        let mut storage = Storage::open_in_memory().expect("in-memory db");
+        let csv = "abbreviation,expansion,label\n;addr,\"123 Main St, Suite 4\",Office\n;addr,dup,Dup\n;ty,Thank you!,Thanks\n";
+        let report_csv = import_textexpander(&mut storage, csv).expect("csv import");
+        assert_eq!(report_csv.imported, 2);
+        assert_eq!(report_csv.skipped, 1);
+
+        let plist = r#"<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict><key>snippetsPlists</key><array>
+  <dict><key>abbreviation</key><string>;xmlhi</string><key>plainText</key><string>Hello &amp; welcome</string></dict>
+  <dict><key>abbreviation</key><string>;xmlhi</string><key>plainText</key><string>duplicate</string></dict>
+</array></dict></plist>"#;
+        let report_plist = import_textexpander(&mut storage, plist).expect("plist import");
+        assert_eq!(report_plist.imported, 1);
+        assert_eq!(report_plist.skipped, 1);
+        let macros = storage.list_macros(None, None).expect("macros");
+        assert!(macros
+            .iter()
+            .any(|m| m.trigger == ";xmlhi" && m.body == "Hello & welcome"));
     }
 }
