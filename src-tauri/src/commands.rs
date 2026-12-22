@@ -568,6 +568,68 @@ pub fn delete_app_override(state: State<'_, AppState>, app_id: String) -> Result
     Ok(deleted)
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RunningAppDto {
+    pub app_id: String,
+    pub display_name: String,
+    pub is_active: bool,
+}
+
+#[tauri::command]
+pub fn get_active_app(state: State<'_, AppState>) -> Option<String> {
+    if let Some(cached) = state.foreground_cache.load().as_deref() {
+        return Some(cached.key.clone());
+    }
+    #[cfg(windows)]
+    {
+        use replacer_platform_win::foreground::{ForegroundDetector, WinForegroundDetector};
+        WinForegroundDetector
+            .current_foreground_app()
+            .map(|(k, _)| k)
+    }
+    #[cfg(target_os = "macos")]
+    {
+        use replacer_platform_mac::foreground::{ForegroundDetector, MacForegroundDetector};
+        MacForegroundDetector
+            .current_foreground_app()
+            .map(|(k, _)| k)
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        None
+    }
+}
+
+#[tauri::command]
+pub fn list_running_apps() -> Vec<RunningAppDto> {
+    #[cfg(windows)]
+    {
+        replacer_platform_win::foreground::list_running_apps()
+            .into_iter()
+            .map(|a| RunningAppDto {
+                app_id: a.app_id,
+                display_name: a.display_name,
+                is_active: a.is_active,
+            })
+            .collect()
+    }
+    #[cfg(target_os = "macos")]
+    {
+        replacer_platform_mac::foreground::list_running_apps()
+            .into_iter()
+            .map(|a| RunningAppDto {
+                app_id: a.app_id,
+                display_name: a.display_name,
+                is_active: a.is_active,
+            })
+            .collect()
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        Vec::new()
+    }
+}
+
 #[tauri::command]
 pub fn explain_app_override(state: State<'_, AppState>, app_id: Option<String>) -> Effective {
     let snapshot = state.profiles.load();

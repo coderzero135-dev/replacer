@@ -192,6 +192,131 @@ pub fn start_foreground_watcher(cache: Arc<ForegroundAppCache>) {
         });
 }
 
+/// Lightweight metadata for a visible running desktop application.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RunningAppInfo {
+    pub app_id: String,
+    pub display_name: String,
+    pub is_active: bool,
+}
+
+/// Enumerates visible top-level GUI windows, resolving `ApplicationFrameHost.exe`
+/// to the real child UWP executable name and deduplicating by normalized `app_id`.
+#[cfg(windows)]
+pub fn list_running_apps() -> Vec<RunningAppInfo> {
+    use std::collections::HashMap;
+    use windows::core::BOOL;
+    use windows::Win32::Foundation::{HWND, LPARAM};
+    use windows::Win32::UI::WindowsAndMessaging::{
+        EnumWindows, GetForegroundWindow, GetWindowTextLengthW, GetWindowTextW, IsWindowVisible,
+    };
+
+    struct ScanState {
+        fg_hwnd: HWND,
+        by_id: HashMap<String, RunningAppInfo>,
+    }
+
+    unsafe extern "system" fn enum_top_level(hwnd: HWND, lparam: LPARAM) -> BOOL {
+        if !IsWindowVisible(hwnd).as_bool() {
+            return BOOL(1);
+        }
+        let title_len = GetWindowTextLengthW(hwnd);
+        if title_len <= 0 {
+            return BOOL(1);
+        }
+        let state = &mut *(lparam.0 as *mut ScanState);
+        let Some(app_id) = resolve_hwnd_app_key(hwnd) else {
+            return BOOL(1);
+        };
+        // Skip empty or host-only shell noise.
+        if app_id.is_empty()
+            || matches!(
+                app_id.as_str(),
+                "textinputhost.exe"
+                    | "searchhost.exe"
+                    | "shellexperiencehost.exe"
+                    | "startmenuexperiencehost.exe"
+            )
+        {
+            return BOOL(1);
+        }
+
+        let mut buf = vec![0u16; usize::try_from(title_len).unwrap_or(0).saturating_add(1)];
+        let copied = GetWindowTextW(hwnd, &mut buf);
+        let raw_title = if copied > 0 {
+            String::from_utf16_lossy(&buf[..usize::try_from(copied).unwrap_or(0)])
+        } else {
+            String::new()
+        };
+        let display_name = derive_display_name(&app_id, &raw_title);
+        let is_active = hwnd == state.fg_hwnd;
+
+        state
+            .by_id
+            .entry(app_id.clone())
+            .and_modify(|existing| {
+                if is_active {
+                    existing.is_active = true;
+                }
+            })
+            .or_insert(RunningAppInfo {
+                app_id,
+                display_name,
+                is_active,
+            });
+        BOOL(1)
+    }
+
+    let fg_hwnd = unsafe { GetForegroundWindow() };
+    let mut scan = ScanState {
+        fg_hwnd,
+        by_id: HashMap::new(),
+    };
+    unsafe {
+        let _ = EnumWindows(
+            Some(enum_top_level),
+            LPARAM(&mut scan as *mut ScanState as isize),
+        );
+    }
+
+    let mut apps: Vec<RunningAppInfo> = scan.by_id.into_values().collect();
+    apps.sort_by(|a, b| {
+        b.is_active.cmp(&a.is_active).then_with(|| {
+            a.display_name
+                .to_lowercase()
+                .cmp(&b.display_name.to_lowercase())
+        })
+    });
+    apps
+}
+
+#[cfg(not(windows))]
+pub fn list_running_apps() -> Vec<RunningAppInfo> {
+    Vec::new()
+}
+
+fn derive_display_name(app_id: &str, window_title: &str) -> String {
+    let stem = app_id.strip_suffix(".exe").unwrap_or(app_id);
+    if !stem.is_empty()
+        && stem
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    {
+        let mut chars = stem.chars();
+        if let Some(first) = chars.next() {
+            let mut label = String::with_capacity(stem.len());
+            label.push(first.to_ascii_uppercase());
+            label.push_str(chars.as_str());
+            return label;
+        }
+    }
+    let trimmed = window_title.trim();
+    if !trimmed.is_empty() {
+        return trimmed.chars().take(48).collect();
+    }
+    app_id.to_string()
+}
+
 #[cfg(not(windows))]
 pub fn start_foreground_watcher(_cache: Arc<ForegroundAppCache>) {}
 

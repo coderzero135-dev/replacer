@@ -77,5 +77,72 @@ pub fn start_foreground_watcher(cache: Arc<ForegroundAppCache>) {
         });
 }
 
+/// Lightweight metadata for a visible running desktop application.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RunningAppInfo {
+    pub app_id: String,
+    pub display_name: String,
+    pub is_active: bool,
+}
+
+/// Enumerates regular GUI applications via `NSWorkspace.sharedWorkspace.runningApplications`.
+#[cfg(target_os = "macos")]
+pub fn list_running_apps() -> Vec<RunningAppInfo> {
+    use objc2_app_kit::{NSApplicationActivationPolicy, NSWorkspace};
+    use std::collections::HashMap;
+
+    let workspace = NSWorkspace::sharedWorkspace();
+    let front_bundle = workspace
+        .frontmostApplication()
+        .and_then(|a| a.bundleIdentifier())
+        .map(|s| replacer_engine::profiles::normalize_app_key(&s.to_string()));
+
+    let mut by_id: HashMap<String, RunningAppInfo> = HashMap::new();
+    let running = workspace.runningApplications();
+    for app in running.iter() {
+        if app.activationPolicy() != NSApplicationActivationPolicy::Regular {
+            continue;
+        }
+        let app_id = app
+            .bundleIdentifier()
+            .map(|s| replacer_engine::profiles::normalize_app_key(&s.to_string()))
+            .or_else(|| {
+                app.localizedName()
+                    .map(|s| replacer_engine::profiles::normalize_app_key(&s.to_string()))
+            });
+        let Some(app_id) = app_id else {
+            continue;
+        };
+        if app_id.is_empty() {
+            continue;
+        }
+        let display_name = app
+            .localizedName()
+            .map(|s| s.to_string())
+            .unwrap_or_else(|| app_id.clone());
+        let is_active = front_bundle.as_deref() == Some(app_id.as_str());
+        by_id.entry(app_id.clone()).or_insert(RunningAppInfo {
+            app_id,
+            display_name,
+            is_active,
+        });
+    }
+
+    let mut apps: Vec<RunningAppInfo> = by_id.into_values().collect();
+    apps.sort_by(|a, b| {
+        b.is_active.cmp(&a.is_active).then_with(|| {
+            a.display_name
+                .to_lowercase()
+                .cmp(&b.display_name.to_lowercase())
+        })
+    });
+    apps
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn list_running_apps() -> Vec<RunningAppInfo> {
+    Vec::new()
+}
+
 #[cfg(not(target_os = "macos"))]
 pub fn start_foreground_watcher(_cache: Arc<ForegroundAppCache>) {}

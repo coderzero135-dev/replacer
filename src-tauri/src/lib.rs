@@ -413,6 +413,8 @@ pub fn run() -> anyhow::Result<()> {
             commands::list_app_overrides,
             commands::upsert_app_override,
             commands::delete_app_override,
+            commands::get_active_app,
+            commands::list_running_apps,
             commands::explain_app_override,
             commands::list_fixes,
             commands::record_fix_entry,
