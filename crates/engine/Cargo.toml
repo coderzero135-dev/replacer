@@ -7,6 +7,7 @@ publish = false
 description = "Pure platform-neutral text-expansion, SymSpell autocorrect, and suggestion engine for Replacer"
 
 [dependencies]
+arc-swap = "1.7"
 chrono = { version = "0.4.45", default-features = false, features = ["std", "serde"] }
 serde.workspace = true
 symspell = "0.5.2"

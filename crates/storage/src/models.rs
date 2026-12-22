@@ -1,4 +1,5 @@
 use replacer_engine::macros::{ExpandOn, MacroDef};
+use replacer_engine::profiles::{AppOverride, Strength};
 use replacer_engine::sink::{AppRuleMode, FixKind};
 use replacer_engine::EngineConfig;
 use serde::{Deserialize, Serialize};
@@ -171,6 +172,38 @@ pub struct AppRuleRow {
     pub mode: AppRuleMode,
 }
 
+/// Stored per-app profile override row (`None` means inherit from global).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AppOverrideRow {
+    pub app_id: String,
+    pub strength: Option<Strength>,
+    pub macro_groups: Option<Vec<String>>,
+    pub grammar: Option<bool>,
+    pub pill: Option<bool>,
+}
+
+impl From<AppOverrideRow> for AppOverride {
+    fn from(row: AppOverrideRow) -> Self {
+        Self {
+            app_id: row.app_id,
+            strength: row.strength,
+            macro_groups: row.macro_groups,
+            grammar: row.grammar,
+            pill: row.pill,
+        }
+    }
+}
+
+/// Raw backup representation allowing strict validation of `strength` strings and `0`/`1`/`null` flags.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BackupAppOverride {
+    pub app_id: String,
+    pub strength: Option<String>,
+    pub macro_groups: Option<Vec<String>>,
+    pub grammar: Option<i64>,
+    pub pill: Option<i64>,
+}
+
 /// Stored fix history entry (`typed` is `None` unless `store_typed_text` is enabled).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FixRow {
@@ -233,6 +266,8 @@ pub struct BackupBundle {
     pub macros: Vec<MacroRow>,
     pub words: Vec<String>,
     pub app_rules: Vec<AppRuleRow>,
+    #[serde(default)]
+    pub app_overrides: Vec<BackupAppOverride>,
 }
 
 /// Summary returned after importing Replacer JSON or Espanso YAML.

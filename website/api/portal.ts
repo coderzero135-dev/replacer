@@ -15,7 +15,22 @@ const RATE_LIMITS: Record<string, number> = {
   login: 10,
   login_with_key: 10,
   register: 5,
+  get_license_key: 20,
+  save_backup: 10,
+  download_backup: 30,
+  register_device: 20,
+  remove_device: 20,
+  generate_recovery_codes: 5,
+  recover_with_code: 5,
+  recover_with_license_and_payment: 5,
+  passkey_register_options: 10,
+  passkey_register_verify: 10,
+  passkey_auth_options: 10,
+  passkey_auth_verify: 10,
 };
+
+const RECOVERY_CODE_COUNT = 8;
+const WEBAUTHN_CHALLENGE_TTL_SECS = 5 * 60;
 
 interface LicensePayload {
   v: 1;
@@ -41,6 +56,26 @@ interface BackupRecord {
   data: unknown;
 }
 
+interface RecoveryCodeEntry {
+  id: string;
+  hash: string;
+  usedAt: string | null;
+}
+
+interface PasskeyEntry {
+  id: string;
+  publicKeySpki: string;
+  counter: number;
+  createdAt: string;
+  transports?: string[];
+}
+
+interface WebAuthnChallenge {
+  challenge: string;
+  purpose: "register" | "authenticate";
+  expiresAt: number;
+}
+
 interface AccountRecord {
   email: string;
   passwordHash?: string;
@@ -48,8 +83,12 @@ interface AccountRecord {
   createdAt: string;
   licenseKey?: string;
   licensePayload?: LicensePayload;
+  paymentId?: string;
   devices: DeviceEntry[];
   backup?: BackupRecord;
+  recoveryCodes?: RecoveryCodeEntry[];
+  passkeys?: PasskeyEntry[];
+  webauthnChallenge?: WebAuthnChallenge;
 }
 
 interface RateLimitRecord {
@@ -323,13 +362,118 @@ function verifyRpl1KeyServer(rawKey: string): LicensePayload {
   return payload as LicensePayload;
 }
 
+function safeEqualStrings(a: string, b: string): boolean {
+  const bufA = Buffer.from(a, "utf8");
+  const bufB = Buffer.from(b, "utf8");
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+function normalizeRecoveryCode(raw: unknown): string {
+  return String(raw ?? "")
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, "");
+}
+
+function generateRecoveryCodeList(): { plaintext: string[]; entries: RecoveryCodeEntry[] } {
+  const plaintext: string[] = [];
+  const entries: RecoveryCodeEntry[] = [];
+  for (let i = 0; i < RECOVERY_CODE_COUNT; i++) {
+    const rawHex = crypto.randomBytes(8).toString("hex").toUpperCase();
+    const formatted = `${rawHex.slice(0, 4)}-${rawHex.slice(4, 8)}-${rawHex.slice(8, 12)}-${rawHex.slice(12, 16)}`;
+    plaintext.push(formatted);
+    entries.push({
+      id: crypto.randomBytes(4).toString("hex"),
+      hash: hashPassword(normalizeRecoveryCode(formatted)),
+      usedAt: null,
+    });
+  }
+  return { plaintext, entries };
+}
+
+function matchesStoredPaymentId(account: AccountRecord, providedPaymentId: string): boolean {
+  const candidate = providedPaymentId.trim();
+  if (!candidate || candidate.length > 128) return false;
+
+  const acceptable: string[] = [];
+  if (account.paymentId) {
+    acceptable.push(account.paymentId.trim());
+  }
+  if (account.licensePayload?.id) {
+    const fullId = account.licensePayload.id.trim();
+    acceptable.push(fullId);
+    if (fullId.startsWith("lic_") && fullId.length > 4) {
+      acceptable.push(fullId.slice(4));
+    }
+  }
+  if (acceptable.length === 0) return false;
+
+  let matched = false;
+  for (const expected of acceptable) {
+    if (safeEqualStrings(candidate, expected)) {
+      matched = true;
+    }
+  }
+  return matched;
+}
+
+function getRpId(req: any): string {
+  const origin = headerValue(req, "origin")?.trim();
+  if (origin) {
+    try {
+      return new URL(origin).hostname;
+    } catch {
+      // fall through to default
+    }
+  }
+  return "replacer.space";
+}
+
+function parseAndVerifyClientData(
+  clientDataB64u: string,
+  expectedType: "webauthn.create" | "webauthn.get",
+  expectedChallenge: string
+): boolean {
+  if (!clientDataB64u || clientDataB64u.length > 4096) return false;
+  let parsed: any;
+  try {
+    const raw = Buffer.from(clientDataB64u, "base64url").toString("utf8");
+    parsed = JSON.parse(raw);
+  } catch {
+    return false;
+  }
+  if (parsed?.type !== expectedType) return false;
+  if (typeof parsed?.challenge !== "string" || !safeEqualStrings(parsed.challenge, expectedChallenge)) {
+    return false;
+  }
+  if (typeof parsed?.origin !== "string") return false;
+  const origin = parsed.origin.trim();
+  const allowed = getAllowedOrigins();
+  if (allowed.has(origin)) return true;
+  if (process.env.NODE_ENV !== "production") {
+    try {
+      const u = new URL(origin);
+      return u.hostname === "localhost" || u.hostname === "127.0.0.1";
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
 function sanitizeAccount(account: AccountRecord) {
+  const recoveryCodesRemaining = Array.isArray(account.recoveryCodes)
+    ? account.recoveryCodes.filter((c) => !c.usedAt).length
+    : 0;
   return {
     email: account.email,
     createdAt: account.createdAt,
-    licenseKey: account.licenseKey ?? null,
+    hasLicenseKey: Boolean(account.licenseKey),
     licensePayload: account.licensePayload ?? null,
     devices: account.devices ?? [],
+    passkeyCount: Array.isArray(account.passkeys) ? account.passkeys.length : 0,
+    recoveryCodesRemaining,
     backupMeta: account.backup
       ? {
           updatedAt: account.backup.updatedAt,
@@ -525,8 +669,8 @@ export function createPortalHandler(deps?: {
         return res.status(200).json({ ok: true, authenticated: false });
       }
 
-      // Serverless rate limiting for unauthenticated credential/key endpoints.
-      if (enforceRateLimit && action in RATE_LIMITS) {
+      // Serverless rate limits cover credential actions and authenticated data operations.
+      if (enforceRateLimit && Object.prototype.hasOwnProperty.call(RATE_LIMITS, action)) {
         const limit = RATE_LIMITS[action];
         const ip = getClientIp(req);
         const ipResult = await consumeRateLimit(store, `${action}:ip:${ip}`, limit, nowSecs);
@@ -630,6 +774,218 @@ export function createPortalHandler(deps?: {
           .json({ ok: true, authenticated: true, account: sanitizeAccount(record) });
       }
 
+      if (action === "recover_with_code") {
+        const email = normalizeEmail(body.email);
+        const normalizedCode = normalizeRecoveryCode(body.recoveryCode);
+        const newPassword = String(body.newPassword ?? "");
+        if (!email || email.length > 254 || normalizedCode.length < 12 || normalizedCode.length > 64) {
+          return res.status(401).json({ error: "Invalid recovery code or email." });
+        }
+        if (newPassword.length < MIN_PASSWORD_LEN || newPassword.length > MAX_PASSWORD_LEN) {
+          return res
+            .status(400)
+            .json({ error: "Password must be between 8 and 128 characters." });
+        }
+
+        const updated = await mutateAccountWithRetry(store, email, (existing) => {
+          if (!existing || !Array.isArray(existing.recoveryCodes)) {
+            throw new HttpError(401, "Invalid recovery code or email.");
+          }
+          const idx = existing.recoveryCodes.findIndex(
+            (entry) => !entry.usedAt && verifyPassword(normalizedCode, entry.hash)
+          );
+          if (idx === -1) {
+            throw new HttpError(401, "Invalid recovery code or email.");
+          }
+          const nextCodes = existing.recoveryCodes.map((entry, i) =>
+            i === idx ? { ...entry, usedAt: now.toISOString() } : entry
+          );
+          return {
+            ...existing,
+            passwordHash: hashPassword(newPassword),
+            recoveryCodes: nextCodes,
+            sessionVersion: (existing.sessionVersion ?? 1) + 1,
+          };
+        });
+        setSessionCookie(res, email, nowSecs, updated.sessionVersion ?? 1);
+        return res
+          .status(200)
+          .json({ ok: true, authenticated: true, account: sanitizeAccount(updated) });
+      }
+
+      if (action === "recover_with_license_and_payment") {
+        const email = normalizeEmail(body.email);
+        const rawKey = String(body.licenseKey ?? "").trim();
+        const paymentId = String(body.paymentId ?? "").trim();
+        const newPassword = String(body.newPassword ?? "");
+        if (!email || email.length > 254 || !rawKey || !paymentId) {
+          return res
+            .status(401)
+            .json({ error: "Recovery verification failed. Check your email, license key, and payment ID." });
+        }
+        if (newPassword.length < MIN_PASSWORD_LEN || newPassword.length > MAX_PASSWORD_LEN) {
+          return res
+            .status(400)
+            .json({ error: "Password must be between 8 and 128 characters." });
+        }
+
+        const payload = verifyRpl1KeyServer(rawKey);
+        if (normalizeEmail(payload.email) !== email) {
+          return res
+            .status(401)
+            .json({ error: "Recovery verification failed. Check your email, license key, and payment ID." });
+        }
+
+        const updated = await mutateAccountWithRetry(store, email, (existing) => {
+          if (
+            !existing ||
+            !existing.licenseKey ||
+            !safeEqualStrings(existing.licenseKey.trim(), rawKey) ||
+            !matchesStoredPaymentId(existing, paymentId)
+          ) {
+            throw new HttpError(
+              401,
+              "Recovery verification failed. Check your email, license key, and payment ID."
+            );
+          }
+          return {
+            ...existing,
+            passwordHash: hashPassword(newPassword),
+            sessionVersion: (existing.sessionVersion ?? 1) + 1,
+          };
+        });
+        setSessionCookie(res, email, nowSecs, updated.sessionVersion ?? 1);
+        return res
+          .status(200)
+          .json({ ok: true, authenticated: true, account: sanitizeAccount(updated) });
+      }
+
+      if (action === "passkey_auth_options") {
+        const email = normalizeEmail(body.email);
+        const rpId = getRpId(req);
+        const challenge = crypto.randomBytes(32).toString("base64url");
+        if (!email || !email.includes("@") || email.length > 254) {
+          return res.status(400).json({ error: "Enter a valid email address." });
+        }
+        const existing = await store.getJson(accountBlobPath(email));
+        const account = existing?.data as AccountRecord | undefined;
+        let allowCredentials: Array<{ type: "public-key"; id: string; transports?: string[] }> = [];
+        if (account && Array.isArray(account.passkeys) && account.passkeys.length > 0) {
+          allowCredentials = account.passkeys.map((pk) => ({
+            type: "public-key" as const,
+            id: pk.id,
+            ...(pk.transports ? { transports: pk.transports } : {}),
+          }));
+          await mutateAccountWithRetry(store, email, (current) => {
+            if (!current) {
+              throw new HttpError(404, "Account not found.");
+            }
+            return {
+              ...current,
+              webauthnChallenge: {
+                challenge,
+                purpose: "authenticate",
+                expiresAt: nowSecs + WEBAUTHN_CHALLENGE_TTL_SECS,
+              },
+            };
+          });
+        }
+        return res.status(200).json({
+          challenge,
+          rpId,
+          timeout: 60000,
+          userVerification: "preferred",
+          allowCredentials,
+        });
+      }
+
+      if (action === "passkey_auth_verify") {
+        const email = normalizeEmail(body.email);
+        const credentialId = String(body.credentialId ?? "").trim();
+        const clientDataJSON = String(body.clientDataJSON ?? "").trim();
+        const authenticatorDataB64u = String(body.authenticatorData ?? "").trim();
+        const signatureB64u = String(body.signature ?? "").trim();
+        if (!email || !credentialId || !clientDataJSON || !authenticatorDataB64u || !signatureB64u) {
+          return res.status(401).json({ error: "Passkey verification failed." });
+        }
+
+        const rpId = getRpId(req);
+        const updated = await mutateAccountWithRetry(store, email, (existing) => {
+          const ch = existing?.webauthnChallenge;
+          if (
+            !existing ||
+            !ch ||
+            ch.purpose !== "authenticate" ||
+            ch.expiresAt < nowSecs ||
+            !Array.isArray(existing.passkeys)
+          ) {
+            throw new HttpError(401, "Passkey verification failed.");
+          }
+          if (!parseAndVerifyClientData(clientDataJSON, "webauthn.get", ch.challenge)) {
+            throw new HttpError(401, "Passkey verification failed.");
+          }
+          const pkIdx = existing.passkeys.findIndex((pk) => pk.id === credentialId);
+          if (pkIdx === -1) {
+            throw new HttpError(401, "Passkey verification failed.");
+          }
+          const pk = existing.passkeys[pkIdx];
+          const authData = Buffer.from(authenticatorDataB64u, "base64url");
+          if (authData.length < 37) {
+            throw new HttpError(401, "Passkey verification failed.");
+          }
+          const expectedRpHash = crypto.createHash("sha256").update(rpId).digest();
+          if (!crypto.timingSafeEqual(authData.subarray(0, 32), expectedRpHash)) {
+            throw new HttpError(401, "Passkey verification failed.");
+          }
+          const flags = authData[32];
+          if ((flags & 0x01) === 0) {
+            throw new HttpError(401, "Passkey user presence check failed.");
+          }
+          const signCount = authData.readUInt32BE(33);
+          if ((pk.counter > 0 || signCount > 0) && signCount <= pk.counter) {
+            throw new HttpError(401, "Passkey replay detected.");
+          }
+
+          const clientDataHash = crypto
+            .createHash("sha256")
+            .update(Buffer.from(clientDataJSON, "base64url"))
+            .digest();
+          const signedPayload = Buffer.concat([authData, clientDataHash]);
+          let verified = false;
+          try {
+            const pubKey = crypto.createPublicKey({
+              key: Buffer.from(pk.publicKeySpki, "base64url"),
+              format: "der",
+              type: "spki",
+            });
+            verified = crypto.verify(
+              "sha256",
+              signedPayload,
+              pubKey,
+              Buffer.from(signatureB64u, "base64url")
+            );
+          } catch {
+            verified = false;
+          }
+          if (!verified) {
+            throw new HttpError(401, "Passkey verification failed.");
+          }
+
+          const nextPasskeys = existing.passkeys.map((entry, idx) =>
+            idx === pkIdx ? { ...entry, counter: signCount } : entry
+          );
+          return {
+            ...existing,
+            passkeys: nextPasskeys,
+            webauthnChallenge: undefined,
+          };
+        });
+        setSessionCookie(res, email, nowSecs, updated.sessionVersion ?? 1);
+        return res
+          .status(200)
+          .json({ ok: true, authenticated: true, account: sanitizeAccount(updated) });
+      }
+
       const session = verifySessionToken(parseCookies(req)[SESSION_COOKIE], nowSecs);
       if (!session) {
         return res.status(401).json({ error: "Sign in required." });
@@ -641,6 +997,129 @@ export function createPortalHandler(deps?: {
         return res.status(401).json({ error: "Session expired. Sign in again." });
       }
       const sessionEmail = session.email;
+
+      if (action === "generate_recovery_codes") {
+        const { plaintext, entries } = generateRecoveryCodeList();
+        const updated = await mutateAccountWithRetry(store, sessionEmail, (existing) => {
+          if (!existing) {
+            clearSessionCookie(res);
+            throw new HttpError(401, "Account not found.");
+          }
+          return {
+            ...existing,
+            recoveryCodes: entries,
+          };
+        });
+        return res.status(200).json({
+          ok: true,
+          recoveryCodes: plaintext,
+          account: sanitizeAccount(updated),
+        });
+      }
+
+      if (action === "passkey_register_options") {
+        const rpId = getRpId(req);
+        const challenge = crypto.randomBytes(32).toString("base64url");
+        const userId = crypto
+          .createHash("sha256")
+          .update(`user:${sessionEmail}`)
+          .digest("base64url");
+        await mutateAccountWithRetry(store, sessionEmail, (existing) => {
+          if (!existing) {
+            clearSessionCookie(res);
+            throw new HttpError(401, "Account not found.");
+          }
+          return {
+            ...existing,
+            webauthnChallenge: {
+              challenge,
+              purpose: "register",
+              expiresAt: nowSecs + WEBAUTHN_CHALLENGE_TTL_SECS,
+            },
+          };
+        });
+        return res.status(200).json({
+          challenge,
+          rp: { name: "Replacer", id: rpId },
+          user: { id: userId, name: sessionEmail, displayName: sessionEmail },
+          pubKeyCredParams: [
+            { type: "public-key", alg: -7 },
+            { type: "public-key", alg: -257 },
+          ],
+          authenticatorSelection: {
+            residentKey: "preferred",
+            userVerification: "preferred",
+          },
+          timeout: 60000,
+        });
+      }
+
+      if (action === "passkey_register_verify") {
+        const credentialId = String(body.credentialId ?? "").trim();
+        const publicKeySpki = String(body.publicKeySpki ?? "").trim();
+        const clientDataJSON = String(body.clientDataJSON ?? "").trim();
+        const transports = Array.isArray(body.transports)
+          ? body.transports
+              .filter((t: unknown): t is string => typeof t === "string" && t.length <= 32)
+              .slice(0, 6)
+          : undefined;
+        if (
+          !credentialId ||
+          credentialId.length > 512 ||
+          !publicKeySpki ||
+          publicKeySpki.length > 2048 ||
+          !clientDataJSON
+        ) {
+          return res.status(400).json({ error: "Invalid passkey registration payload." });
+        }
+        try {
+          crypto.createPublicKey({
+            key: Buffer.from(publicKeySpki, "base64url"),
+            format: "der",
+            type: "spki",
+          });
+        } catch {
+          return res.status(400).json({ error: "Invalid passkey public key." });
+        }
+        const updated = await mutateAccountWithRetry(store, sessionEmail, (existing) => {
+          const ch = existing?.webauthnChallenge;
+          if (!existing || !ch || ch.purpose !== "register" || ch.expiresAt < nowSecs) {
+            throw new HttpError(400, "Passkey registration challenge expired.");
+          }
+          if (!parseAndVerifyClientData(clientDataJSON, "webauthn.create", ch.challenge)) {
+            throw new HttpError(400, "Passkey registration verification failed.");
+          }
+          const passkeys = Array.isArray(existing.passkeys) ? [...existing.passkeys] : [];
+          if (passkeys.length >= 10) {
+            throw new HttpError(400, "Maximum number of passkeys reached.");
+          }
+          if (passkeys.some((pk) => pk.id === credentialId)) {
+            throw new HttpError(409, "This passkey is already registered.");
+          }
+          passkeys.push({
+            id: credentialId,
+            publicKeySpki,
+            counter: 0,
+            createdAt: now.toISOString(),
+            ...(transports ? { transports } : {}),
+          });
+          return {
+            ...existing,
+            passkeys,
+            webauthnChallenge: undefined,
+          };
+        });
+        return res.status(200).json({ ok: true, account: sanitizeAccount(updated) });
+      }
+
+      if (action === "get_license_key") {
+        const existing = await store.getJson(accountBlobPath(sessionEmail));
+        const account = existing?.data as AccountRecord | undefined;
+        if (!account?.licenseKey) {
+          return res.status(404).json({ error: "No license key is attached to this account." });
+        }
+        return res.status(200).json({ licenseKey: account.licenseKey });
+      }
 
       if (action === "attach_key") {
         const rawKey = String(body.licenseKey ?? "").trim();

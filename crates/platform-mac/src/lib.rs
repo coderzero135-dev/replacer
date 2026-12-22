@@ -7,6 +7,7 @@
 pub mod ax;
 pub mod error;
 pub mod events;
+pub mod foreground;
 pub mod output;
 pub mod permissions;
 pub mod tap;

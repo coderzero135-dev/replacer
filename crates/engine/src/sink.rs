@@ -61,6 +61,7 @@ impl Default for RuntimeState {
 pub enum SuggestionSource {
     NextWord,
     Prefix,
+    GrammarHint,
 }
 
 /// Single word completion or next-word recommendation.
@@ -118,6 +119,9 @@ pub struct InputDecision {
     pub learned_word_guard: Option<String>,
     pub pending_prompt: Option<PendingPrompt>,
     pub undone_fix_id: Option<u64>,
+    pub active_grammar_hint: Option<crate::grammar_hints::GrammarHintDisplay>,
+    pub dismissed_grammar_rule: Option<String>,
+    pub muted_grammar_rule: Option<String>,
 }
 
 /// Abstraction over synthetic keyboard/clipboard output and caret pill updates.

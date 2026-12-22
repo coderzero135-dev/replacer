@@ -1,11 +1,13 @@
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
 
+pub mod ai_rewrite;
 pub mod autostart;
 pub mod commands;
 pub mod deeplink;
 pub mod entitlement;
 pub mod overlay;
 pub mod tray;
+pub mod voice;
 
 use anyhow::Context;
 use std::collections::HashMap;
@@ -54,7 +56,8 @@ fn phase0_runtime_info() -> serde_json::Value {
         "storage_version": replacer_storage::storage_version(),
         "platform": platform,
         "os": std::env::consts::OS,
-        "offline": true,
+        "on_device_processing": true,
+        "optional_speech_model_download": true,
     })
 }
 
@@ -407,6 +410,10 @@ pub fn run() -> anyhow::Result<()> {
             commands::list_app_rules,
             commands::upsert_app_rule,
             commands::delete_app_rule,
+            commands::list_app_overrides,
+            commands::upsert_app_override,
+            commands::delete_app_override,
+            commands::explain_app_override,
             commands::list_fixes,
             commands::record_fix_entry,
             commands::delete_fix,
@@ -424,6 +431,19 @@ pub fn run() -> anyhow::Result<()> {
             commands::forget_everything,
             commands::open_updates_page,
             commands::open_portal_page,
+            voice::voice_model_installed,
+            voice::download_voice_model,
+            voice::cancel_voice_model_download,
+            voice::remove_voice_model,
+            voice::voice_session_token,
+            voice::voice_listener_status,
+            ai_rewrite::ai_model_catalog,
+            ai_rewrite::ai_rewrite_status,
+            ai_rewrite::download_ai_model,
+            ai_rewrite::cancel_ai_model_download,
+            ai_rewrite::remove_ai_model,
+            ai_rewrite::stop_ai_worker,
+            ai_rewrite::ai_rewrite_preview,
         ])
         .on_window_event(|window, event| {
             if window.label() == "main" {
@@ -460,6 +480,18 @@ pub fn run() -> anyhow::Result<()> {
                 warn!("failed to synchronize replacer:// URL protocol: {err}");
             }
             let initial_fixes = raw_storage.list_fixes(5, 0).unwrap_or_default();
+            let initial_snapshot = raw_storage.build_profiles_snapshot().unwrap_or_default();
+            let profiles = Arc::new(replacer_engine::profiles::Profiles::new(initial_snapshot));
+            let foreground_cache = Arc::new(replacer_engine::profiles::ForegroundAppCache::new());
+
+            #[cfg(windows)]
+            replacer_platform_win::foreground::start_foreground_watcher(Arc::clone(
+                &foreground_cache,
+            ));
+            #[cfg(target_os = "macos")]
+            replacer_platform_mac::foreground::start_foreground_watcher(Arc::clone(
+                &foreground_cache,
+            ));
 
             let storage = Arc::new(Mutex::new(raw_storage));
             let paused = Arc::new(AtomicBool::new(initial_effective_paused));
@@ -503,6 +535,8 @@ pub fn run() -> anyhow::Result<()> {
 
             app.manage(AppState {
                 storage,
+                profiles,
+                foreground_cache,
                 paused,
                 db_path,
                 log_dir,
@@ -514,6 +548,8 @@ pub fn run() -> anyhow::Result<()> {
                 #[cfg(target_os = "macos")]
                 mac_runtime,
             });
+
+            voice::start_server(app.handle().clone());
 
             entitlement::start_entitlement_monitor(app.handle().clone(), entitlement_scheduler);
 
@@ -551,6 +587,12 @@ pub fn run() -> anyhow::Result<()> {
         .context("failed while building Replacer Tauri application")?;
 
     app.run(|app_handle, event| {
+        if matches!(
+            event,
+            tauri::RunEvent::ExitRequested { .. } | tauri::RunEvent::Exit
+        ) {
+            ai_rewrite::stop_ai_worker();
+        }
         #[cfg(target_os = "macos")]
         if let tauri::RunEvent::Opened { urls } = event {
             for url in urls {

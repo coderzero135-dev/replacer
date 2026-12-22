@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Offline capability profile for Replacer main window with zero network access",
+  "description": "Restricted Replacer windows; the webview has no general HTTP permission",
   "windows": ["main", "pill"],
   "permissions": [
     "core:default",

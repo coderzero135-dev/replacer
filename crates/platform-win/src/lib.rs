@@ -6,6 +6,7 @@
 pub mod altgr;
 pub mod error;
 pub mod events;
+pub mod foreground;
 pub mod hook;
 pub mod output;
 pub mod uia;

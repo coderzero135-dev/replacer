@@ -10,11 +10,12 @@ use replacer_engine::macros::{
     extract_custom_fields, render_macro_template, should_use_clipboard_paste, ExpandOn,
     MacroRenderOutcome, PasteMode,
 };
+use replacer_engine::profiles::{Effective, ForegroundAppCache, Profiles};
 use replacer_engine::sink::{AppRuleMode, FixKind};
 use replacer_storage::{
-    export_backup_json, import_backup_json, import_espanso_yaml, now_unix_secs, AppRuleRow,
-    AppSettings, DiagnosticsInfo, FixRow, ImportReport, LicenseStatus, MacroRow, OverviewStats,
-    Storage, SuggestionStats, ThemePalette, UpsertMacroInput, WordGuardRow,
+    export_backup_json, import_backup_json, import_espanso_yaml, now_unix_secs, AppOverrideRow,
+    AppRuleRow, AppSettings, DiagnosticsInfo, FixRow, ImportReport, LicenseStatus, MacroRow,
+    OverviewStats, Storage, SuggestionStats, ThemePalette, UpsertMacroInput, WordGuardRow,
 };
 use serde::{Deserialize, Serialize};
 use tauri::{Emitter, State};
@@ -40,6 +41,8 @@ pub struct MacPermissionsStatus {
 
 pub struct AppState {
     pub storage: Arc<Mutex<Storage>>,
+    pub profiles: Arc<Profiles>,
+    pub foreground_cache: Arc<ForegroundAppCache>,
     pub paused: Arc<AtomicBool>,
     pub db_path: PathBuf,
     pub log_dir: PathBuf,
@@ -152,6 +155,15 @@ impl AppState {
         #[cfg(not(any(windows, target_os = "macos")))]
         {
             let _ = storage;
+        }
+    }
+
+    /// Rebuilds the immutable profile snapshot from committed SQLite state and publishes it
+    /// lock-free via `ArcSwap::store`.
+    pub(crate) fn publish_profiles_snapshot(&self, storage: &Storage) {
+        match storage.build_profiles_snapshot() {
+            Ok(snapshot) => self.profiles.publish(snapshot),
+            Err(err) => tracing::warn!("failed to rebuild profiles snapshot: {err}"),
         }
     }
 }
@@ -280,6 +292,7 @@ pub fn update_settings(
         storage
             .update_settings(&settings)
             .map_err(|e| e.to_string())?;
+        state.publish_profiles_snapshot(&storage);
         unlocked
     };
     crate::autostart::sync_launch_at_login(settings.launch_at_login)?;
@@ -521,6 +534,54 @@ pub fn delete_app_rule(state: State<'_, AppState>, id: i64) -> Result<bool, Stri
 }
 
 #[tauri::command]
+pub fn list_app_overrides(state: State<'_, AppState>) -> Result<Vec<AppOverrideRow>, String> {
+    let storage = lock_storage(&state)?;
+    storage.list_app_overrides().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn upsert_app_override(
+    state: State<'_, AppState>,
+    input: AppOverrideRow,
+) -> Result<AppOverrideRow, String> {
+    let storage = lock_storage(&state)?;
+    let license = storage.get_license_status().map_err(|e| e.to_string())?;
+    if !license.is_unlocked() {
+        return Err(TRIAL_ENDED_MSG.to_string());
+    }
+    let row = storage
+        .upsert_app_override(&input)
+        .map_err(|e| e.to_string())?;
+    state.publish_profiles_snapshot(&storage);
+    Ok(row)
+}
+
+#[tauri::command]
+pub fn delete_app_override(state: State<'_, AppState>, app_id: String) -> Result<bool, String> {
+    let storage = lock_storage(&state)?;
+    let deleted = storage
+        .delete_app_override(&app_id)
+        .map_err(|e| e.to_string())?;
+    state.publish_profiles_snapshot(&storage);
+    Ok(deleted)
+}
+
+#[tauri::command]
+pub fn explain_app_override(state: State<'_, AppState>, app_id: Option<String>) -> Effective {
+    let snapshot = state.profiles.load();
+    match app_id.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        Some(explicit) => snapshot.resolve(Some(explicit), false),
+        None => {
+            let cached = state.foreground_cache.load();
+            match cached.as_deref() {
+                Some(id) => snapshot.resolve(Some(&id.key), id.used_process_name_fallback),
+                None => snapshot.resolve(None, false),
+            }
+        }
+    }
+}
+
+#[tauri::command]
 pub fn list_fixes(
     state: State<'_, AppState>,
     limit: Option<usize>,
@@ -604,6 +665,7 @@ pub fn import_backup_json_cmd(
     state.sync_macros_from_db(&storage);
     state.sync_word_guard_from_db(&storage);
     state.sync_app_rules_from_db(&storage);
+    state.publish_profiles_snapshot(&storage);
     Ok(report)
 }
 

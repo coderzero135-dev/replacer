@@ -419,6 +419,108 @@ impl Storage {
         Ok(affected > 0)
     }
 
+    // --- Per-app profile overrides (`app_overrides`, migration 0007) ---
+
+    pub fn list_app_overrides(&self) -> Result<Vec<AppOverrideRow>, StorageError> {
+        let mut stmt = self.conn.prepare(
+            "SELECT app_id, strength, macro_groups, grammar, pill
+             FROM app_overrides ORDER BY app_id COLLATE NOCASE ASC",
+        )?;
+        let rows = stmt.query_map([], row_to_app_override)?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row?);
+        }
+        Ok(out)
+    }
+
+    pub fn get_app_override(&self, app_id: &str) -> Result<Option<AppOverrideRow>, StorageError> {
+        let key = replacer_engine::profiles::normalize_app_key(app_id);
+        let row = self
+            .conn
+            .query_row(
+                "SELECT app_id, strength, macro_groups, grammar, pill
+                 FROM app_overrides WHERE app_id = ?1",
+                params![key],
+                row_to_app_override,
+            )
+            .optional()?;
+        Ok(row)
+    }
+
+    pub fn upsert_app_override(
+        &self,
+        input: &AppOverrideRow,
+    ) -> Result<AppOverrideRow, StorageError> {
+        let key = replacer_engine::profiles::normalize_app_key(&input.app_id);
+        if key.is_empty()
+            || key.chars().count() > import_export::MAX_APP_ID_LEN
+            || key.chars().any(char::is_control)
+        {
+            return Err(StorageError::InvalidInput(
+                "app_id is empty, oversized, or contains control characters".to_string(),
+            ));
+        }
+        let strength_sql = input.strength.map(|s| s.as_str());
+        let macro_groups_sql = match input.macro_groups.as_ref() {
+            Some(groups) => Some(serde_json::to_string(groups)?),
+            None => None,
+        };
+        let grammar_sql = input.grammar.map(i64::from);
+        let pill_sql = input.pill.map(i64::from);
+
+        self.conn.execute(
+            "INSERT INTO app_overrides (app_id, strength, macro_groups, grammar, pill)
+             VALUES (?1, ?2, ?3, ?4, ?5)
+             ON CONFLICT(app_id) DO UPDATE SET
+               strength = excluded.strength,
+               macro_groups = excluded.macro_groups,
+               grammar = excluded.grammar,
+               pill = excluded.pill",
+            params![key, strength_sql, macro_groups_sql, grammar_sql, pill_sql],
+        )?;
+
+        Ok(AppOverrideRow {
+            app_id: key,
+            strength: input.strength,
+            macro_groups: input.macro_groups.clone(),
+            grammar: input.grammar,
+            pill: input.pill,
+        })
+    }
+
+    pub fn delete_app_override(&self, app_id: &str) -> Result<bool, StorageError> {
+        let key = replacer_engine::profiles::normalize_app_key(app_id);
+        let affected = self
+            .conn
+            .execute("DELETE FROM app_overrides WHERE app_id = ?1", params![key])?;
+        Ok(affected > 0)
+    }
+
+    /// Rebuilds an immutable `replacer_engine::profiles::Snapshot` from the committed SQLite state.
+    pub fn build_profiles_snapshot(
+        &self,
+    ) -> Result<replacer_engine::profiles::Snapshot, StorageError> {
+        let settings = self.get_settings()?;
+        let overrides = self
+            .list_app_overrides()?
+            .into_iter()
+            .map(replacer_engine::profiles::AppOverride::from);
+        let global = replacer_engine::profiles::Global {
+            strength: replacer_engine::profiles::Strength::from(
+                settings.engine.spell.aggressiveness,
+            ),
+            macro_groups: Vec::new(),
+            grammar: settings.engine.rules.fix_contractions
+                || settings.engine.rules.fix_repeated_words
+                || settings.engine.rules.fix_a_an,
+            pill: settings.caret_pill.enabled,
+        };
+        Ok(replacer_engine::profiles::Snapshot::build(
+            global, overrides,
+        ))
+    }
+
     // --- Fixes, Privacy, Overview Stats, Diagnostics ---
 
     /// Inserts a fix event, persisting `typed` text ONLY when `store_typed_text` is enabled.
@@ -846,4 +948,27 @@ fn str_to_fix_kind(s: &str) -> FixKind {
         "suggestion_accepted" => FixKind::SuggestionAccepted,
         _ => FixKind::Macro,
     }
+}
+
+fn row_to_app_override(row: &rusqlite::Row<'_>) -> rusqlite::Result<AppOverrideRow> {
+    let app_id: String = row.get(0)?;
+    let strength_raw: Option<String> = row.get(1)?;
+    let macro_groups_raw: Option<String> = row.get(2)?;
+    let grammar_raw: Option<i64> = row.get(3)?;
+    let pill_raw: Option<i64> = row.get(4)?;
+
+    let strength = strength_raw.and_then(|s| replacer_engine::profiles::Strength::parse_strict(&s));
+    let macro_groups = macro_groups_raw
+        .as_deref()
+        .and_then(|raw| serde_json::from_str::<Vec<String>>(raw).ok());
+    let grammar = grammar_raw.map(|v| v != 0);
+    let pill = pill_raw.map(|v| v != 0);
+
+    Ok(AppOverrideRow {
+        app_id,
+        strength,
+        macro_groups,
+        grammar,
+        pill,
+    })
 }

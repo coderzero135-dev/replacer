@@ -55,6 +55,17 @@ pub fn export_backup_json(storage: &Storage) -> Result<String, StorageError> {
         .map(|w| w.word)
         .collect();
     let app_rules = storage.list_app_rules()?;
+    let app_overrides = storage
+        .list_app_overrides()?
+        .into_iter()
+        .map(|o| crate::models::BackupAppOverride {
+            app_id: o.app_id,
+            strength: o.strength.map(|s| s.as_str().to_string()),
+            macro_groups: o.macro_groups,
+            grammar: o.grammar.map(i64::from),
+            pill: o.pill.map(i64::from),
+        })
+        .collect();
 
     let bundle = BackupBundle {
         format_version: 1,
@@ -63,6 +74,7 @@ pub fn export_backup_json(storage: &Storage) -> Result<String, StorageError> {
         macros,
         words,
         app_rules,
+        app_overrides,
     };
 
     Ok(serde_json::to_string_pretty(&bundle)?)
@@ -130,6 +142,7 @@ pub fn import_backup_json(
         tx.execute("DELETE FROM macros", [])?;
         tx.execute("DELETE FROM words", [])?;
         tx.execute("DELETE FROM app_rules", [])?;
+        tx.execute("DELETE FROM app_overrides", [])?;
     }
 
     let settings_json = serde_json::to_string(&bundle.settings)?;
@@ -231,6 +244,82 @@ pub fn import_backup_json(
             "INSERT INTO app_rules (app_id, mode) VALUES (?1, ?2)
              ON CONFLICT(app_id) DO UPDATE SET mode = excluded.mode",
             rusqlite::params![app_id, app_mode_to_str(rule.mode)],
+        )?;
+        if existed {
+            report.updated += 1;
+        } else {
+            report.imported += 1;
+        }
+    }
+
+    let mut seen_override_apps: HashSet<String> = HashSet::new();
+    for (idx, ov) in bundle.app_overrides.into_iter().enumerate() {
+        let app_id = replacer_engine::profiles::normalize_app_key(&ov.app_id);
+        if app_id.is_empty()
+            || app_id.chars().count() > MAX_APP_ID_LEN
+            || app_id.chars().any(char::is_control)
+        {
+            return Err(StorageError::InvalidInput(format!(
+                "app_override #{idx}: invalid or oversized app_id"
+            )));
+        }
+        if !seen_override_apps.insert(app_id.clone()) {
+            report.skipped += 1;
+            push_note(
+                &mut report.errors,
+                format!("app_override #{idx}: duplicate app_id '{app_id}' skipped"),
+            );
+            continue;
+        }
+
+        let strength_sql = match ov.strength.as_deref() {
+            None => None,
+            Some(raw) => {
+                let parsed = replacer_engine::profiles::Strength::parse_strict(raw).ok_or_else(
+                    || {
+                        StorageError::InvalidInput(format!(
+                            "app_override #{idx}: invalid strength '{raw}' (expected conservative, balanced, bold, or null)"
+                        ))
+                    },
+                )?;
+                Some(parsed.as_str())
+            }
+        };
+
+        if let Some(g) = ov.grammar {
+            if g != 0 && g != 1 {
+                return Err(StorageError::InvalidInput(format!(
+                    "app_override #{idx}: invalid grammar flag {g} (expected 0, 1, or null)"
+                )));
+            }
+        }
+        if let Some(p) = ov.pill {
+            if p != 0 && p != 1 {
+                return Err(StorageError::InvalidInput(format!(
+                    "app_override #{idx}: invalid pill flag {p} (expected 0, 1, or null)"
+                )));
+            }
+        }
+
+        let macro_groups_sql = match ov.macro_groups.as_ref() {
+            Some(groups) => Some(serde_json::to_string(groups)?),
+            None => None,
+        };
+
+        let existed: bool = tx.query_row(
+            "SELECT EXISTS(SELECT 1 FROM app_overrides WHERE app_id = ?1)",
+            rusqlite::params![app_id],
+            |row| row.get(0),
+        )?;
+        tx.execute(
+            "INSERT INTO app_overrides (app_id, strength, macro_groups, grammar, pill)
+             VALUES (?1, ?2, ?3, ?4, ?5)
+             ON CONFLICT(app_id) DO UPDATE SET
+               strength = excluded.strength,
+               macro_groups = excluded.macro_groups,
+               grammar = excluded.grammar,
+               pill = excluded.pill",
+            rusqlite::params![app_id, strength_sql, macro_groups_sql, ov.grammar, ov.pill],
         )?;
         if existed {
             report.updated += 1;
@@ -463,6 +552,7 @@ mod tests {
                 app_id: "code.exe".to_string(),
                 mode: replacer_engine::sink::AppRuleMode::SuggestOnly,
             }],
+            app_overrides: Vec::new(),
         }
     }
 
@@ -567,5 +657,30 @@ mod tests {
         let report = import_espanso_yaml(&mut storage, &yaml).expect("yaml import");
         assert_eq!(report.imported, 1);
         assert_eq!(report.skipped, 2);
+    }
+
+    #[test]
+    fn bad_app_override_strength_rolls_back_entire_transaction() {
+        let mut storage = Storage::open_in_memory().expect("in-memory db");
+        let initial = serde_json::to_string(&sample_bundle()).expect("serialize");
+        import_backup_json(&mut storage, &initial, false).expect("initial import");
+
+        let mut bad = sample_bundle();
+        bad.macros[0].body = "Should be rolled back".to_string();
+        bad.app_overrides.push(crate::models::BackupAppOverride {
+            app_id: "code.exe".to_string(),
+            strength: Some("turbo_invalid".to_string()),
+            macro_groups: None,
+            grammar: Some(1),
+            pill: Some(0),
+        });
+        let bad_json = serde_json::to_string(&bad).expect("serialize bad");
+        assert!(import_backup_json(&mut storage, &bad_json, true).is_err());
+
+        // Entire transaction rolled back: original macro & empty overrides preserved.
+        let macros = storage.list_macros(None, None).expect("macros");
+        assert_eq!(macros.len(), 1);
+        assert_eq!(macros[0].body, "Best regards");
+        assert!(storage.list_app_overrides().expect("overrides").is_empty());
     }
 }

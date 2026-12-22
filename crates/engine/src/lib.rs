@@ -7,7 +7,9 @@
 
 pub mod buffer;
 pub mod error;
+pub mod grammar_hints;
 pub mod macros;
+pub mod profiles;
 pub mod rules;
 pub mod sink;
 pub mod spelling;
@@ -22,11 +24,12 @@ use macros::{
     render_macro_template, should_use_clipboard_paste, ExpandOn, MacroDef, MacroRegistry,
     MacroRenderOutcome, PasteMode, DIRECT_KEY_TYPE_CHAR_LIMIT,
 };
-use rules::{apply_casing_rules, is_space_trim_punctuation, RulesConfig};
+use rules::{apply_casing_rules, apply_contraction_rule, is_space_trim_punctuation, RulesConfig};
+pub use rules::{fix_article_before_word, is_unintentional_repeated_word};
 use serde::{Deserialize, Serialize};
 use sink::{
     AppRuleMode, FixKind, FixRecord, InputDecision, InputSink, KeyEvent, PendingPrompt,
-    RuntimeState, SuggestionItem,
+    RuntimeState, SuggestionItem, SuggestionSource,
 };
 use spelling::{
     is_email_like, is_url_like, normalize_languages, DictionaryLanguage, SpellChecker, SpellConfig,
@@ -61,6 +64,7 @@ pub struct Engine {
     word_guard: HashSet<String>,
     suggestions: SuggestionEngine,
     active_suggestions: Vec<SuggestionItem>,
+    grammar_hints: grammar_hints::GrammarHintTracker,
     undo: UndoStack,
     pending_prompts: HashMap<u64, (PendingPrompt, usize)>,
     next_prompt_id: u64,
@@ -116,6 +120,7 @@ impl Engine {
             word_guard: guard,
             suggestions: SuggestionEngine::new(suggestions_enabled),
             active_suggestions: Vec::new(),
+            grammar_hints: grammar_hints::GrammarHintTracker::new(),
             undo: UndoStack::default(),
             pending_prompts: HashMap::new(),
             next_prompt_id: 0,
@@ -177,6 +182,14 @@ impl Engine {
         &self.active_suggestions
     }
 
+    pub fn grammar_hints(&self) -> &grammar_hints::GrammarHintTracker {
+        &self.grammar_hints
+    }
+
+    pub fn grammar_hints_mut(&mut self) -> &mut grammar_hints::GrammarHintTracker {
+        &mut self.grammar_hints
+    }
+
     /// Processes a single key event against `state` and emits actions via `sink`.
     pub fn handle_key(
         &mut self,
@@ -196,7 +209,21 @@ impl Engine {
         }
 
         match event {
-            KeyEvent::Escape | KeyEvent::Navigation | KeyEvent::PointerOrFocusReset => {
+            KeyEvent::Escape => {
+                let mut decision = InputDecision::default();
+                if let Some(outcome) = self.grammar_hints.dismiss_active() {
+                    decision.dismissed_grammar_rule = Some(outcome.rule_id.to_string());
+                    if outcome.newly_muted {
+                        decision.muted_grammar_rule = Some(outcome.rule_id.to_string());
+                    }
+                }
+                self.buffer.reset_context();
+                self.undo.disarm_immediate();
+                self.clear_suggestions(sink)?;
+                Ok(decision)
+            }
+            KeyEvent::Navigation | KeyEvent::PointerOrFocusReset => {
+                self.grammar_hints.clear_active();
                 self.buffer.reset_context();
                 self.undo.disarm_immediate();
                 self.clear_suggestions(sink)?;
@@ -407,8 +434,43 @@ impl Engine {
         if state.app_rule == AppRuleMode::On
             && self.config.suggestions_enabled
             && !self.active_suggestions.is_empty()
+            && self.grammar_hints.active_hint().is_none()
         {
             return self.handle_accept_suggestion(1, state, sink);
+        }
+
+        if state.app_rule == AppRuleMode::On {
+            if let Some(hint) = self.grammar_hints.accept_active() {
+                if hint.erase_char_count > 0 {
+                    sink.send_backspaces(hint.erase_char_count)?;
+                }
+                let mut full = hint.suggested_phrase.clone();
+                full.push(hint.trailing_boundary);
+                let paste = full.chars().count() > DIRECT_KEY_TYPE_CHAR_LIMIT;
+                emit_rendered(sink, &full, paste, 0)?;
+
+                let record = self.undo.record(NewFix {
+                    ts_ms: state.now_ms,
+                    typed: hint.original_phrase,
+                    result: hint.suggested_phrase,
+                    kind: FixKind::SuggestionAccepted,
+                    boundary_after: Some(hint.trailing_boundary),
+                    replaced_char_count: full.chars().count(),
+                    restored_word: String::new(),
+                });
+
+                self.buffer.clear_word();
+                self.buffer.trailing_spaces = usize::from(hint.trailing_boundary == ' ');
+                self.buffer.prev_was_word_or_punct = true;
+                self.buffer.sentence_start = is_sentence_terminator(hint.trailing_boundary);
+                self.clear_suggestions(sink)?;
+
+                return Ok(InputDecision {
+                    suppress_key: true,
+                    recorded_fix: Some(record),
+                    ..Default::default()
+                });
+            }
         }
 
         self.handle_boundary('\t', state, sink)
@@ -513,8 +575,22 @@ impl Engine {
         // Enter already passes directly to apps (e.g. submitting chat messages),
         // so never rewrite retroactively across `\n` or it causes duplicate sends.
         if can_edit && ch != '\n' && !skip_token {
+            // 1b. High-confidence English contractions ("dont" -> "don't", "im" -> "I'm").
+            let contraction = if !self.word_guard.contains(&word.to_lowercase()) {
+                apply_contraction_rule(&word, &self.config.rules)
+            } else {
+                None
+            };
             // 2. Standalone "i", Caps Lock inversion ("hELLO"), Two-initial capitals ("THis").
-            if let Some(cased) = apply_casing_rules(&word, false, &self.config.rules) {
+            if let Some(fixed) = contraction {
+                let final_word =
+                    if self.config.rules.capitalize_sentence_start && self.buffer.sentence_start {
+                        capitalize_first_char(&fixed)
+                    } else {
+                        fixed
+                    };
+                replacement = Some((final_word, FixKind::Autocorrect));
+            } else if let Some(cased) = apply_casing_rules(&word, false, &self.config.rules) {
                 // If inverted/de-duped casing is still misspelled, refine with SymSpell.
                 if let Some(spelled) =
                     self.spell
@@ -558,16 +634,85 @@ impl Engine {
             }
         }
 
-        let committed_word = if let Some((ref final_word, _)) = replacement {
+        let mut rewrite_prev_article: Option<(&'static str, String)> = None;
+        let mut drop_repeated_word = false;
+
+        if can_edit && ch == ' ' && !skip_token && replacement.is_none() {
+            if let Some(prev_word) = self.buffer.prev_two_words().1 {
+                if !self.word_guard.contains(&word.to_lowercase())
+                    && is_unintentional_repeated_word(prev_word, &word, &self.config.rules)
+                {
+                    drop_repeated_word = true;
+                } else if let Some(article) =
+                    fix_article_before_word(prev_word, &word, &self.config.rules)
+                {
+                    rewrite_prev_article = Some((article, prev_word.to_string()));
+                }
+            }
+        }
+
+        let committed_word = if drop_repeated_word {
+            self.buffer.prev_two_words().1.unwrap_or(&word).to_string()
+        } else if let Some((ref final_word, _)) = replacement {
             final_word.clone()
         } else {
             word.clone()
         };
 
-        self.buffer.record_committed_word(&committed_word);
+        let prev_word_for_hint = self.buffer.prev_two_words().1.map(str::to_string);
+
+        if !drop_repeated_word {
+            self.buffer.record_committed_word(&committed_word);
+        }
         self.buffer.trailing_spaces = usize::from(ch == ' ');
         self.buffer.prev_was_word_or_punct = true;
         self.buffer.sentence_start = is_sentence_terminator(ch);
+
+        if drop_repeated_word {
+            // Erase duplicate word and keep the single space that followed the first occurrence.
+            let erase_count = word.chars().count();
+            sink.send_backspaces(erase_count)?;
+            let record = self.undo.record(NewFix {
+                ts_ms: state.now_ms,
+                typed: format!("{committed_word} {word}"),
+                result: committed_word.clone(),
+                kind: FixKind::Autocorrect,
+                boundary_after: Some(' '),
+                replaced_char_count: 0,
+                restored_word: format!("{word} "),
+            });
+            let suggestions = self.refresh_suggestions(sink)?;
+            return Ok(InputDecision {
+                suppress_key: true,
+                suggestions,
+                recorded_fix: Some(record),
+                ..Default::default()
+            });
+        }
+
+        if let Some((fixed_article, prev_word)) = rewrite_prev_article {
+            let erase_count = prev_word.chars().count() + 1 + word.chars().count();
+            sink.send_backspaces(erase_count)?;
+            let full = format!("{fixed_article} {word}{ch}");
+            let paste = full.chars().count() > DIRECT_KEY_TYPE_CHAR_LIMIT;
+            emit_rendered(sink, &full, paste, 0)?;
+            let record = self.undo.record(NewFix {
+                ts_ms: state.now_ms,
+                typed: format!("{prev_word} {word}"),
+                result: format!("{fixed_article} {word}"),
+                kind: FixKind::Autocorrect,
+                boundary_after: Some(ch),
+                replaced_char_count: full.chars().count(),
+                restored_word: format!("{prev_word} {word}"),
+            });
+            let suggestions = self.refresh_suggestions(sink)?;
+            return Ok(InputDecision {
+                suppress_key: true,
+                suggestions,
+                recorded_fix: Some(record),
+                ..Default::default()
+            });
+        }
 
         if let Some((final_word, kind)) = replacement {
             let erase_count = word.chars().count();
@@ -597,6 +742,28 @@ impl Engine {
         }
 
         self.undo.disarm_immediate();
+        let active_hint = if !skip_token {
+            self.grammar_hints
+                .evaluate_phrase(prev_word_for_hint.as_deref(), &word, ch)
+                .cloned()
+        } else {
+            self.grammar_hints.clear_active();
+            None
+        };
+        if let Some(hint) = active_hint {
+            let item = SuggestionItem {
+                text: hint.suggested_phrase.clone(),
+                source: SuggestionSource::GrammarHint,
+                score: 1_000_000,
+            };
+            self.active_suggestions = vec![item.clone()];
+            sink.show_suggestions(&self.active_suggestions)?;
+            return Ok(InputDecision {
+                suggestions: self.active_suggestions.clone(),
+                active_grammar_hint: Some(hint.to_display()),
+                ..Default::default()
+            });
+        }
         let suggestions = self.refresh_suggestions(sink)?;
         Ok(InputDecision {
             suggestions,
@@ -1397,5 +1564,55 @@ mod tests {
         engine.add_word_guard("Recieve");
         assert!(engine.word_guard().contains("recieve"));
         assert!(engine.remove_word_guard("recieve"));
+    }
+
+    #[test]
+    fn grammar_hints_never_auto_rewrite_tab_accepts_and_escape_mutes_after_three() {
+        let mut cfg = EngineConfig::default();
+        cfg.rules.capitalize_sentence_start = false;
+        let mut engine = Engine::new(cfg, vec![], []).expect("engine init");
+        let mut sink = MemoryTextSink::default();
+        let st = test_state();
+
+        // 1. Typing "your welcome!" must NOT auto-rewrite.
+        type_seq(&mut engine, &mut sink, &st, "your welcome!");
+        assert_eq!(sink.text(), "your welcome!");
+        assert!(engine.grammar_hints().active_hint().is_some());
+        assert_eq!(
+            engine.active_suggestions().first().map(|s| s.source),
+            Some(SuggestionSource::GrammarHint)
+        );
+
+        // 2. Pressing Tab accepts the quiet hint cleanly.
+        let accepted = engine
+            .handle_key(KeyEvent::Tab, &st, &mut sink)
+            .expect("tab accept");
+        assert!(accepted.suppress_key);
+        assert_eq!(sink.text(), "you're welcome!");
+        assert!(engine.grammar_hints().active_hint().is_none());
+
+        // 3. Typing "their is " shows a hint without modifying text; 3 Escapes mute the rule.
+        for attempt in 1..=3_u8 {
+            sink = MemoryTextSink::default();
+            engine
+                .handle_key(KeyEvent::Navigation, &st, &mut sink)
+                .expect("reset");
+            type_seq(&mut engine, &mut sink, &st, "their is ");
+            assert_eq!(sink.text(), "their is ");
+            let dismissed = engine
+                .handle_key(KeyEvent::Escape, &st, &mut sink)
+                .expect("escape dismiss");
+            assert_eq!(
+                dismissed.dismissed_grammar_rule.as_deref(),
+                Some("their_is")
+            );
+            assert_eq!(dismissed.muted_grammar_rule.is_some(), attempt == 3);
+        }
+
+        assert!(engine.grammar_hints().is_muted("their_is"));
+        sink = MemoryTextSink::default();
+        type_seq(&mut engine, &mut sink, &st, "their is ");
+        assert_eq!(sink.text(), "their is ");
+        assert!(engine.grammar_hints().active_hint().is_none());
     }
 }

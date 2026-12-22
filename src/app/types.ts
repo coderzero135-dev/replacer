@@ -49,6 +49,9 @@ export interface EngineConfig {
     fix_caps_lock_inversion: boolean;
     remove_space_before_punctuation: boolean;
     double_space_to_period: boolean;
+    fix_contractions?: boolean;
+    fix_repeated_words?: boolean;
+    fix_a_an?: boolean;
   };
   suggestions_enabled: boolean;
   paste_mode?: PasteMode;

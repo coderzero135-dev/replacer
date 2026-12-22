@@ -26,9 +26,11 @@ interface PortalBackupMeta {
 interface PortalAccount {
   email: string;
   createdAt: string;
-  licenseKey: string | null;
+  hasLicenseKey: boolean;
   licensePayload: PortalLicensePayload | null;
   devices: PortalDevice[];
+  passkeyCount?: number;
+  recoveryCodesRemaining?: number;
   backupMeta: PortalBackupMeta | null;
 }
 
@@ -37,12 +39,18 @@ export function PortalSection() {
   const [busy, setBusy] = useState(false);
   const [account, setAccount] = useState<PortalAccount | null>(null);
 
-  const [authTab, setAuthTab] = useState<"email" | "key">("email");
+  const [authTab, setAuthTab] = useState<"email" | "key" | "recover">("email");
+  const [recoverMode, setRecoverMode] = useState<"code" | "license">("code");
+  const [recoverCodeInput, setRecoverCodeInput] = useState("");
+  const [recoverPaymentIdInput, setRecoverPaymentIdInput] = useState("");
+  const [recoverNewPassword, setRecoverNewPassword] = useState("");
+  const [generatedCodes, setGeneratedCodes] = useState<string[] | null>(null);
   const [isRegister, setIsRegister] = useState(false);
   const [emailInput, setEmailInput] = useState("");
   const [passwordInput, setPasswordInput] = useState("");
   const [keyInput, setKeyInput] = useState("");
   const [showLicenseKey, setShowLicenseKey] = useState(false);
+  const [revealedLicenseKey, setRevealedLicenseKey] = useState<string | null>(null);
   const [deviceLabel, setDeviceLabel] = useState("");
   const [attachKeyInput, setAttachKeyInput] = useState("");
   const [statusMsg, setStatusMsg] = useState("");
@@ -113,6 +121,8 @@ export function PortalSection() {
     e.preventDefault();
     const data = await postPortal({ action: "login_with_key", licenseKey: keyInput });
     if (data?.ok) {
+      setRevealedLicenseKey(null);
+      setShowLicenseKey(false);
       setStatusMsg("License verified and portal opened.");
       setKeyInput("");
     }
@@ -122,13 +132,29 @@ export function PortalSection() {
     e.preventDefault();
     const data = await postPortal({ action: "attach_key", licenseKey: attachKeyInput });
     if (data?.ok) {
+      setRevealedLicenseKey(attachKeyInput);
+      setShowLicenseKey(true);
       setStatusMsg("Offline RPL1 key saved to your account.");
       setAttachKeyInput("");
     }
   }
 
+  async function retrieveLicenseKey() {
+    if (revealedLicenseKey) return revealedLicenseKey;
+    const data = await postPortal({ action: "get_license_key" });
+    if (typeof data?.licenseKey === "string") {
+      setRevealedLicenseKey(data.licenseKey);
+      return data.licenseKey;
+    }
+    return null;
+  }
+
   async function handleBackupUpload(file?: File) {
     if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+      setErrorMsg("Backup file exceeds the 2 MB limit.");
+      return;
+    }
     const text = await file.text();
     const data = await postPortal({ action: "save_backup", backupJson: text });
     if (data?.ok) {
@@ -168,7 +194,44 @@ export function PortalSection() {
     await postPortal({ action: "logout" });
     setAccount(null);
     setShowLicenseKey(false);
+    setRevealedLicenseKey(null);
+    setGeneratedCodes(null);
     setStatusMsg("Signed out.");
+  }
+
+  async function handleGenerateRecoveryCodes() {
+    const data = await postPortal({ action: "generate_recovery_codes" });
+    if (Array.isArray(data?.recoveryCodes)) {
+      setGeneratedCodes(data.recoveryCodes);
+      setStatusMsg("Generated 8 single-use recovery codes. Save them now — they are only shown once.");
+    }
+  }
+
+  async function handleRecoverSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const payload =
+      recoverMode === "code"
+        ? {
+            action: "recover_with_code",
+            email: emailInput,
+            recoveryCode: recoverCodeInput,
+            newPassword: recoverNewPassword,
+          }
+        : {
+            action: "recover_with_license_and_payment",
+            email: emailInput,
+            licenseKey: keyInput,
+            paymentId: recoverPaymentIdInput,
+            newPassword: recoverNewPassword,
+          };
+    const data = await postPortal(payload);
+    if (data?.ok) {
+      setRecoverCodeInput("");
+      setRecoverPaymentIdInput("");
+      setRecoverNewPassword("");
+      setKeyInput("");
+      setStatusMsg("Account recovered and signed in. Previous sessions were revoked.");
+    }
   }
 
   const planLabel = account?.licensePayload
@@ -178,10 +241,6 @@ export function PortalSection() {
       ? `Team ${account.licensePayload.seats}-Pack · Lifetime`
       : "Pro Lifetime"
     : "14-day Free Trial";
-
-  const maskedKey = account?.licenseKey
-    ? `RPL1.••••••••••••.${account.licenseKey.slice(-10)}`
-    : "";
 
   return (
     <section id="portal" className="section">
@@ -245,6 +304,18 @@ export function PortalSection() {
                 >
                   RPL1 license key
                 </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={authTab === "recover"}
+                  className="pg-chip-btn"
+                  onClick={() => {
+                    setAuthTab("recover");
+                    setErrorMsg("");
+                  }}
+                >
+                  Recover account
+                </button>
               </div>
 
               {authTab === "email" ? (
@@ -302,7 +373,7 @@ export function PortalSection() {
                     {busy ? "Working…" : isRegister ? "Create account" : "Sign in"}
                   </button>
                 </form>
-              ) : (
+              ) : authTab === "key" ? (
                 <form onSubmit={handleKeyLogin} className="portal-form">
                   <h3 className="display" style={{ margin: 0, fontSize: 20 }}>
                     Sign in with your offline RPL1 key
@@ -325,6 +396,96 @@ export function PortalSection() {
                   </label>
                   <button type="submit" className="btn-primary btn-sm" disabled={busy}>
                     {busy ? "Verifying…" : "Verify and sign in"}
+                  </button>
+                </form>
+              ) : (
+                <form onSubmit={handleRecoverSubmit} className="portal-form">
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      gap: 8,
+                      flexWrap: "wrap",
+                    }}
+                  >
+                    <h3 className="display" style={{ margin: 0, fontSize: 20 }}>
+                      Recover account access
+                    </h3>
+                    <button
+                      type="button"
+                      className="pg-chip-btn"
+                      onClick={() => {
+                        setRecoverMode((m) => (m === "code" ? "license" : "code"));
+                        setErrorMsg("");
+                      }}
+                    >
+                      {recoverMode === "code" ? "Use key + payment ID" : "Use recovery code"}
+                    </button>
+                  </div>
+                  <label className="portal-field">
+                    <span className="portal-label">Email</span>
+                    <input
+                      type="email"
+                      required
+                      placeholder="you@domain.com"
+                      className="portal-input"
+                      value={emailInput}
+                      onChange={(e) => setEmailInput(e.target.value)}
+                    />
+                  </label>
+                  {recoverMode === "code" ? (
+                    <label className="portal-field">
+                      <span className="portal-label">Single-use recovery code</span>
+                      <input
+                        type="text"
+                        required
+                        placeholder="XXXX-XXXX-XXXX-XXXX"
+                        className="portal-input mono"
+                        value={recoverCodeInput}
+                        onChange={(e) => setRecoverCodeInput(e.target.value)}
+                      />
+                    </label>
+                  ) : (
+                    <>
+                      <label className="portal-field">
+                        <span className="portal-label">Offline RPL1 license key</span>
+                        <input
+                          type="text"
+                          required
+                          placeholder="RPL1...."
+                          className="portal-input mono"
+                          value={keyInput}
+                          onChange={(e) => setKeyInput(e.target.value)}
+                        />
+                      </label>
+                      <label className="portal-field">
+                        <span className="portal-label">Payment ID (from receipt)</span>
+                        <input
+                          type="text"
+                          required
+                          placeholder="pay_..."
+                          className="portal-input mono"
+                          value={recoverPaymentIdInput}
+                          onChange={(e) => setRecoverPaymentIdInput(e.target.value)}
+                        />
+                      </label>
+                    </>
+                  )}
+                  <label className="portal-field">
+                    <span className="portal-label">New password (minimum 8 characters)</span>
+                    <input
+                      type="password"
+                      required
+                      minLength={8}
+                      placeholder="Choose a new password"
+                      className="portal-input"
+                      value={recoverNewPassword}
+                      onChange={(e) => setRecoverNewPassword(e.target.value)}
+                    />
+                  </label>
+                  <button type="submit" className="btn-primary btn-sm" disabled={busy}>
+                    {busy ? "Recovering…" : "Reset password and sign in"}
                   </button>
                 </form>
               )}
@@ -351,7 +512,7 @@ export function PortalSection() {
                   <span className="price-check" aria-hidden="true">
                     +
                   </span>
-                  <span>Replacer stays completely offline with zero network code</span>
+                  <span>Replacer makes no background requests; only the optional speech model downloads</span>
                 </li>
                 <li>
                   <span className="price-check" aria-hidden="true">
@@ -413,36 +574,51 @@ export function PortalSection() {
                   Account: {account.email}
                 </p>
 
-                {account.licenseKey ? (
+                {account.hasLicenseKey ? (
                   <div style={{ display: "grid", gap: 10 }}>
                     <div className="code-block">
-                      {showLicenseKey ? account.licenseKey : maskedKey}
+                      {showLicenseKey && revealedLicenseKey
+                        ? revealedLicenseKey
+                        : "RPL1 license key stored · reveal to view"}
                     </div>
                     <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                      <a
-                        className="btn-primary btn-sm"
-                        href={`replacer://activate?key=${encodeURIComponent(account.licenseKey)}`}
-                      >
-                        Activate in Replacer
-                      </a>
                       <button
                         type="button"
                         className="btn-secondary btn-sm"
                         aria-pressed={showLicenseKey}
-                        onClick={() => setShowLicenseKey((s) => !s)}
+                        onClick={() => {
+                          if (showLicenseKey) {
+                            setShowLicenseKey(false);
+                            setRevealedLicenseKey(null);
+                          } else {
+                            void retrieveLicenseKey().then((key) => {
+                              if (key) setShowLicenseKey(true);
+                            });
+                          }
+                        }}
                       >
                         {showLicenseKey ? "Hide key" : "Reveal key"}
                       </button>
                       <button
                         type="button"
                         className="btn-secondary btn-sm"
-                        onClick={() => {
-                          void navigator.clipboard?.writeText(account.licenseKey ?? "");
+                        onClick={async () => {
+                          const key = await retrieveLicenseKey();
+                          if (!key) return;
+                          await navigator.clipboard?.writeText(key);
                           setStatusMsg("Copied RPL1 license key to clipboard.");
                         }}
                       >
                         Copy key
                       </button>
+                      {revealedLicenseKey && (
+                        <a
+                          className="btn-primary btn-sm"
+                          href={`replacer://activate?key=${encodeURIComponent(revealedLicenseKey)}`}
+                        >
+                          Activate in Replacer
+                        </a>
+                      )}
                     </div>
                   </div>
                 ) : (
@@ -569,6 +745,48 @@ export function PortalSection() {
                     Add
                   </button>
                 </form>
+              </article>
+
+              <article className="surface-card portal-card">
+                <span className="badge-tag">Security &amp; recovery</span>
+                <h3 className="display" style={{ margin: "12px 0 8px", fontSize: 20 }}>
+                  Recovery codes &amp; passkeys
+                </h3>
+                <p style={{ margin: "0 0 12px", fontSize: 14, color: "var(--muted)" }}>
+                  Recovery codes remaining:{" "}
+                  <strong className="mono">{account.recoveryCodesRemaining ?? 0}</strong> ·
+                  Passkeys enrolled:{" "}
+                  <strong className="mono">{account.passkeyCount ?? 0}</strong>.
+                </p>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <button
+                    type="button"
+                    className="btn-secondary btn-sm"
+                    disabled={busy}
+                    onClick={() => void handleGenerateRecoveryCodes()}
+                  >
+                    Generate 8 recovery codes
+                  </button>
+                </div>
+                {generatedCodes && (
+                  <div
+                    className="mono"
+                    style={{
+                      marginTop: 12,
+                      padding: 12,
+                      borderRadius: 10,
+                      border: "1px solid var(--border)",
+                      fontSize: 12.5,
+                      display: "grid",
+                      gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+                      gap: 6,
+                    }}
+                  >
+                    {generatedCodes.map((code) => (
+                      <span key={code}>{code}</span>
+                    ))}
+                  </div>
+                )}
               </article>
             </div>
           </div>

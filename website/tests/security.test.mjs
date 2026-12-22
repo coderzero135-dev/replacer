@@ -655,7 +655,8 @@ test("portal blocks register takeover, foreign attach_key, lifetime downgrade, a
   );
   assert.equal(resKeyLogin.statusCode, 200);
   assert.equal(resKeyLogin.body.account.licensePayload.updates_until, null);
-  assert.equal(resKeyLogin.body.account.licenseKey, aliceLifetimeKey);
+  assert.equal(resKeyLogin.body.account.hasLicenseKey, true);
+  assert.equal(Object.hasOwn(resKeyLogin.body.account, "licenseKey"), false);
 
   // 3) Logout revokes Alice's copied session cookie server-side
   const aliceCookie = String(resKeyLogin.headers["set-cookie"]).split(";")[0];
@@ -741,4 +742,360 @@ test("portal rate limit prefers x-vercel-forwarded-for over spoofed x-forwarded-
     rBlocked
   );
   assert.equal(rBlocked.statusCode, 429);
+});
+
+test("portal recovery codes are stored hashed, single-use, and bump sessionVersion", async () => {
+  process.env.PORTAL_SESSION_SECRET = TEST_SESSION_SECRET;
+  process.env.REPLACER_ED25519_PRIVATE_KEY = TEST_ED25519_SEED;
+  process.env.NODE_ENV = "production";
+  const store = makeMemoryStore();
+  const now = new Date("2026-12-22T12:00:00Z");
+  const handler = createPortalHandler({ store, now: () => now, enforceRateLimit: false });
+
+  // Register account
+  const regRes = makeMockRes();
+  await handler(
+    {
+      method: "POST",
+      headers: { origin: "https://replacer.space" },
+      body: { action: "register", email: "recover@example.com", password: "initial-password-1" },
+    },
+    regRes
+  );
+  assert.equal(regRes.statusCode, 200);
+  const oldCookie = String(regRes.headers["set-cookie"] ?? "").split(";")[0];
+
+  // Generate recovery codes
+  const genRes = makeMockRes();
+  await handler(
+    {
+      method: "POST",
+      headers: { origin: "https://replacer.space", cookie: oldCookie },
+      body: { action: "generate_recovery_codes" },
+    },
+    genRes
+  );
+  assert.equal(genRes.statusCode, 200);
+  assert.equal(genRes.body.recoveryCodes.length, 8);
+  assert.equal(genRes.body.account.recoveryCodesRemaining, 8);
+
+  // Confirm plaintext codes are NOT stored in blob store
+  const emailHash = crypto.createHash("sha256").update("recover@example.com").digest("hex");
+  const storedRaw = JSON.stringify(
+    (await store.getJson(`portal/accounts/${emailHash}.json`))?.data ?? {}
+  );
+  const firstCode = genRes.body.recoveryCodes[0];
+  assert.equal(storedRaw.includes(firstCode), false);
+
+  // Recover password with first code -> succeeds and bumps sessionVersion
+  const recRes = makeMockRes();
+  await handler(
+    {
+      method: "POST",
+      headers: { origin: "https://replacer.space" },
+      body: {
+        action: "recover_with_code",
+        email: "recover@example.com",
+        recoveryCode: firstCode,
+        newPassword: "new-strong-password-2",
+      },
+    },
+    recRes
+  );
+  assert.equal(recRes.statusCode, 200);
+  assert.equal(recRes.body.account.recoveryCodesRemaining, 7);
+
+  // Old session cookie is now revoked
+  const oldSessionCheck = makeMockRes();
+  await handler({ method: "GET", headers: { cookie: oldCookie } }, oldSessionCheck);
+  assert.equal(oldSessionCheck.body.authenticated, false);
+
+  // Reusing the same recovery code fails
+  const replayRes = makeMockRes();
+  await handler(
+    {
+      method: "POST",
+      headers: { origin: "https://replacer.space" },
+      body: {
+        action: "recover_with_code",
+        email: "recover@example.com",
+        recoveryCode: firstCode,
+        newPassword: "another-password-3",
+      },
+    },
+    replayRes
+  );
+  assert.equal(replayRes.statusCode, 401);
+});
+
+test("portal recovery without code requires both license key and payment ID, bumps sessionVersion, and rate-limits", async () => {
+  process.env.PORTAL_SESSION_SECRET = TEST_SESSION_SECRET;
+  process.env.REPLACER_ED25519_PRIVATE_KEY = TEST_ED25519_SEED;
+  process.env.NODE_ENV = "production";
+  const store = makeMemoryStore();
+  const now = new Date("2026-12-22T12:00:00Z");
+  const handler = createPortalHandler({ store, now: () => now, enforceRateLimit: true });
+
+  const key = signTestRpl1(TEST_ED25519_SEED, {
+    v: 1,
+    id: "lic_pay_real_999",
+    email: "owner@example.com",
+    tier: "pro",
+    seats: 3,
+    issued_at: "2026-12-20",
+    updates_until: null,
+  });
+
+  // Seed account via login_with_key
+  const loginRes = makeMockRes();
+  await handler(
+    {
+      method: "POST",
+      headers: {
+        origin: "https://replacer.space",
+        "x-vercel-forwarded-for": "203.0.113.10",
+      },
+      body: { action: "login_with_key", licenseKey: key },
+    },
+    loginRes
+  );
+  assert.equal(loginRes.statusCode, 200);
+  const oldCookie = String(loginRes.headers["set-cookie"] ?? "").split(";")[0];
+
+  // Wrong payment ID fails
+  const wrongPayRes = makeMockRes();
+  await handler(
+    {
+      method: "POST",
+      headers: {
+        origin: "https://replacer.space",
+        "x-vercel-forwarded-for": "203.0.113.11",
+      },
+      body: {
+        action: "recover_with_license_and_payment",
+        email: "owner@example.com",
+        licenseKey: key,
+        paymentId: "pay_wrong_000",
+        newPassword: "reset-password-123",
+      },
+    },
+    wrongPayRes
+  );
+  assert.equal(wrongPayRes.statusCode, 401);
+
+  // Correct license key + matching raw payment ID succeeds and bumps sessionVersion
+  const okRes = makeMockRes();
+  await handler(
+    {
+      method: "POST",
+      headers: {
+        origin: "https://replacer.space",
+        "x-vercel-forwarded-for": "203.0.113.12",
+      },
+      body: {
+        action: "recover_with_license_and_payment",
+        email: "owner@example.com",
+        licenseKey: key,
+        paymentId: "pay_real_999",
+        newPassword: "reset-password-123",
+      },
+    },
+    okRes
+  );
+  assert.equal(okRes.statusCode, 200);
+
+  // Previous session is revoked
+  const checkOld = makeMockRes();
+  await handler({ method: "GET", headers: { cookie: oldCookie } }, checkOld);
+  assert.equal(checkOld.body.authenticated, false);
+
+  // Rate limit triggers per account even across rotating IPs (limit = 5; 2 already consumed above)
+  for (let i = 0; i < 3; i++) {
+    const r = makeMockRes();
+    await handler(
+      {
+        method: "POST",
+        headers: {
+          origin: "https://replacer.space",
+          "x-vercel-forwarded-for": `203.0.113.${20 + i}`,
+        },
+        body: {
+          action: "recover_with_license_and_payment",
+          email: "owner@example.com",
+          licenseKey: key,
+          paymentId: "pay_wrong_again",
+          newPassword: "reset-password-123",
+        },
+      },
+      r
+    );
+    assert.equal(r.statusCode, 401);
+  }
+  const limitedRes = makeMockRes();
+  await handler(
+    {
+      method: "POST",
+      headers: {
+        origin: "https://replacer.space",
+        "x-vercel-forwarded-for": "203.0.113.99",
+      },
+      body: {
+        action: "recover_with_license_and_payment",
+        email: "owner@example.com",
+        licenseKey: key,
+        paymentId: "pay_real_999",
+        newPassword: "reset-password-123",
+      },
+    },
+    limitedRes
+  );
+  assert.equal(limitedRes.statusCode, 429);
+});
+
+test("portal WebAuthn passkey registration, verification, and replay protection", async () => {
+  process.env.PORTAL_SESSION_SECRET = TEST_SESSION_SECRET;
+  process.env.REPLACER_ED25519_PRIVATE_KEY = TEST_ED25519_SEED;
+  process.env.NODE_ENV = "production";
+  const store = makeMemoryStore();
+  const now = new Date("2026-12-22T12:00:00Z");
+  const handler = createPortalHandler({ store, now: () => now, enforceRateLimit: false });
+
+  // Register account
+  const regRes = makeMockRes();
+  await handler(
+    {
+      method: "POST",
+      headers: { origin: "https://replacer.space" },
+      body: { action: "register", email: "passkey@example.com", password: "initial-password-1" },
+    },
+    regRes
+  );
+  const cookie = String(regRes.headers["set-cookie"] ?? "").split(";")[0];
+
+  // Generate P-256 keypair simulating authenticator
+  const { publicKey, privateKey } = crypto.generateKeyPairSync("ec", { namedCurve: "P-256" });
+  const publicKeySpki = publicKey.export({ format: "der", type: "spki" }).toString("base64url");
+  const credentialId = crypto.randomBytes(16).toString("base64url");
+
+  // Get registration challenge
+  const optRes = makeMockRes();
+  await handler(
+    {
+      method: "POST",
+      headers: { origin: "https://replacer.space", cookie },
+      body: { action: "passkey_register_options" },
+    },
+    optRes
+  );
+  assert.equal(optRes.statusCode, 200);
+  const regClientData = Buffer.from(
+    JSON.stringify({
+      type: "webauthn.create",
+      challenge: optRes.body.challenge,
+      origin: "https://replacer.space",
+    }),
+    "utf8"
+  ).toString("base64url");
+
+  // Verify registration
+  const regVerify = makeMockRes();
+  await handler(
+    {
+      method: "POST",
+      headers: { origin: "https://replacer.space", cookie },
+      body: {
+        action: "passkey_register_verify",
+        credentialId,
+        publicKeySpki,
+        clientDataJSON: regClientData,
+        transports: ["internal"],
+      },
+    },
+    regVerify
+  );
+  assert.equal(regVerify.statusCode, 200);
+  assert.equal(regVerify.body.account.passkeyCount, 1);
+
+  const buildAssertion = (challenge, counter) => {
+    const clientDataJSON = Buffer.from(
+      JSON.stringify({
+        type: "webauthn.get",
+        challenge,
+        origin: "https://replacer.space",
+      }),
+      "utf8"
+    ).toString("base64url");
+    const rpIdHash = crypto.createHash("sha256").update("replacer.space").digest();
+    const flags = Buffer.from([0x01]); // User Present
+    const counterBuf = Buffer.alloc(4);
+    counterBuf.writeUInt32BE(counter, 0);
+    const authData = Buffer.concat([rpIdHash, flags, counterBuf]);
+    const clientDataHash = crypto
+      .createHash("sha256")
+      .update(Buffer.from(clientDataJSON, "base64url"))
+      .digest();
+    const signature = crypto
+      .sign("sha256", Buffer.concat([authData, clientDataHash]), privateKey)
+      .toString("base64url");
+    return {
+      clientDataJSON,
+      authenticatorData: authData.toString("base64url"),
+      signature,
+    };
+  };
+
+  // Authenticate with counter = 1 -> succeeds
+  const authOpt1 = makeMockRes();
+  await handler(
+    {
+      method: "POST",
+      headers: { origin: "https://replacer.space" },
+      body: { action: "passkey_auth_options", email: "passkey@example.com" },
+    },
+    authOpt1
+  );
+  const assertion1 = buildAssertion(authOpt1.body.challenge, 1);
+  const authVerify1 = makeMockRes();
+  await handler(
+    {
+      method: "POST",
+      headers: { origin: "https://replacer.space" },
+      body: {
+        action: "passkey_auth_verify",
+        email: "passkey@example.com",
+        credentialId,
+        ...assertion1,
+      },
+    },
+    authVerify1
+  );
+  assert.equal(authVerify1.statusCode, 200);
+  assert.equal(authVerify1.body.authenticated, true);
+
+  // Replay with non-increasing counter = 1 -> rejected
+  const authOpt2 = makeMockRes();
+  await handler(
+    {
+      method: "POST",
+      headers: { origin: "https://replacer.space" },
+      body: { action: "passkey_auth_options", email: "passkey@example.com" },
+    },
+    authOpt2
+  );
+  const assertionReplay = buildAssertion(authOpt2.body.challenge, 1);
+  const authVerify2 = makeMockRes();
+  await handler(
+    {
+      method: "POST",
+      headers: { origin: "https://replacer.space" },
+      body: {
+        action: "passkey_auth_verify",
+        email: "passkey@example.com",
+        credentialId,
+        ...assertionReplay,
+      },
+    },
+    authVerify2
+  );
+  assert.equal(authVerify2.statusCode, 401);
 });

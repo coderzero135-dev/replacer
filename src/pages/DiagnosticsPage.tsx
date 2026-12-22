@@ -1,7 +1,18 @@
-import { useEffect } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import { useCallback, useEffect, useState } from "react";
 import { useReplacerStore } from "../app/store";
 import { PageIcon } from "../components/Icons";
 import { SettingsRow, SettingsSection } from "../components/SettingsGroup";
+
+interface EffectiveProfile {
+  app_id: string | null;
+  strength: "conservative" | "balanced" | "bold";
+  macro_groups: string[];
+  grammar: boolean;
+  pill: boolean;
+  word_guard_enabled: boolean;
+  source: string[];
+}
 
 export function DiagnosticsPage() {
   const diagnostics = useReplacerStore((s) => s.diagnostics);
@@ -13,9 +24,28 @@ export function DiagnosticsPage() {
   const clearHistory = useReplacerStore((s) => s.clearHistory);
   const pushToast = useReplacerStore((s) => s.pushToast);
 
+  const [explainAppId, setExplainAppId] = useState("");
+  const [effective, setEffective] = useState<EffectiveProfile | null>(null);
+  const [explainError, setExplainError] = useState<string | null>(null);
+
+  const runExplain = useCallback(async (rawAppId: string) => {
+    setExplainError(null);
+    const trimmed = rawAppId.trim();
+    try {
+      const result = await invoke<EffectiveProfile>("explain_app_override", {
+        appId: trimmed.length > 0 ? trimmed : null,
+      });
+      setEffective(result);
+    } catch (err) {
+      setEffective(null);
+      setExplainError(err instanceof Error ? err.message : String(err));
+    }
+  }, []);
+
   useEffect(() => {
     void refreshOverviewAndDiagnostics();
-  }, [refreshOverviewAndDiagnostics]);
+    void runExplain("");
+  }, [refreshOverviewAndDiagnostics, runExplain]);
 
   return (
     <div className="page active">
@@ -64,6 +94,78 @@ export function DiagnosticsPage() {
             </span>
           }
         />
+      </SettingsSection>
+
+      <SettingsSection caption="Why didn't it fix that? (Effective profile trace)">
+        <SettingsRow
+          title="Inspect app profile"
+          description="Leave blank to inspect the cached foreground app, or enter an executable name / bundle id."
+          control={
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <input
+                type="text"
+                className="input mono"
+                style={{ width: 220, height: 30, fontSize: 12 }}
+                placeholder="e.g. code.exe or com.apple.Notes"
+                value={explainAppId}
+                onChange={(e) => setExplainAppId(e.target.value)}
+              />
+              <button
+                type="button"
+                className="btn"
+                style={{ height: 30, padding: "0 10px", fontSize: 12 }}
+                onClick={() => void runExplain(explainAppId)}
+              >
+                Explain
+              </button>
+            </div>
+          }
+        />
+        {explainError ? (
+          <div className="settings-row" style={{ color: "var(--muted)" }}>
+            {explainError}
+          </div>
+        ) : effective ? (
+          <>
+            <SettingsRow
+              title="Resolved target"
+              description={
+                effective.app_id
+                  ? `Resolved for "${effective.app_id}"`
+                  : "No cached app key — resolved strictly to Global defaults."
+              }
+              control={
+                <span className={`badge ${effective.word_guard_enabled ? "accent" : "warn"}`}>
+                  {effective.word_guard_enabled ? "Word Guard enforced" : "Word Guard off"}
+                </span>
+              }
+            />
+            <SettingsRow
+              title="Effective values"
+              description={`Strength: ${effective.strength} · Grammar: ${
+                effective.grammar ? "on" : "off"
+              } · Caret pill: ${effective.pill ? "on" : "off"} · Macro groups: ${
+                effective.macro_groups.length > 0 ? effective.macro_groups.join(", ") : "all (global)"
+              }`}
+              control={
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 6, justifyContent: "flex-end" }}>
+                  {effective.source.map((entry) => (
+                    <span
+                      key={entry}
+                      className={`badge mono ${entry.endsWith(":override") ? "accent" : ""}`}
+                    >
+                      {entry}
+                    </span>
+                  ))}
+                </div>
+              }
+            />
+          </>
+        ) : (
+          <div className="settings-row" style={{ color: "var(--muted)" }}>
+            Waiting for desktop shell to inspect the active profile.
+          </div>
+        )}
       </SettingsSection>
 
       <SettingsSection caption={`Recent fix history (${fixes.length})`}>

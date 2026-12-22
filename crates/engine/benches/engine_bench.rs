@@ -3,6 +3,7 @@ use std::hint::black_box;
 use chrono::NaiveDate;
 use criterion::{criterion_group, criterion_main, Criterion};
 use replacer_engine::macros::{ExpandOn, MacroDef};
+use replacer_engine::profiles::{AppOverride, Global, Profiles, Snapshot, Strength};
 use replacer_engine::sink::{
     AppRuleMode, InputSink, KeyEvent, PendingPrompt, RuntimeState, SuggestionItem,
 };
@@ -98,5 +99,47 @@ fn bench_key_handling(c: &mut Criterion) {
     });
 }
 
-criterion_group!(benches, bench_key_handling);
+fn bench_profiles_load_and_resolve(c: &mut Criterion) {
+    let global = Global {
+        strength: Strength::Balanced,
+        macro_groups: vec!["general".to_string()],
+        grammar: true,
+        pill: true,
+    };
+    let overrides = vec![
+        AppOverride {
+            app_id: "code.exe".to_string(),
+            strength: Some(Strength::Conservative),
+            macro_groups: Some(vec!["dev".to_string()]),
+            grammar: Some(false),
+            pill: Some(false),
+        },
+        AppOverride {
+            app_id: "outlook.exe".to_string(),
+            strength: Some(Strength::Bold),
+            macro_groups: None,
+            grammar: Some(true),
+            pill: None,
+        },
+    ];
+    let profiles = Profiles::new(Snapshot::build(global, overrides));
+
+    c.bench_function("profiles_load_and_resolve_override", |b| {
+        b.iter(|| {
+            let guard = profiles.load();
+            let eff = guard.resolve(black_box(Some("code.exe")), false);
+            black_box(eff);
+        });
+    });
+
+    c.bench_function("profiles_load_and_resolve_global", |b| {
+        b.iter(|| {
+            let guard = profiles.load();
+            let eff = guard.resolve(black_box(None), false);
+            black_box(eff);
+        });
+    });
+}
+
+criterion_group!(benches, bench_key_handling, bench_profiles_load_and_resolve);
 criterion_main!(benches);
