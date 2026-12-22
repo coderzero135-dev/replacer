@@ -75,15 +75,15 @@ export function App() {
             onSelectPro={() => setModalAction("pro")}
           />
           <HowItWorksStrip />
+          <WorkflowGrid />
           <AppShowcase />
           <LivePlayground />
-          <WorkflowGrid />
           <PricingSection
             externalAction={modalAction}
             onClearExternalAction={() => setModalAction(null)}
           />
-          <PortalSection />
           <FaqSection />
+          <PortalSection />
         </main>
         <FooterCta
           theme={theme}
