@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { invokeSafe, useReplacerStore } from "../app/store";
 import { formatShortcut, isMacPlatform, PasteMode, ThemeMode, ThemePalette } from "../app/types";
+import { HoldToConfirmButton } from "../components/HoldToConfirmButton";
 import { PageIcon } from "../components/Icons";
 import { Segmented } from "../components/Segmented";
 import { SettingsRow, SettingsSection } from "../components/SettingsGroup";
@@ -519,18 +520,16 @@ export function PreferencesPage() {
         />
         <SettingsRow
           title="Forget everything"
-          description="Delete all macros, Word Guard words, App Rules, settings, and fix history from this computer. Trial anchors stay stored separately so reinstalling doesn't restart the trial."
+          description="Hold to confirm. Deletes all macros, Word Guard words, App Rules, settings, and fix history from this computer. Trial anchors stay stored separately so reinstalling doesn't restart the trial."
           control={
-            <button
-              type="button"
-              className="btn"
-              onClick={() => {
+            <HoldToConfirmButton
+              label="Hold to forget"
+              holdingLabel="Keep holding…"
+              onConfirm={() => {
                 void forgetEverything();
                 pushToast({ message: "Local data deleted." });
               }}
-            >
-              Forget everything
-            </button>
+            />
           }
         />
         <SettingsRow

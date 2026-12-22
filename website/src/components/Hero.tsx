@@ -1,6 +1,7 @@
 import { motion } from "motion/react";
 import { APP_VERSION } from "../data/siteData";
 import { LiveTypingReel } from "./LiveTypingReel";
+import { MagneticButton } from "./MagneticButton";
 
 interface HeroProps {
   onOpenDownload: () => void;
@@ -17,7 +18,7 @@ export function Hero({ onOpenDownload, onSelectPro }: HeroProps) {
           <div className="hero-kicker">
             <span>Windows 11 and macOS 13+</span>
             <span aria-hidden="true">·</span>
-            <span>No networking code in the desktop app</span>
+            <span>No background network requests</span>
           </div>
 
           <h1 className="hero-h1">
@@ -32,16 +33,12 @@ export function Hero({ onOpenDownload, onSelectPro }: HeroProps) {
           </p>
 
           <div className="hero-actions">
-            <button
-              type="button"
-              className="btn-primary"
-              onClick={onOpenDownload}
-            >
+            <MagneticButton className="btn-primary" onClick={onOpenDownload}>
               <span>Start 14-day free trial</span>
               <span className="mono" style={{ fontSize: 12.5, opacity: 0.85 }}>
                 v{APP_VERSION}
               </span>
-            </button>
+            </MagneticButton>
 
             <a className="hero-text-link" href="#trust">
               How we handle your typing

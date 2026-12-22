@@ -35,7 +35,7 @@ export function Segmented<T extends string>({
               <motion.span
                 layoutId={`seg-${id}`}
                 className="seg-thumb"
-                transition={{ type: "spring", stiffness: 500, damping: 36 }}
+                transition={{ type: "spring", stiffness: 420, damping: 28, mass: 0.7 }}
               />
             )}
             <span className="seg-label">{opt.label}</span>

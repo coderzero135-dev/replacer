@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useCallback, useEffect, useState } from "react";
 import { useReplacerStore } from "../app/store";
+import { HoldToConfirmButton } from "../components/HoldToConfirmButton";
 import { PageIcon } from "../components/Icons";
 import { SettingsRow, SettingsSection } from "../components/SettingsGroup";
 
@@ -59,17 +60,15 @@ export function DiagnosticsPage() {
             Local SQLite paths, privacy state, and fix history. Clear history runs DELETE + VACUUM.
           </p>
         </div>
-        <button
-          type="button"
-          className="btn danger"
-          onClick={() =>
+        <HoldToConfirmButton
+          label="Hold to clear history"
+          holdingLabel="Keep holding…"
+          onConfirm={() =>
             void clearHistory().then(() =>
               pushToast({ message: "Fix history deleted and database compacted (VACUUM)." })
             )
           }
-        >
-          Clear history
-        </button>
+        />
       </header>
 
       <SettingsSection caption="Environment & database">
