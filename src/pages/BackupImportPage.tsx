@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { invokeSafe, useReplacerStore } from "../app/store";
+import { formatLocalDateYmd, invokeSafe, useReplacerStore } from "../app/store";
 import { ImportReport } from "../app/types";
 import { PageIcon } from "../components/Icons";
 import { SettingsRow, SettingsSection } from "../components/SettingsGroup";
@@ -104,7 +104,7 @@ export function BackupImportPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `replacer-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `replacer-backup-${formatLocalDateYmd()}.json`;
     a.click();
     URL.revokeObjectURL(url);
     pushToast({ message: "Backup JSON downloaded." });

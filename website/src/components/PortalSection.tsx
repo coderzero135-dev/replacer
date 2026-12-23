@@ -171,7 +171,9 @@ export function PortalSection() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `replacer-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    const now = new Date();
+    const ymd = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    a.download = `replacer-backup-${ymd}.json`;
     a.click();
     URL.revokeObjectURL(url);
     setStatusMsg("Downloaded backup JSON. Import it in Replacer under Backup and import.");

@@ -108,6 +108,49 @@ export const EMPTY_LICENSE_STATUS: LicenseStatus = {
   error: null,
 };
 
+export function formatLocalDateYmd(date: Date = new Date()): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function formatLocalTimeHm(date: Date = new Date()): string {
+  const hh = String(date.getHours()).padStart(2, "0");
+  const mm = String(date.getMinutes()).padStart(2, "0");
+  return `${hh}:${mm}`;
+}
+
+function applyLocalDateOffset(base: Date, sign: number, amount: number, unit: string): Date {
+  const out = new Date(base.getFullYear(), base.getMonth(), base.getDate());
+  const delta = sign * amount;
+  switch (unit.toLowerCase()) {
+    case "d":
+      out.setDate(out.getDate() + delta);
+      break;
+    case "w":
+      out.setDate(out.getDate() + delta * 7);
+      break;
+    case "m": {
+      const targetDay = out.getDate();
+      out.setDate(1);
+      out.setMonth(out.getMonth() + delta);
+      const lastDay = new Date(out.getFullYear(), out.getMonth() + 1, 0).getDate();
+      out.setDate(Math.min(targetDay, lastDay));
+      break;
+    }
+    case "y": {
+      const targetDay = out.getDate();
+      out.setDate(1);
+      out.setFullYear(out.getFullYear() + delta);
+      const lastDay = new Date(out.getFullYear(), out.getMonth() + 1, 0).getDate();
+      out.setDate(Math.min(targetDay, lastDay));
+      break;
+    }
+  }
+  return out;
+}
+
 export function isTauriRuntime(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 }
@@ -360,16 +403,41 @@ export const useReplacerStore = create<ReplacerStore>((set, get) => ({
     });
     if (res) return res;
     const suffix = expandOn === "space" ? " " : "";
+    const now = new Date();
+    const todayStr = formatLocalDateYmd(now);
+    const timeStr = formatLocalTimeHm(now);
+    const fields: string[] = [];
+    const seenFields = new Set<string>();
     const rendered = body
-      .replace(/\{date\}/g, new Date().toISOString().slice(0, 10))
-      .replace(/\{time\}/g, new Date().toTimeString().slice(0, 5))
-      .replace(/\{clipboard\}/g, "clipboard-text")
-      .replace(/\{\{cursor\}\}/g, "");
+      .replace(/\{\{([^}]+)\}\}/g, (match, rawExpr: string) => {
+        const expr = rawExpr.trim();
+        if (expr === "cursor") return "";
+        if (expr === "date") return todayStr;
+        if (expr === "time") return timeStr;
+        if (expr === "clipboard") return "clipboard-text";
+        const offsetMatch = expr.match(/^date\s*([+-])\s*(\d+)\s*([dwmy])$/i);
+        if (offsetMatch) {
+          const sign = offsetMatch[1] === "-" ? -1 : 1;
+          const amount = Number.parseInt(offsetMatch[2], 10);
+          return formatLocalDateYmd(applyLocalDateOffset(now, sign, amount, offsetMatch[3]));
+        }
+        if (/^[a-zA-Z0-9_\- ]+$/.test(expr)) {
+          if (!seenFields.has(expr)) {
+            seenFields.add(expr);
+            fields.push(expr);
+          }
+          return match;
+        }
+        return match;
+      })
+      .replace(/\{date\}/g, todayStr)
+      .replace(/\{time\}/g, timeStr)
+      .replace(/\{clipboard\}/g, "clipboard-text");
     const pasteMode = pasteModeOverride ?? get().settings.engine.paste_mode ?? "auto";
     return {
       rendered: rendered + suffix,
-      needs_prompt: /\{\{[a-zA-Z0-9_-]+\}\}/.test(rendered),
-      fields: [],
+      needs_prompt: fields.length > 0,
+      fields,
       caret_left_chars: 0,
       uses_clipboard_paste:
         pasteMode === "collective_paste" ||

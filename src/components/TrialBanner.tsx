@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { invokeSafe, useReplacerStore } from "../app/store";
+import { formatLocalDateYmd, invokeSafe, useReplacerStore } from "../app/store";
 
 const DISMISS_STORAGE_KEY = "replacer.trialBannerDismissedDate";
 
 function todayKey(): string {
-  return new Date().toISOString().slice(0, 10);
+  return formatLocalDateYmd();
 }
 
 export function TrialBanner() {

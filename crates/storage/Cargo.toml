@@ -8,7 +8,7 @@ description = "Local SQLite persistence, schema migrations, and JSON/Espanso imp
 
 [dependencies]
 base64 = "0.23.1"
-chrono = { version = "0.4.45", default-features = false, features = ["std", "serde"] }
+chrono = { version = "0.4.45", default-features = false, features = ["clock", "std", "serde"] }
 ed25519-dalek = { version = "2.1.1", default-features = false, features = ["fast", "std"] }
 replacer-engine = { path = "../engine" }
 rusqlite = { version = "0.43.0", features = ["bundled"] }

@@ -8,12 +8,12 @@ import { Segmented } from "../components/Segmented";
 
 const GROUPS = ["All", "Chat", "Email", "Support"] as const;
 const VARIABLE_CHIPS = [
-  "{date}",
-  "{time}",
-  "{clipboard}",
-  "{{cursor}}",
-  "{{date+3d}}",
-  "{{custom}}",
+  { token: "{date}", title: "Today's local date (YYYY-MM-DD)" },
+  { token: "{time}", title: "Current local time (HH:MM)" },
+  { token: "{clipboard}", title: "Current clipboard text" },
+  { token: "{{cursor}}", title: "Place the cursor here after expanding" },
+  { token: "{{date+3d}}", title: "Local date + 3 days (supports +/- with d, w, m, y)" },
+  { token: "{{custom}}", title: "Prompt for a custom value when expanded" },
 ];
 
 export function TextMacrosPage() {
@@ -424,12 +424,13 @@ export function TextMacrosPage() {
             <div className="chip-row" style={{ marginTop: 10 }}>
               {VARIABLE_CHIPS.map((chip) => (
                 <button
-                  key={chip}
+                  key={chip.token}
                   type="button"
                   className="var-chip"
-                  onClick={() => insertChip(chip)}
+                  title={chip.title}
+                  onClick={() => insertChip(chip.token)}
                 >
-                  {chip === "{{custom}}" ? "+ {{custom}}" : chip}
+                  {chip.token === "{{custom}}" ? "+ {{custom}}" : chip.token}
                 </button>
               ))}
             </div>

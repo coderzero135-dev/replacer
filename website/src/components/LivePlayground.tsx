@@ -57,10 +57,17 @@ function applyCasingFixes(word: string): string | null {
   return null;
 }
 
+function formatLocalDateYmd(date: Date = new Date()): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
 function renderVariables(template: string): string {
   const now = new Date();
-  const dateStr = now.toISOString().slice(0, 10);
-  const timeStr = now.toTimeString().slice(0, 5);
+  const dateStr = formatLocalDateYmd(now);
+  const timeStr = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
   return template
     .replaceAll("{date}", dateStr)
     .replaceAll("{time}", timeStr)

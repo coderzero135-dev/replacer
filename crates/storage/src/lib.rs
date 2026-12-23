@@ -12,7 +12,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use chrono::DateTime;
+use chrono::{DateTime, Days, Local};
 use replacer_engine::macros::ExpandOn;
 use replacer_engine::sink::{AppRuleMode, FixKind};
 use replacer_engine::suggestions::SuggestionEngine;
@@ -616,7 +616,18 @@ impl Storage {
     /// Computes live Overview telemetry directly from SQLite tables (zero hardcoded constants).
     pub fn get_overview_stats(&self, now_ts: i64) -> Result<OverviewStats, StorageError> {
         let day_secs = 86_400_i64;
-        let today_start = now_ts - now_ts.rem_euclid(day_secs);
+        let now_local_opt = DateTime::from_timestamp(now_ts, 0).map(|dt| dt.with_timezone(&Local));
+        let today_start = now_local_opt
+            .and_then(|dt| {
+                dt.date_naive()
+                    .and_hms_opt(0, 0, 0)
+                    .and_then(|naive| naive.and_local_timezone(Local).earliest())
+                    .map(|midnight| midnight.timestamp())
+            })
+            .unwrap_or_else(|| now_ts - now_ts.rem_euclid(day_secs));
+        let since_date_key = now_local_opt
+            .and_then(|dt| dt.date_naive().checked_sub_days(Days::new(13)))
+            .map(|d| d.format("%Y-%m-%d").to_string());
 
         let total_fixes: u64 = self
             .conn
@@ -681,7 +692,7 @@ impl Storage {
             .query_row("SELECT COUNT(*) FROM words", [], |r| r.get::<_, i64>(0))?
             .max(0) as u64;
 
-        let since_14d = today_start - 13 * day_secs;
+        let since_14d = today_start - 14 * day_secs;
         let mut day_stmt = self
             .conn
             .prepare("SELECT ts FROM fixes WHERE ts >= ?1 ORDER BY ts ASC")?;
@@ -690,8 +701,14 @@ impl Storage {
         for ts_res in ts_rows {
             let ts = ts_res?;
             if let Some(dt) = DateTime::from_timestamp(ts, 0) {
-                let day_key = dt.format("%Y-%m-%d").to_string();
-                *buckets.entry(day_key).or_insert(0) += 1;
+                let day_key = dt.with_timezone(&Local).format("%Y-%m-%d").to_string();
+                let include = match &since_date_key {
+                    Some(min_key) => day_key >= *min_key,
+                    None => true,
+                };
+                if include {
+                    *buckets.entry(day_key).or_insert(0) += 1;
+                }
             }
         }
         let daily_counts = buckets
