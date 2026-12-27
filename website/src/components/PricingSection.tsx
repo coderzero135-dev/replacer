@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
+import { ClientOs } from "../data/platform";
 import {
   APP_VERSION,
   DOWNLOAD_BASE,
@@ -10,6 +11,8 @@ import {
 import { SpotlightCard } from "./SpotlightCard";
 
 interface PricingSectionProps {
+  os?: ClientOs;
+  onOsChange?: (next: ClientOs) => void;
   externalAction: "download" | "pro" | null;
   onClearExternalAction: () => void;
 }
@@ -26,10 +29,17 @@ const CHECKOUT_URLS: Record<"yearly" | "lifetime", string> = {
 };
 
 export function PricingSection({
+  os,
+  onOsChange,
   externalAction,
   onClearExternalAction,
 }: PricingSectionProps) {
-  const [osTab, setOsTab] = useState<"windows" | "macos">("windows");
+  const [internalOsTab, setInternalOsTab] = useState<"windows" | "macos">(os ?? "windows");
+  const osTab = os ?? internalOsTab;
+  const setOsTab = (next: ClientOs) => {
+    setInternalOsTab(next);
+    onOsChange?.(next);
+  };
   const [modalTier, setModalTier] = useState<PricingTier | null>(null);
   const [buyerEmail, setBuyerEmail] = useState("");
   const [actionMsg, setActionMsg] = useState("");

@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
+import { ClientOs, getOsCopy } from "../data/platform";
 import { SeasonMode, ThemePreference } from "../data/seasonalTheme";
 import {
   APP_VERSION,
@@ -11,6 +12,7 @@ import {
 import { OfflineSceneCard } from "./OfflineSceneCard";
 
 interface FooterCtaProps {
+  os?: ClientOs;
   theme?: ThemePreference;
   onThemeChange?: (next: ThemePreference) => void;
   season?: SeasonMode;
@@ -21,6 +23,7 @@ interface FooterCtaProps {
 }
 
 export function FooterCta({
+  os = "windows",
   theme = "system",
   onThemeChange,
   season = "none",
@@ -29,6 +32,7 @@ export function FooterCta({
   onSelectPro,
   compact = false,
 }: FooterCtaProps) {
+  const osCopy = getOsCopy(os);
   const [legalDoc, setLegalDoc] = useState<LegalDocSpec | null>(null);
   const modalCardRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
@@ -238,7 +242,7 @@ export function FooterCta({
                 </div>
               )}
               <span className="mono" style={{ fontSize: 12.5, color: "var(--muted)" }}>
-                Pause shortcut: Ctrl+Alt+A
+                Pause shortcut: {osCopy.pauseShortcut}
               </span>
             </div>
           </div>

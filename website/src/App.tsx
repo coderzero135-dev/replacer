@@ -16,6 +16,7 @@ import { PricingSection } from "./components/PricingSection";
 import { SeasonalAtmosphere } from "./components/SeasonalAtmosphere";
 import { WorkflowGrid } from "./components/WorkflowGrid";
 import { APP_VERSION } from "./data/siteData";
+import { resolveInitialOs, saveOsPreference, ClientOs } from "./data/platform";
 import {
   resolveInitialSeason,
   resolveInitialTheme,
@@ -28,6 +29,7 @@ import {
 export function App() {
   const [theme, setTheme] = useState<ThemePreference>(() => resolveInitialTheme());
   const [season, setSeason] = useState<SeasonMode>(() => resolveInitialSeason());
+  const [os, setOs] = useState<ClientOs>(() => resolveInitialOs());
   const [modalAction, setModalAction] = useState<"download" | "pro" | null>(null);
   const [installedVersion] = useState<string | null>(() => {
     if (typeof window === "undefined") return null;
@@ -51,6 +53,11 @@ export function App() {
   }, [season]);
 
   useEffect(() => {
+    document.documentElement.dataset.os = os;
+    saveOsPreference(os);
+  }, [os]);
+
+  useEffect(() => {
     const syncConsent = () => setAnalyticsConsent(getAnalyticsConsent());
     window.addEventListener("site-consent-change", syncConsent);
     return () => window.removeEventListener("site-consent-change", syncConsent);
@@ -63,7 +70,7 @@ export function App() {
           Skip to content
         </a>
         <SeasonalAtmosphere active={season === "christmas"} />
-        <Navbar onOpenDownload={() => setModalAction("download")} />
+        <Navbar os={os} onOpenDownload={() => setModalAction("download")} />
         {installedVersion && (
           <div
             role="status"
@@ -83,7 +90,7 @@ export function App() {
         )}
         <main id="main-content">
           {route === "/account" ? (
-            <PortalSection />
+            <PortalSection os={os} />
           ) : route === "/privacy" ? (
             <PrivacyPage />
           ) : route === "/terms" ? (
@@ -91,17 +98,18 @@ export function App() {
           ) : route === "/features" ? (
             <>
               <section className="section"><div className="container section-head"><div><div className="eyebrow">Explore Replacer</div><h1 className="section-title">A closer look at how it works</h1></div><p className="section-sub">See the controls, privacy details, and examples before you install.</p></div></section>
-              <HowItWorksStrip />
-              <WorkflowGrid />
-              <AppShowcase />
-              <LivePlayground />
+              <HowItWorksStrip os={os} />
+              <WorkflowGrid os={os} />
+              <AppShowcase os={os} />
+              <LivePlayground os={os} />
             </>
           ) : <>
           <Hero
+            os={os}
             onOpenDownload={() => setModalAction("download")}
             onSelectPro={() => setModalAction("pro")}
           />
-          <HowItWorksStrip compact />
+          <HowItWorksStrip compact os={os} />
           <section className="section-cta-strip" aria-label="More product details">
             <div className="container section-cta-inner">
               <p className="section-cta-copy">
@@ -113,6 +121,8 @@ export function App() {
             </div>
           </section>
           <PricingSection
+            os={os}
+            onOsChange={setOs}
             externalAction={modalAction}
             onClearExternalAction={() => setModalAction(null)}
           />
@@ -121,6 +131,7 @@ export function App() {
         </main>
         <FooterCta
           compact={route !== "/features"}
+          os={os}
           theme={theme}
           onThemeChange={setTheme}
           season={season}

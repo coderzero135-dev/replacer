@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 
+import { ClientOs, getOsCopy } from "../data/platform";
+
 interface PortalLicensePayload {
   v: 1;
   id: string;
@@ -34,7 +36,8 @@ interface PortalAccount {
   backupMeta: PortalBackupMeta | null;
 }
 
-export function PortalSection() {
+export function PortalSection({ os = "windows" }: { os?: ClientOs } = {}) {
+  const osCopy = getOsCopy(os);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [account, setAccount] = useState<PortalAccount | null>(null);
@@ -744,7 +747,7 @@ export function PortalSection() {
                   <input
                     id="portal-device-label"
                     type="text"
-                    placeholder="e.g. Main Windows PC"
+                    placeholder={osCopy.devicePlaceholder}
                     className="portal-input"
                     value={deviceLabel}
                     onChange={(e) => setDeviceLabel(e.target.value)}

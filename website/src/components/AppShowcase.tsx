@@ -1,8 +1,10 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useRef, useState } from "react";
+import { ClientOs, getOsCopy } from "../data/platform";
 import { APP_VERSION, SHOWCASE_SCREENS, SitePalette } from "../data/siteData";
 
 interface AppShowcaseProps {
+  os?: ClientOs;
   palette?: SitePalette;
   onPaletteChange?: (p: SitePalette) => void;
 }
@@ -48,7 +50,8 @@ const SCREEN_MEDIA: Record<
   },
 };
 
-export function AppShowcase(_props: AppShowcaseProps) {
+export function AppShowcase({ os = "windows" }: AppShowcaseProps) {
+  const osCopy = getOsCopy(os);
   const [screenId, setScreenId] = useState<
     "typo" | "macros" | "overview" | "pill" | "rules"
   >("typo");
@@ -107,7 +110,7 @@ export function AppShowcase(_props: AppShowcaseProps) {
               />
               <span>Replacer · v{APP_VERSION}</span>
             </div>
-            <span className="mono">Pause shortcut: Ctrl+Alt+A</span>
+            <span className="mono">Pause shortcut: {osCopy.pauseShortcut}</span>
           </div>
 
           <div className="app-body-grid">

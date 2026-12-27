@@ -1,20 +1,25 @@
 import { motion } from "motion/react";
+import { ClientOs, getOsCopy } from "../data/platform";
 import { LiveTypingReel } from "./LiveTypingReel";
 
 interface HeroProps {
+  os?: ClientOs;
   onOpenDownload: () => void;
   onSelectPro: () => void;
 }
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
-export function Hero({ onOpenDownload, onSelectPro }: HeroProps) {
+export function Hero({ os = "windows", onOpenDownload, onSelectPro }: HeroProps) {
+  const osCopy = getOsCopy(os);
   return (
     <section id="top" className="hero">
       <div className="container hero-grid">
         <div>
           <div className="hero-kicker">
-            <span>Windows 11 and macOS 13+</span>
+            <span>{osCopy.versionLabel}</span>
+            <span aria-hidden="true">·</span>
+            <span>Also on {osCopy.otherVersionLabel}</span>
             <span aria-hidden="true">·</span>
             <span>No background network requests</span>
           </div>
@@ -25,12 +30,12 @@ export function Hero({ onOpenDownload, onSelectPro }: HeroProps) {
 
           <p className="hero-sub">
             Offline spelling repair and custom shortcuts that work across your
-            desktop apps.
+            {osCopy.isMac ? " Mac" : " desktop"} apps.
           </p>
 
           <div className="hero-actions">
             <button type="button" className="btn-primary" onClick={onOpenDownload}>
-              Start free trial
+              {osCopy.downloadButtonLabel}
             </button>
 
             <a className="hero-text-link" href="#trust">
@@ -64,12 +69,12 @@ export function Hero({ onOpenDownload, onSelectPro }: HeroProps) {
             <span>Replacer · Live preview</span>
             </div>
             <span className="mono" style={{ fontSize: 12 }}>
-            Pause: Ctrl+Alt+A
+            Pause: {osCopy.pauseShortcut}
             </span>
           </div>
 
           <div className="hero-preview-body">
-            <LiveTypingReel />
+            <LiveTypingReel os={os} />
           </div>
         </motion.div>
       </div>

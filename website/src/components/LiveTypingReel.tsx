@@ -1,5 +1,6 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useState } from "react";
+import { ClientOs, getOsCopy } from "../data/platform";
 
 interface ReelSegment {
   text: string;
@@ -114,7 +115,8 @@ const HERO_FRAMES: ReelFrame[] = [
 
 const REEL_KEYCAPS = ["T", "H", "I", "S", "O", "W", "Space", "Tab"] as const;
 
-export function LiveTypingReel() {
+export function LiveTypingReel({ os = "windows" }: { os?: ClientOs }) {
+  const osCopy = getOsCopy(os);
   const prefersReduced = useReducedMotion();
   const [paused, setPaused] = useState(false);
   const [frameIdx, setFrameIdx] = useState(prefersReduced ? HERO_FRAMES.length - 1 : 0);
@@ -204,11 +206,11 @@ export function LiveTypingReel() {
                 </span>
                 <span className="mini-pill-chip">
                   <span>tonight</span>
-                  <span className="kbd-chip">Alt+2</span>
+                  <span className="kbd-chip">{osCopy.altKey}+2</span>
                 </span>
                 <span className="mini-pill-chip">
                   <span>today</span>
-                  <span className="kbd-chip">Alt+3</span>
+                  <span className="kbd-chip">{osCopy.altKey}+3</span>
                 </span>
               </div>
             </motion.div>

@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useRef, useState } from "react";
+import { ClientOs, getOsCopy } from "../data/platform";
 import {
   FEATURE_BENEFITS,
   HOW_IT_WORKS_STEPS,
@@ -7,7 +8,14 @@ import {
 } from "../data/siteData";
 import { SpotlightCard } from "./SpotlightCard";
 
-export function HowItWorksStrip({ compact = false }: { compact?: boolean }) {
+export function HowItWorksStrip({
+  compact = false,
+  os = "windows",
+}: {
+  compact?: boolean;
+  os?: ClientOs;
+}) {
+  const osCopy = getOsCopy(os);
   const [activeId, setActiveId] = useState<
     "autocorrect" | "expand" | "protect" | "suggest"
   >("autocorrect");
@@ -60,7 +68,7 @@ export function HowItWorksStrip({ compact = false }: { compact?: boolean }) {
                 <span className="kbd-chip">{item.tag}</span>
               </div>
               <h3>{item.title}</h3>
-              <p>{item.body}</p>
+              <p>{item.step === "01" ? osCopy.stepOneBody : item.body}</p>
             </SpotlightCard>
           ))}
         </div>
@@ -191,7 +199,7 @@ export function HowItWorksStrip({ compact = false }: { compact?: boolean }) {
                       Set Active, Suggest only, or Off for terminals and games
                     </div>
                   </div>
-                  <span className="kbd-chip">Ctrl+Alt+A</span>
+                  <span className="kbd-chip">{osCopy.pauseShortcut}</span>
                 </div>
                 <div className="vf-line">
                   <div>
@@ -226,7 +234,7 @@ export function HowItWorksStrip({ compact = false }: { compact?: boolean }) {
                 <div className="vf-demo-lines">
                   <div className="vf-line">
                     <span>Real capture inside Discord — floats above the cursor without taking focus</span>
-                    <span className="kbd-chip">Tab · Alt+1..3</span>
+                    <span className="kbd-chip">Tab · {osCopy.altKey}+1..3</span>
                   </div>
                 </div>
               </div>

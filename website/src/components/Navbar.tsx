@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 
+import { ClientOs, getOsCopy } from "../data/platform";
+
 interface NavbarProps {
+  os?: ClientOs;
   onOpenDownload: () => void;
 }
 
@@ -11,7 +14,8 @@ const NAV_LINKS = [
   { href: "/account", label: "Sign in" },
 ] as const;
 
-export function Navbar({ onOpenDownload }: NavbarProps) {
+export function Navbar({ os = "windows", onOpenDownload }: NavbarProps) {
+  const osCopy = getOsCopy(os);
   const [mobileOpen, setMobileOpen] = useState(false);
   const toggleBtnRef = useRef<HTMLButtonElement>(null);
   const drawerRef = useRef<HTMLDivElement>(null);
@@ -88,7 +92,7 @@ export function Navbar({ onOpenDownload }: NavbarProps) {
             className="btn-primary btn-sm"
             onClick={onOpenDownload}
           >
-            Start free trial
+            {osCopy.downloadButtonLabel}
           </button>
 
           <button
@@ -155,7 +159,7 @@ export function Navbar({ onOpenDownload }: NavbarProps) {
               onOpenDownload();
             }}
           >
-            Start free trial
+            {osCopy.downloadButtonLabel}
           </button>
         </div>
       )}

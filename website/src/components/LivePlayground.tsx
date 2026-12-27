@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from "react";
+import { ClientOs, getOsCopy } from "../data/platform";
 import {
   PLAYGROUND_MACROS,
   PLAYGROUND_SYMSPELL,
@@ -6,6 +7,7 @@ import {
 } from "../data/siteData";
 
 interface LivePlaygroundProps {
+  os?: ClientOs;
   palette?: SitePalette;
   onPaletteChange?: (p: SitePalette) => void;
 }
@@ -94,7 +96,8 @@ const PREFIX_CORPUS = [
 
 const TYPO_DEMOS = ["definately", "recieve", "THis", "hELLO"];
 
-export function LivePlayground(_props: LivePlaygroundProps) {
+export function LivePlayground({ os = "windows" }: LivePlaygroundProps) {
+  const osCopy = getOsCopy(os);
   const [text, setText] = useState(
     "Type \u2018definately \u2019, \u2018THis \u2019, \u2018omw \u2019, or \u2018sig \u2019 here -> "
   );
@@ -200,7 +203,7 @@ export function LivePlayground(_props: LivePlaygroundProps) {
       e.preventDefault();
       setPaused((p) => {
         const next = !p;
-        setStatusNote(next ? "Paused via Ctrl+Alt+A" : "Engine active");
+        setStatusNote(next ? `Paused via ${osCopy.pauseShortcut}` : "Engine active");
         return next;
       });
       return;
@@ -329,7 +332,7 @@ export function LivePlayground(_props: LivePlaygroundProps) {
                       onClick={() => applySuggestion(word)}
                     >
                       <span>{word}</span>
-                      <span className="kbd-chip">{idx === 0 ? "Tab" : `Alt+${idx + 1}`}</span>
+                      <span className="kbd-chip">{idx === 0 ? "Tab" : `${osCopy.altKey}+${idx + 1}`}</span>
                     </button>
                   ))
                 )}

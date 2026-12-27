@@ -1,3 +1,4 @@
+import { ClientOs, getOsCopy } from "../data/platform";
 import {
   APP_MARQUEE,
   DOWNLOAD_BASE,
@@ -6,7 +7,8 @@ import {
 } from "../data/siteData";
 import { SpotlightCard } from "./SpotlightCard";
 
-export function WorkflowGrid() {
+export function WorkflowGrid({ os = "windows" }: { os?: ClientOs } = {}) {
+  const osCopy = getOsCopy(os);
   const repeatedApps = [...APP_MARQUEE, ...APP_MARQUEE];
 
   return (
@@ -58,19 +60,41 @@ export function WorkflowGrid() {
                 How to test that the desktop app is offline
               </h3>
               <p style={{ margin: 0, fontSize: 15, color: "var(--muted)" }}>
-                Block <code className="mono">replacer.exe</code> outbound traffic
-                in Windows Defender Firewall (or Little Snitch / pf on macOS).
-                Every typing fix, snippet, suggestion pill, and offline key
-                activation continues working identically.
+                {osCopy.isMac ? (
+                  <>
+                    Block <code className="mono">Replacer</code> outbound traffic in
+                    Little Snitch / pf on macOS (or Windows Defender Firewall on
+                    Windows). Every typing fix, snippet, suggestion pill, and
+                    offline key activation continues working identically.
+                  </>
+                ) : (
+                  <>
+                    Block <code className="mono">replacer.exe</code> outbound traffic
+                    in Windows Defender Firewall (or Little Snitch / pf on macOS).
+                    Every typing fix, snippet, suggestion pill, and offline key
+                    activation continues working identically.
+                  </>
+                )}
               </p>
 
               <div className="code-block">
-                <div># Block outbound in Windows Firewall (admin PowerShell):</div>
-                <div>
-                  New-NetFirewallRule -DisplayName &quot;Test Replacer Offline&quot;
-                  -Direction Outbound -Program
-                  &quot;$env:LOCALAPPDATA\Replacer\replacer.exe&quot; -Action Block
-                </div>
+                {osCopy.isMac ? (
+                  <>
+                    <div># Verify the downloaded macOS DMG SHA-256 (Terminal):</div>
+                    <div>
+                      shasum -a 256 ~/Downloads/{INSTALLER_FILENAMES.macosDmg}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div># Block outbound in Windows Firewall (admin PowerShell):</div>
+                    <div>
+                      New-NetFirewallRule -DisplayName &quot;Test Replacer Offline&quot;
+                      -Direction Outbound -Program
+                      &quot;$env:LOCALAPPDATA\Replacer\replacer.exe&quot; -Action Block
+                    </div>
+                  </>
+                )}
               </div>
 
               <p style={{ margin: 0, fontSize: 13.5, color: "var(--muted)" }}>
