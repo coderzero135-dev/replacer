@@ -70,7 +70,8 @@ fn session_token() -> &'static str {
     VOICE_TOKEN
         .get_or_init(|| {
             let mut bytes = [0u8; 32];
-            getrandom::getrandom(&mut bytes).expect("OS CSPRNG unavailable for voice session token");
+            getrandom::getrandom(&mut bytes)
+                .expect("OS CSPRNG unavailable for voice session token");
             let mut out = String::with_capacity(bytes.len() * 2);
             for byte in bytes {
                 out.push_str(&format!("{byte:02x}"));

@@ -278,7 +278,8 @@ pub fn spawn_ipc_listener(app: tauri::AppHandle) {
                 let path = unix_socket_path();
                 if let Some(parent) = path.parent() {
                     let _ = std::fs::create_dir_all(parent);
-                    let _ = std::fs::set_permissions(parent, std::fs::Permissions::from_mode(0o700));
+                    let _ =
+                        std::fs::set_permissions(parent, std::fs::Permissions::from_mode(0o700));
                 }
                 let _ = std::fs::remove_file(&path);
                 let Ok(listener) = UnixListener::bind(&path) else {
@@ -344,7 +345,10 @@ mod tests {
             })
         );
         assert_eq!(parse_deeplink("https://replacer.space"), None);
-        let oversized = format!("replacer://activate?key={}", "A".repeat(MAX_LICENSE_KEY_LEN + 1));
+        let oversized = format!(
+            "replacer://activate?key={}",
+            "A".repeat(MAX_LICENSE_KEY_LEN + 1)
+        );
         assert_eq!(parse_deeplink(&oversized), None);
     }
 }

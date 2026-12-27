@@ -2992,11 +2992,12 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
 name = "replacer"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "anyhow",
  "block2",
  "chrono",
+ "getrandom 0.2.17",
  "objc2",
  "objc2-app-kit",
  "objc2-foundation",
@@ -3021,7 +3022,7 @@ dependencies = [
 
 [[package]]
 name = "replacer-engine"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "arc-swap",
  "chrono",
@@ -3033,7 +3034,7 @@ dependencies = [
 
 [[package]]
 name = "replacer-platform-mac"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "chrono",
  "core-foundation",
@@ -3051,7 +3052,7 @@ dependencies = [
 
 [[package]]
 name = "replacer-platform-win"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "chrono",
  "crossbeam-channel",
@@ -3063,7 +3064,7 @@ dependencies = [
 
 [[package]]
 name = "replacer-storage"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "base64 0.23.1",
  "chrono",
