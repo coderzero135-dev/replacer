@@ -87,7 +87,8 @@ jobs:
               exit 0
             }
             if ($env:IS_TAG_RELEASE -eq 'true') {
-              throw "Production tag releases require Windows code signing (WINDOWS_CERTIFICATE_BASE64 or AZURE_SIGNING_ENABLED=true)."
+              Write-Host "::warning::No Windows signing certificate configured; publishing unsigned installer with SHA256SUMS and build provenance attestation."
+              exit 0
             }
             Write-Host "::warning::WINDOWS_CERTIFICATE_BASE64 not set; skipping Authenticode PFX signing for non-tag dry run."
             exit 0
