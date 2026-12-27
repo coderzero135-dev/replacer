@@ -1,11 +1,8 @@
-use std::collections::hash_map::RandomState;
-use std::hash::{BuildHasher, Hasher};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
 use std::thread;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use reqwest::blocking::Client;
 use sha2::{Digest, Sha256};
@@ -72,21 +69,10 @@ static VOICE_TOKEN: OnceLock<String> = OnceLock::new();
 fn session_token() -> &'static str {
     VOICE_TOKEN
         .get_or_init(|| {
-            let mut hasher = Sha256::new();
-            for _ in 0..4 {
-                let state = RandomState::new();
-                let mut h = state.build_hasher();
-                h.write_u64(
-                    SystemTime::now()
-                        .duration_since(UNIX_EPOCH)
-                        .map(|d| d.as_nanos() as u64)
-                        .unwrap_or(0),
-                );
-                hasher.update(h.finish().to_le_bytes());
-            }
-            let digest = hasher.finalize();
-            let mut out = String::with_capacity(digest.len() * 2);
-            for byte in digest {
+            let mut bytes = [0u8; 32];
+            getrandom::getrandom(&mut bytes).expect("OS CSPRNG unavailable for voice session token");
+            let mut out = String::with_capacity(bytes.len() * 2);
+            for byte in bytes {
                 out.push_str(&format!("{byte:02x}"));
             }
             out

@@ -4,15 +4,13 @@
 //! never affect the keyboard hook thread or core typing pipeline. Model downloads require a
 //! pinned SHA-256 digest (fail-closed) and follow the same pattern as `voice.rs`.
 
-use std::collections::hash_map::RandomState;
-use std::hash::{BuildHasher, Hasher};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::thread;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
 use reqwest::blocking::Client;
 use serde::{Deserialize, Serialize};
@@ -137,21 +135,10 @@ fn sidecar_slot() -> &'static Mutex<Option<Child>> {
 fn sidecar_token() -> &'static str {
     SIDECAR_TOKEN
         .get_or_init(|| {
-            let mut hasher = Sha256::new();
-            for _ in 0..4 {
-                let state = RandomState::new();
-                let mut h = state.build_hasher();
-                h.write_u64(
-                    SystemTime::now()
-                        .duration_since(UNIX_EPOCH)
-                        .map(|d| d.as_nanos() as u64)
-                        .unwrap_or(0),
-                );
-                hasher.update(h.finish().to_le_bytes());
-            }
-            let digest = hasher.finalize();
-            let mut out = String::with_capacity(digest.len() * 2);
-            for byte in digest {
+            let mut bytes = [0u8; 32];
+            getrandom::getrandom(&mut bytes).expect("OS CSPRNG unavailable for sidecar token");
+            let mut out = String::with_capacity(bytes.len() * 2);
+            for byte in bytes {
                 out.push_str(&format!("{byte:02x}"));
             }
             out

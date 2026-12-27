@@ -2,6 +2,8 @@ use std::sync::Arc;
 use tauri::{Emitter, Manager};
 use tracing::warn;
 
+const MAX_LICENSE_KEY_LEN: usize = 2048;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DeepLinkAction {
     Activate { key: String },
@@ -49,7 +51,7 @@ pub fn parse_deeplink(raw: &str) -> Option<DeepLinkAction> {
     match route_part.to_ascii_lowercase().as_str() {
         "activate" => {
             let key = params.get("key")?.trim().to_string();
-            if key.is_empty() {
+            if key.is_empty() || key.len() > MAX_LICENSE_KEY_LEN {
                 return None;
             }
             Some(DeepLinkAction::Activate { key })
@@ -211,19 +213,21 @@ pub fn spawn_ipc_listener(app: tauri::AppHandle) {
                 use windows::Win32::Foundation::{
                     CloseHandle, ERROR_PIPE_CONNECTED, INVALID_HANDLE_VALUE,
                 };
-                use windows::Win32::Storage::FileSystem::{ReadFile, PIPE_ACCESS_INBOUND};
+                use windows::Win32::Storage::FileSystem::{
+                    ReadFile, FILE_FLAG_FIRST_PIPE_INSTANCE, PIPE_ACCESS_INBOUND,
+                };
                 use windows::Win32::System::Pipes::{
                     ConnectNamedPipe, CreateNamedPipeW, DisconnectNamedPipe, PIPE_READMODE_BYTE,
-                    PIPE_TYPE_BYTE, PIPE_UNLIMITED_INSTANCES, PIPE_WAIT,
+                    PIPE_TYPE_BYTE, PIPE_WAIT,
                 };
 
                 loop {
                     let pipe = unsafe {
                         CreateNamedPipeW(
                             PIPE_NAME,
-                            PIPE_ACCESS_INBOUND,
+                            PIPE_ACCESS_INBOUND | FILE_FLAG_FIRST_PIPE_INSTANCE,
                             PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT,
-                            PIPE_UNLIMITED_INSTANCES,
+                            1,
                             0,
                             8192,
                             0,
@@ -268,9 +272,14 @@ pub fn spawn_ipc_listener(app: tauri::AppHandle) {
             .name("replacer-ipc".to_string())
             .spawn(move || {
                 use std::io::Read;
+                use std::os::unix::fs::PermissionsExt;
                 use std::os::unix::net::UnixListener;
 
                 let path = unix_socket_path();
+                if let Some(parent) = path.parent() {
+                    let _ = std::fs::create_dir_all(parent);
+                    let _ = std::fs::set_permissions(parent, std::fs::Permissions::from_mode(0o700));
+                }
                 let _ = std::fs::remove_file(&path);
                 let Ok(listener) = UnixListener::bind(&path) else {
                     warn!(
@@ -279,6 +288,7 @@ pub fn spawn_ipc_listener(app: tauri::AppHandle) {
                     );
                     return;
                 };
+                let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600));
                 for stream in listener.incoming().flatten() {
                     let mut stream = stream;
                     let mut buf = String::new();
@@ -293,7 +303,20 @@ pub fn spawn_ipc_listener(app: tauri::AppHandle) {
 
 #[cfg(unix)]
 fn unix_socket_path() -> std::path::PathBuf {
-    std::env::temp_dir().join("dev.nips.replacer.sock")
+    if let Some(runtime_dir) = std::env::var_os("XDG_RUNTIME_DIR") {
+        let dir = std::path::PathBuf::from(runtime_dir).join("dev.nips.replacer");
+        return dir.join("ipc.sock");
+    }
+    if let Some(home) = std::env::var_os("HOME") {
+        let dir = std::path::PathBuf::from(home)
+            .join(".local")
+            .join("share")
+            .join("dev.nips.replacer");
+        return dir.join("ipc.sock");
+    }
+    std::env::temp_dir()
+        .join("dev.nips.replacer")
+        .join("ipc.sock")
 }
 
 #[cfg(test)]
@@ -321,5 +344,7 @@ mod tests {
             })
         );
         assert_eq!(parse_deeplink("https://replacer.space"), None);
+        let oversized = format!("replacer://activate?key={}", "A".repeat(MAX_LICENSE_KEY_LEN + 1));
+        assert_eq!(parse_deeplink(&oversized), None);
     }
 }
