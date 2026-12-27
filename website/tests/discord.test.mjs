@@ -40,13 +40,14 @@ test("discord endpoint rejects invalid signature with 401", async () => {
   const { rawPubHex } = makeKeypair();
   const handler = createDiscordHandler(rawPubHex);
   const res = makeMockRes();
+  const ts = String(Math.floor(Date.now() / 1000));
   await handler(
     {
       method: "POST",
       rawBody: JSON.stringify({ type: 1 }),
       headers: {
         "x-signature-ed25519": "00".repeat(64),
-        "x-signature-timestamp": "1700000000",
+        "x-signature-timestamp": ts,
       },
     },
     res
@@ -58,7 +59,7 @@ test("discord endpoint responds to PING verification handshake", async () => {
   const { rawPubHex, privateKey } = makeKeypair();
   const handler = createDiscordHandler(rawPubHex);
   const rawBody = JSON.stringify({ type: 1 });
-  const ts = "1700000000";
+  const ts = String(Math.floor(Date.now() / 1000));
   const res = makeMockRes();
   await handler(
     {
@@ -78,8 +79,9 @@ test("discord endpoint responds to PING verification handshake", async () => {
 test("discord endpoint returns branded embeds for all helper slash commands", async () => {
   const { rawPubHex, privateKey } = makeKeypair();
   const handler = createDiscordHandler(rawPubHex);
-  const ts = "1700000000";
+  const ts = String(Math.floor(Date.now() / 1000));
 
+  let interactionId = 1;
   for (const name of [
     "download",
     "checksum",
@@ -90,7 +92,7 @@ test("discord endpoint returns branded embeds for all helper slash commands", as
     "security",
     "support",
   ]) {
-    const rawBody = JSON.stringify({ type: 2, data: { name } });
+    const rawBody = JSON.stringify({ type: 2, id: String(interactionId++), data: { name } });
     const res = makeMockRes();
     await handler(
       {

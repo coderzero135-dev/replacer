@@ -10,6 +10,7 @@ const MAX_PASSWORD_LEN = 128;
 const MIN_SESSION_SECRET_LEN = 32;
 const MAX_WRITE_RETRIES = 3;
 const RATE_LIMIT_WINDOW_SECS = 15 * 60;
+const PRIVACY_POLICY_VERSION = "2026-12-15";
 
 const RATE_LIMITS: Record<string, number> = {
   login: 10,
@@ -81,6 +82,8 @@ interface AccountRecord {
   passwordHash?: string;
   sessionVersion?: number;
   createdAt: string;
+  privacyAcceptedAt?: string;
+  privacyPolicyVersion?: string;
   licenseKey?: string;
   licensePayload?: LicensePayload;
   paymentId?: string;
@@ -605,10 +608,12 @@ export function createPortalHandler(deps?: {
   store?: BlobStoreAdapter;
   now?: () => Date;
   enforceRateLimit?: boolean;
+  enforcePrivacyAcceptance?: boolean;
 }) {
   const store = deps?.store ?? vercelBlobStore;
   const nowFn = deps?.now ?? (() => new Date());
   const enforceRateLimit = deps?.enforceRateLimit ?? true;
+  const enforcePrivacyAcceptance = deps?.enforcePrivacyAcceptance ?? true;
 
   return async function handler(req: any, res: any) {
     res.setHeader("Cache-Control", "no-store");
@@ -650,6 +655,13 @@ export function createPortalHandler(deps?: {
 
       const body = parseRequestBody(req);
       const action = String(body.action ?? "").trim();
+      const privacyAcceptanceRequired = new Set([
+        "register", "login", "login_with_key", "recover_with_code", "recover_with_license_and_payment",
+      ]);
+      if (enforcePrivacyAcceptance && privacyAcceptanceRequired.has(action) &&
+          (body.privacyAccepted !== true || body.privacyVersion !== PRIVACY_POLICY_VERSION)) {
+        return res.status(400).json({ error: "Please accept the current Privacy Policy before continuing." });
+      }
 
       if (action === "logout") {
         const session = verifySessionToken(parseCookies(req)[SESSION_COOKIE], nowSecs);
@@ -717,6 +729,8 @@ export function createPortalHandler(deps?: {
             email,
             sessionVersion: 1,
             createdAt: existing?.createdAt ?? now.toISOString(),
+            privacyAcceptedAt: now.toISOString(),
+            privacyPolicyVersion: PRIVACY_POLICY_VERSION,
             passwordHash: hashPassword(password),
             licenseKey: existing?.licenseKey,
             licensePayload: existing?.licensePayload,
@@ -741,10 +755,14 @@ export function createPortalHandler(deps?: {
         if (!account || !account.passwordHash || !verifyPassword(password, account.passwordHash)) {
           return res.status(401).json({ error: "Invalid email or password." });
         }
-        setSessionCookie(res, email, nowSecs, account.sessionVersion ?? 1);
+        const acceptedAccount = await mutateAccountWithRetry(store, email, (current) => {
+          if (!current) throw new HttpError(401, "Invalid email or password.");
+          return { ...current, privacyAcceptedAt: now.toISOString(), privacyPolicyVersion: PRIVACY_POLICY_VERSION };
+        });
+        setSessionCookie(res, email, nowSecs, acceptedAccount.sessionVersion ?? 1);
         return res
           .status(200)
-          .json({ ok: true, authenticated: true, account: sanitizeAccount(account) });
+          .json({ ok: true, authenticated: true, account: sanitizeAccount(acceptedAccount) });
       }
 
       if (action === "login_with_key") {
@@ -761,6 +779,8 @@ export function createPortalHandler(deps?: {
             email,
             sessionVersion: existing?.sessionVersion ?? 1,
             createdAt: existing?.createdAt ?? now.toISOString(),
+            privacyAcceptedAt: now.toISOString(),
+            privacyPolicyVersion: PRIVACY_POLICY_VERSION,
             passwordHash: existing?.passwordHash,
             licenseKey: keepExistingLicense ? existing!.licenseKey : rawKey,
             licensePayload: keepExistingLicense ? existing!.licensePayload : payload,
@@ -805,6 +825,8 @@ export function createPortalHandler(deps?: {
             passwordHash: hashPassword(newPassword),
             recoveryCodes: nextCodes,
             sessionVersion: (existing.sessionVersion ?? 1) + 1,
+            privacyAcceptedAt: now.toISOString(),
+            privacyPolicyVersion: PRIVACY_POLICY_VERSION,
           };
         });
         setSessionCookie(res, email, nowSecs, updated.sessionVersion ?? 1);
@@ -852,6 +874,8 @@ export function createPortalHandler(deps?: {
             ...existing,
             passwordHash: hashPassword(newPassword),
             sessionVersion: (existing.sessionVersion ?? 1) + 1,
+            privacyAcceptedAt: now.toISOString(),
+            privacyPolicyVersion: PRIVACY_POLICY_VERSION,
           };
         });
         setSessionCookie(res, email, nowSecs, updated.sessionVersion ?? 1);

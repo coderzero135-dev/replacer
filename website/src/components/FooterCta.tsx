@@ -17,6 +17,7 @@ interface FooterCtaProps {
   onToggleSeason?: () => void;
   onOpenDownload: () => void;
   onSelectPro: () => void;
+  compact?: boolean;
 }
 
 export function FooterCta({
@@ -26,6 +27,7 @@ export function FooterCta({
   onToggleSeason,
   onOpenDownload,
   onSelectPro,
+  compact = false,
 }: FooterCtaProps) {
   const [legalDoc, setLegalDoc] = useState<LegalDocSpec | null>(null);
   const modalCardRef = useRef<HTMLDivElement>(null);
@@ -79,8 +81,8 @@ export function FooterCta({
   return (
     <footer className="footer">
       <div className="container">
-        <OfflineSceneCard />
-        <div className="footer-top">
+        {!compact && <OfflineSceneCard />}
+        {!compact && <div className="footer-top">
           <div>
             <h2 className="display" style={{ margin: 0, fontSize: 25, lineHeight: 1.25 }}>
               Stop fixing the same typos by hand.
@@ -240,7 +242,7 @@ export function FooterCta({
               </span>
             </div>
           </div>
-        </div>
+        </div>}
 
         <div className="footer-bottom">
           <span>© 2026 nips · Replacer (replacer.space)</span>

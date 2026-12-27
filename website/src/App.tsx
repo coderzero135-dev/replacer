@@ -8,6 +8,10 @@ import { HowItWorksStrip } from "./components/HowItWorksStrip";
 import { LivePlayground } from "./components/LivePlayground";
 import { Navbar } from "./components/Navbar";
 import { PortalSection } from "./components/PortalSection";
+import { PrivacyPage } from "./components/PrivacyPage";
+import { SiteConsent, getAnalyticsConsent } from "./components/SiteConsent";
+import { TermsPage } from "./components/TermsPage";
+import { SpeedInsights } from "@vercel/speed-insights/react";
 import { PricingSection } from "./components/PricingSection";
 import { SeasonalAtmosphere } from "./components/SeasonalAtmosphere";
 import { WorkflowGrid } from "./components/WorkflowGrid";
@@ -29,6 +33,8 @@ export function App() {
     if (typeof window === "undefined") return null;
     return new URLSearchParams(window.location.search).get("current");
   });
+  const route = typeof window === "undefined" ? "/" : window.location.pathname;
+  const [analyticsConsent, setAnalyticsConsent] = useState(() => getAnalyticsConsent());
 
   useEffect(() => {
     if (theme === "system") {
@@ -43,6 +49,12 @@ export function App() {
     document.documentElement.dataset.season = season;
     saveSeasonPreference(season);
   }, [season]);
+
+  useEffect(() => {
+    const syncConsent = () => setAnalyticsConsent(getAnalyticsConsent());
+    window.addEventListener("site-consent-change", syncConsent);
+    return () => window.removeEventListener("site-consent-change", syncConsent);
+  }, []);
 
   return (
     <MotionConfig reducedMotion="user">
@@ -70,22 +82,36 @@ export function App() {
           </div>
         )}
         <main id="main-content">
+          {route === "/account" ? (
+            <PortalSection />
+          ) : route === "/privacy" ? (
+            <PrivacyPage />
+          ) : route === "/terms" ? (
+            <TermsPage />
+          ) : route === "/features" ? (
+            <>
+              <section className="section"><div className="container section-head"><div><div className="eyebrow">Explore Replacer</div><h1 className="section-title">A closer look at how it works.</h1></div><p className="section-sub">See the controls, privacy details, and examples before you install.</p></div></section>
+              <HowItWorksStrip />
+              <WorkflowGrid />
+              <AppShowcase />
+              <LivePlayground />
+            </>
+          ) : <>
           <Hero
             onOpenDownload={() => setModalAction("download")}
             onSelectPro={() => setModalAction("pro")}
           />
-          <HowItWorksStrip />
-          <WorkflowGrid />
-          <AppShowcase />
-          <LivePlayground />
+          <HowItWorksStrip compact />
+          <section className="section" aria-label="More product details"><div className="container" style={{ textAlign: "center" }}><a className="btn-secondary" href="/features">Explore all features and see the live demo</a></div></section>
           <PricingSection
             externalAction={modalAction}
             onClearExternalAction={() => setModalAction(null)}
           />
           <FaqSection />
-          <PortalSection />
+          </>}
         </main>
         <FooterCta
+          compact={route !== "/features"}
           theme={theme}
           onThemeChange={setTheme}
           season={season}
@@ -95,6 +121,8 @@ export function App() {
           onOpenDownload={() => setModalAction("download")}
           onSelectPro={() => setModalAction("pro")}
         />
+        <SiteConsent />
+        {analyticsConsent && <SpeedInsights />}
       </div>
     </MotionConfig>
   );

@@ -55,6 +55,7 @@ export function PortalSection() {
   const [attachKeyInput, setAttachKeyInput] = useState("");
   const [statusMsg, setStatusMsg] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
+  const [privacyAccepted, setPrivacyAccepted] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -110,7 +111,7 @@ export function PortalSection() {
   async function handleEmailSubmit(e: React.FormEvent) {
     e.preventDefault();
     const action = isRegister ? "register" : "login";
-    const data = await postPortal({ action, email: emailInput, password: passwordInput });
+    const data = await postPortal({ action, email: emailInput, password: passwordInput, privacyAccepted: true, privacyVersion: "2026-12-15" });
     if (data?.ok) {
       setStatusMsg(isRegister ? "Account created and signed in." : "Signed in to your vault.");
       setPasswordInput("");
@@ -119,7 +120,7 @@ export function PortalSection() {
 
   async function handleKeyLogin(e: React.FormEvent) {
     e.preventDefault();
-    const data = await postPortal({ action: "login_with_key", licenseKey: keyInput });
+    const data = await postPortal({ action: "login_with_key", licenseKey: keyInput, privacyAccepted: true, privacyVersion: "2026-12-15" });
     if (data?.ok) {
       setRevealedLicenseKey(null);
       setShowLicenseKey(false);
@@ -218,6 +219,8 @@ export function PortalSection() {
             email: emailInput,
             recoveryCode: recoverCodeInput,
             newPassword: recoverNewPassword,
+            privacyAccepted: true,
+            privacyVersion: "2026-12-15",
           }
         : {
             action: "recover_with_license_and_payment",
@@ -225,6 +228,8 @@ export function PortalSection() {
             licenseKey: keyInput,
             paymentId: recoverPaymentIdInput,
             newPassword: recoverNewPassword,
+            privacyAccepted: true,
+            privacyVersion: "2026-12-15",
           };
     const data = await postPortal(payload);
     if (data?.ok) {
@@ -243,6 +248,8 @@ export function PortalSection() {
       ? `Team ${account.licensePayload.seats}-Pack · Lifetime`
       : "Pro Lifetime"
     : "14-day Free Trial";
+
+  const privacyAcceptance = <label className="privacy-accept"><input type="checkbox" required checked={privacyAccepted} onChange={(e) => setPrivacyAccepted(e.target.checked)} /><span>I have read and accept the <a href="/privacy" target="_blank" rel="noreferrer">Privacy Policy</a>.</span></label>;
 
   return (
     <section id="portal" className="section">
@@ -371,6 +378,8 @@ export function PortalSection() {
                     />
                   </label>
 
+                  {privacyAcceptance}
+
                   <button type="submit" className="btn-primary btn-sm" disabled={busy}>
                     {busy ? "Working…" : isRegister ? "Create account" : "Sign in"}
                   </button>
@@ -396,6 +405,7 @@ export function PortalSection() {
                       onChange={(e) => setKeyInput(e.target.value)}
                     />
                   </label>
+                  {privacyAcceptance}
                   <button type="submit" className="btn-primary btn-sm" disabled={busy}>
                     {busy ? "Verifying…" : "Verify and sign in"}
                   </button>
@@ -486,6 +496,7 @@ export function PortalSection() {
                       onChange={(e) => setRecoverNewPassword(e.target.value)}
                     />
                   </label>
+                  {privacyAcceptance}
                   <button type="submit" className="btn-primary btn-sm" disabled={busy}>
                     {busy ? "Recovering…" : "Reset password and sign in"}
                   </button>

@@ -37,7 +37,7 @@ const HERO_FRAMES: ReelFrame[] = [
     ],
     activeKey: "Space",
     badge: "definately -> definitely",
-    note: "Corrected from local 82k-word dictionary",
+    note: "Corrected locally",
     waitMs: 460,
   },
   {
@@ -144,7 +144,7 @@ export function LiveTypingReel() {
           }}
         >
           <span style={{ fontSize: 13, color: "var(--muted)" }}>
-            Simulated typing flow
+            Typing example
           </span>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             {frame.badge && <span className="badge-tag">{frame.badge}</span>}

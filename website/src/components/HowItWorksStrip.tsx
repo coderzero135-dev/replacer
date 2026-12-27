@@ -7,7 +7,7 @@ import {
 } from "../data/siteData";
 import { SpotlightCard } from "./SpotlightCard";
 
-export function HowItWorksStrip() {
+export function HowItWorksStrip({ compact = false }: { compact?: boolean }) {
   const [activeId, setActiveId] = useState<
     "autocorrect" | "expand" | "protect" | "suggest"
   >("autocorrect");
@@ -65,7 +65,7 @@ export function HowItWorksStrip() {
           ))}
         </div>
 
-        <div id="walkthrough" className="walk-grid">
+        {!compact && <><div id="walkthrough" className="walk-grid">
           <div
             className="walk-steps"
             role="tablist"
@@ -94,7 +94,7 @@ export function HowItWorksStrip() {
                       layoutId="walkthrough-active-bar"
                       className="motion-tab-accent"
                       aria-hidden="true"
-                      transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                      transition={{ duration: 0.18, ease: "easeOut" }}
                     />
                   )}
                   <div className="walk-step-title">{stage.title}</div>
@@ -268,6 +268,7 @@ export function HowItWorksStrip() {
             </SpotlightCard>
           ))}
         </div>
+        </>}
       </div>
     </section>
   );

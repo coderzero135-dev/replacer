@@ -1,7 +1,5 @@
 import { motion } from "motion/react";
-import { APP_VERSION } from "../data/siteData";
 import { LiveTypingReel } from "./LiveTypingReel";
-import { MagneticButton } from "./MagneticButton";
 
 interface HeroProps {
   onOpenDownload: () => void;
@@ -22,23 +20,18 @@ export function Hero({ onOpenDownload, onSelectPro }: HeroProps) {
           </div>
 
           <h1 className="hero-h1">
-            Fix typos as you type.{" "}
-            <span className="accent-word">Expand snippets</span> anywhere.
+            Replacer fixes typos as you type and expands text shortcuts.
           </h1>
 
           <p className="hero-sub">
-            Offline spelling repair, smart capitalization, and custom text
-            shortcuts that work in every desktop app on a 14-day free trial,
-            then $10 a year or $25 once.
+            Offline spelling repair and custom shortcuts that work across your
+            desktop apps.
           </p>
 
           <div className="hero-actions">
-            <MagneticButton className="btn-primary" onClick={onOpenDownload}>
-              <span>Start 14-day free trial</span>
-              <span className="mono" style={{ fontSize: 12.5, opacity: 0.85 }}>
-                v{APP_VERSION}
-              </span>
-            </MagneticButton>
+            <button type="button" className="btn-primary" onClick={onOpenDownload}>
+              Start free trial
+            </button>
 
             <a className="hero-text-link" href="#trust">
               How we handle your typing
@@ -46,23 +39,10 @@ export function Hero({ onOpenDownload, onSelectPro }: HeroProps) {
           </div>
 
           <div className="hero-meta">
-            <span>14-day full trial, no card needed</span>
+            <span>14 days, no card needed</span>
             <span aria-hidden="true">·</span>
-            <button
-              type="button"
-              onClick={onSelectPro}
-              style={{
-                background: "none",
-                border: 0,
-                padding: 0,
-                fontSize: "inherit",
-                color: "var(--text-soft)",
-                textDecoration: "underline",
-                textUnderlineOffset: "3px",
-                cursor: "pointer",
-              }}
-            >
-              Compare $10/yr or $25 lifetime
+            <button type="button" className="hero-price-link" onClick={onSelectPro}>
+              $10/year or $25 once
             </button>
           </div>
         </div>
@@ -81,10 +61,10 @@ export function Hero({ onOpenDownload, onSelectPro }: HeroProps) {
                 <span />
                 <span />
               </span>
-              <span>Slack · #general</span>
+            <span>Text entry example</span>
             </div>
             <span className="mono" style={{ fontSize: 12 }}>
-              Pause anytime: Ctrl+Alt+A
+            Pause: Ctrl+Alt+A
             </span>
           </div>
 

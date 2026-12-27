@@ -33,9 +33,9 @@ export const HOW_IT_WORKS_STEPS: HowItWorksStep[] = [
   },
   {
     step: "03",
-    tag: "Separate from the app",
-    title: "Manage licenses and backups online",
-    body: "The desktop app contains no networking code. Sign in on replacer.space/#portal only when you want to register a key or store an optional backup JSON.",
+    tag: "Your settings",
+    title: "Stay in control",
+    body: "Choose how Replacer behaves in each app, pause it any time, and undo a replacement when you need to.",
   },
 ];
 
@@ -118,7 +118,7 @@ export const WALKTHROUGH_STAGES: WalkthroughStageItem[] = [
     eyebrow: "Password boxes stay untouched",
     summary:
       "Replacer reads OS accessibility flags to pause inside password inputs, leaves AltGr shortcuts intact, and disables automation inside editors, terminals, or games.",
-    footerLeft: "Desktop app contains zero networking crates",
+    footerLeft: "No background network requests",
     footerRight: "Per-app rules: Active, Suggest only, or Off",
   },
   {
@@ -144,9 +144,9 @@ export const TRUST_BULLETS: TrustBullet[] = [
       "Spellcheck, macro matching, and word suggestions run inside an in-process Rust worker—measured at under 10 ms p99 (0.003 ms median in the engine benchmark suite).",
   },
   {
-    title: "The desktop app contains no networking code",
+    title: "No background network requests",
     detail:
-      "Tauri capabilities grant zero HTTP permissions, the WebView enforces self-only CSP, and CI fails if any HTTP crate enters the desktop dependency tree.",
+      "The WebView has a self-only CSP and no general HTTP permission. Replacer downloads the speech model only after you request it; dictation then runs locally.",
   },
   {
     title: "Account and license tools stay separate on the website",
@@ -303,8 +303,8 @@ export const FAQ_ITEMS: FaqItem[] = [
   },
   {
     id: "04",
-    q: "How do Pro accounts and licenses work if the desktop app has no internet code?",
-    a: "The desktop app never makes network requests. Account login and optional config backups run only in your browser at replacer.space/#portal, which hands an offline-verifiable Ed25519 RPL1 key to Replacer via local replacer:// activation or copy-paste.",
+    q: "How do Pro accounts and licenses work if Replacer works offline?",
+    a: "Account login and optional config backups run only in your browser at replacer.space/#portal, which hands an offline-verifiable Ed25519 RPL1 key to Replacer via local replacer:// activation or copy-paste. Replacer uses the network only if you request the optional speech model download.",
   },
   {
     id: "05",
@@ -336,7 +336,7 @@ export const LEGAL_DOCS: Record<"privacy" | "terms" | "refund", LegalDocSpec> = 
     title: "Privacy policy",
     tag: "On-device only",
     points: [
-      "No networking code: The desktop app contains no HTTP client crates, analytics, crash reporters, or update pings.",
+      "No background requests: Replacer has no analytics, crash reporters, or update pings. The only optional desktop download is the on-device speech model you request.",
       "Password protection: Focused password inputs (Windows UIA and macOS Secure Input) are skipped automatically.",
       "Local SQLite control: Original typed text is stored only if you opt in; clearing history deletes rows and runs SQLite VACUUM.",
       "Optional website vault: Your macros, Word Guard, and rules stay on your computer unless you export JSON and upload it to replacer.space/#portal.",

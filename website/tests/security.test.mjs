@@ -200,6 +200,28 @@ test("portal refuses to fall back to Ed25519 key when PORTAL_SESSION_SECRET is m
   assert.equal(res.statusCode, 500);
 });
 
+test("portal requires and records acceptance of the current privacy policy", async () => {
+  process.env.PORTAL_SESSION_SECRET = TEST_SESSION_SECRET;
+  process.env.NODE_ENV = "production";
+  const store = makeMemoryStore();
+  const handler = createPortalHandler({ store, enforceRateLimit: false });
+  const request = (body) => ({
+    method: "POST",
+    headers: { origin: "https://replacer.space" },
+    body,
+  });
+  const missing = makeMockRes();
+  await handler(request({ action: "register", email: "policy@example.com", password: "secure-password-1" }), missing);
+  assert.equal(missing.statusCode, 400);
+
+  const accepted = makeMockRes();
+  await handler(request({ action: "register", email: "policy@example.com", password: "secure-password-1", privacyAccepted: true, privacyVersion: "2026-12-15" }), accepted);
+  assert.equal(accepted.statusCode, 200);
+  const account = [...store.blobs.values()].find((entry) => entry.data?.email === "policy@example.com")?.data;
+  assert.equal(account?.privacyPolicyVersion, "2026-12-15");
+  assert.ok(account?.privacyAcceptedAt);
+});
+
 test("portal enforces Origin checks, password length limits, and rate limits", async () => {
   process.env.PORTAL_SESSION_SECRET = TEST_SESSION_SECRET;
   process.env.NODE_ENV = "production";
@@ -207,6 +229,7 @@ test("portal enforces Origin checks, password length limits, and rate limits", a
   const handler = createPortalHandler({
     store,
     now: () => new Date("2026-12-20T07:00:00Z"),
+    enforcePrivacyAcceptance: false,
   });
 
   // Cross-origin POST -> 403
@@ -588,7 +611,7 @@ test("portal blocks register takeover, foreign attach_key, lifetime downgrade, a
   process.env.NODE_ENV = "production";
   const store = makeMemoryStore();
   const now = new Date("2026-12-21T15:00:00Z");
-  const handler = createPortalHandler({ store, now: () => now, enforceRateLimit: false });
+  const handler = createPortalHandler({ store, now: () => now, enforceRateLimit: false, enforcePrivacyAcceptance: false });
 
   const aliceLifetimeKey = signTestRpl1(TEST_ED25519_SEED, {
     v: 1,
@@ -709,6 +732,7 @@ test("portal rate limit prefers x-vercel-forwarded-for over spoofed x-forwarded-
   const handler = createPortalHandler({
     store,
     now: () => new Date("2026-12-21T15:00:00Z"),
+    enforcePrivacyAcceptance: false,
   });
 
   // Rotate spoofed X-Forwarded-For while keeping same edge-set x-vercel-forwarded-for -> still hits 429
@@ -750,7 +774,7 @@ test("portal recovery codes are stored hashed, single-use, and bump sessionVersi
   process.env.NODE_ENV = "production";
   const store = makeMemoryStore();
   const now = new Date("2026-12-22T12:00:00Z");
-  const handler = createPortalHandler({ store, now: () => now, enforceRateLimit: false });
+  const handler = createPortalHandler({ store, now: () => now, enforceRateLimit: false, enforcePrivacyAcceptance: false });
 
   // Register account
   const regRes = makeMockRes();
@@ -834,7 +858,7 @@ test("portal recovery without code requires both license key and payment ID, bum
   process.env.NODE_ENV = "production";
   const store = makeMemoryStore();
   const now = new Date("2026-12-22T12:00:00Z");
-  const handler = createPortalHandler({ store, now: () => now, enforceRateLimit: true });
+  const handler = createPortalHandler({ store, now: () => now, enforceRateLimit: true, enforcePrivacyAcceptance: false });
 
   const key = signTestRpl1(TEST_ED25519_SEED, {
     v: 1,
@@ -958,7 +982,7 @@ test("portal WebAuthn passkey registration, verification, and replay protection"
   process.env.NODE_ENV = "production";
   const store = makeMemoryStore();
   const now = new Date("2026-12-22T12:00:00Z");
-  const handler = createPortalHandler({ store, now: () => now, enforceRateLimit: false });
+  const handler = createPortalHandler({ store, now: () => now, enforceRateLimit: false, enforcePrivacyAcceptance: false });
 
   // Register account
   const regRes = makeMockRes();

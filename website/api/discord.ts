@@ -14,17 +14,56 @@ const APP_VERSION = "0.1.7";
 const DOWNLOAD_BASE = "https://github.com/coderzero135-dev/replacer-downloads/releases/latest/download";
 const BRAND_COLOR = 0x1d5c48;
 const DARK_COLOR = 0x17231f;
+const MAX_DISCORD_BODY_BYTES = 256 * 1024;
+const DISCORD_TIMESTAMP_WINDOW_SECS = 5 * 60;
+const MAX_RECENT_INTERACTIONS = 10_000;
+const recentInteractions = new Map<string, number>();
 
 async function readRawBody(req: any): Promise<string> {
-  if (Buffer.isBuffer(req.rawBody)) return req.rawBody.toString("utf8");
-  if (typeof req.rawBody === "string") return req.rawBody;
-  if (typeof req.body === "string") return req.body;
-  if (req.body && typeof req.body === "object") return JSON.stringify(req.body);
-  const chunks: Buffer[] = [];
-  for await (const chunk of req) {
-    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+  const contentLength = Number(req.headers?.["content-length"] ?? req.headers?.["Content-Length"]);
+  if (Number.isFinite(contentLength) && contentLength > MAX_DISCORD_BODY_BYTES) {
+    throw new Error("PAYLOAD_TOO_LARGE");
   }
-  return Buffer.concat(chunks).toString("utf8");
+  const finish = (body: string) => {
+    if (Buffer.byteLength(body, "utf8") > MAX_DISCORD_BODY_BYTES) {
+      throw new Error("PAYLOAD_TOO_LARGE");
+    }
+    return body;
+  };
+  if (Buffer.isBuffer(req.rawBody)) return finish(req.rawBody.toString("utf8"));
+  if (typeof req.rawBody === "string") return finish(req.rawBody);
+  if (typeof req.body === "string") return finish(req.body);
+  if (req.body && typeof req.body === "object") return finish(JSON.stringify(req.body));
+  const chunks: Buffer[] = [];
+  let total = 0;
+  for await (const chunk of req) {
+    const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    total += buf.length;
+    if (total > MAX_DISCORD_BODY_BYTES) throw new Error("PAYLOAD_TOO_LARGE");
+    chunks.push(buf);
+  }
+  return finish(Buffer.concat(chunks).toString("utf8"));
+}
+
+function isFreshDiscordTimestamp(timestamp: string, nowMs = Date.now()): boolean {
+  if (!/^\d{1,12}$/.test(timestamp)) return false;
+  const timestampSecs = Number(timestamp);
+  return (
+    Number.isFinite(timestampSecs) &&
+    Math.abs(Math.floor(nowMs / 1000) - timestampSecs) <= DISCORD_TIMESTAMP_WINDOW_SECS
+  );
+}
+
+function claimInteraction(id: string, nowMs = Date.now()): boolean {
+  const cutoff = nowMs - DISCORD_TIMESTAMP_WINDOW_SECS * 1000;
+  for (const [seenId, seenAt] of recentInteractions) {
+    if (seenAt >= cutoff) break;
+    recentInteractions.delete(seenId);
+  }
+  if (recentInteractions.has(id)) return false;
+  if (recentInteractions.size >= MAX_RECENT_INTERACTIONS) return false;
+  recentInteractions.set(id, nowMs);
+  return true;
 }
 
 function headerValue(req: any, name: string): string | undefined {
@@ -183,7 +222,19 @@ export function createDiscordHandler(publicKeyOverride?: string) {
 
     const signature = headerValue(req, "x-signature-ed25519") ?? "";
     const timestamp = headerValue(req, "x-signature-timestamp") ?? "";
-    const rawBody = await readRawBody(req);
+    let rawBody: string;
+    try {
+      rawBody = await readRawBody(req);
+    } catch (err) {
+      const tooLarge = err instanceof Error && err.message === "PAYLOAD_TOO_LARGE";
+      return res.status(tooLarge ? 413 : 400).json({
+        error: tooLarge ? "Interaction payload too large" : "Invalid request body",
+      });
+    }
+
+    if (!isFreshDiscordTimestamp(timestamp)) {
+      return res.status(401).json({ error: "Expired or invalid request timestamp" });
+    }
 
     if (!verifyDiscordSignature(publicKey, signature, timestamp, rawBody)) {
       return res.status(401).json({ error: "Invalid request signature" });
@@ -203,6 +254,13 @@ export function createDiscordHandler(publicKeyOverride?: string) {
 
     // Type 2: APPLICATION_COMMAND
     if (interaction?.type === 2) {
+      const interactionId = String(interaction?.id ?? "");
+      if (!/^\d{1,24}$/.test(interactionId)) {
+        return res.status(400).json({ error: "Invalid interaction ID" });
+      }
+      if (!claimInteraction(interactionId)) {
+        return res.status(409).json({ error: "Interaction already handled" });
+      }
       const commandName = String(interaction?.data?.name ?? "").toLowerCase();
       const embed = buildCommandEmbed(commandName);
       // Respond ephemerally for /security and /support so users stay private, public for docs/links.

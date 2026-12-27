@@ -5,11 +5,10 @@ interface NavbarProps {
 }
 
 const NAV_LINKS = [
-  { href: "#how-it-works", label: "How it works" },
-  { href: "#playground", label: "Try it" },
-  { href: "#pricing", label: "Pricing" },
-  { href: "#faq", label: "FAQ" },
-  { href: "#portal", label: "Account" },
+  { href: "/features", label: "Features" },
+  { href: "/#pricing", label: "Pricing" },
+  { href: "/#faq", label: "FAQ" },
+  { href: "/account", label: "Sign in" },
 ] as const;
 
 export function Navbar({ onOpenDownload }: NavbarProps) {
@@ -61,7 +60,7 @@ export function Navbar({ onOpenDownload }: NavbarProps) {
   return (
     <header className="nav-wrap">
       <div className="nav-inner">
-        <a className="nav-brand" href="#top" aria-label="Replacer home">
+        <a className="nav-brand" href="/" aria-label="Replacer home">
           <span className="nav-brand-icon" aria-hidden="true">
             <img
               src="/replacer-icon.png"
@@ -119,6 +118,7 @@ export function Navbar({ onOpenDownload }: NavbarProps) {
             <a
               key={item.href}
               href={item.href}
+              className="nav-link"
               onClick={() => setMobileOpen(false)}
             >
               {item.label}
