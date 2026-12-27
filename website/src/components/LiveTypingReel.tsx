@@ -18,17 +18,17 @@ interface ReelFrame {
 }
 
 const HERO_FRAMES: ReelFrame[] = [
-  { segments: [{ text: "T" }], activeKey: "T", note: "Typing normally…", waitMs: 120 },
-  { segments: [{ text: "TH" }], activeKey: "H", note: "Typing normally…", waitMs: 110 },
-  { segments: [{ text: "THi" }], activeKey: "I", note: "Typing normally…", waitMs: 100 },
-  { segments: [{ text: "THis" }], activeKey: "S", note: "Double initial capital spotted", waitMs: 320 },
-  { segments: [{ text: "This ", fixed: true }], activeKey: "Space", badge: "THis -> This", note: "Repaired two initial capitals", waitMs: 420 },
-  { segments: [{ text: "This ", fixed: true }, { text: "release is def" }], activeKey: "F", note: "Typing normally…", waitMs: 180 },
-  { segments: [{ text: "This ", fixed: true }, { text: "release is defin" }], activeKey: "N", note: "Typing normally…", waitMs: 110 },
-  { segments: [{ text: "This ", fixed: true }, { text: "release is defina" }], activeKey: "A", note: "Typing normally…", waitMs: 100 },
-  { segments: [{ text: "This ", fixed: true }, { text: "release is definat" }], activeKey: "T", note: "Typing normally…", waitMs: 90 },
-  { segments: [{ text: "This ", fixed: true }, { text: "release is definite" }], activeKey: "E", note: "Typing normally…", waitMs: 90 },
-  { segments: [{ text: "This ", fixed: true }, { text: "release is definately" }], activeKey: "Y", note: "Typo spotted on Space…", waitMs: 320 },
+  { segments: [{ text: "T" }], activeKey: "T", note: "Typing normally…", waitMs: 260 },
+  { segments: [{ text: "TH" }], activeKey: "H", note: "Typing normally…", waitMs: 240 },
+  { segments: [{ text: "THi" }], activeKey: "I", note: "Typing normally…", waitMs: 240 },
+  { segments: [{ text: "THis" }], activeKey: "S", note: "Double initial capital spotted", waitMs: 900 },
+  { segments: [{ text: "This", fixed: true }, { text: " " }], activeKey: "Space", badge: "THis -> This", note: "Repaired two initial capitals", waitMs: 1400 },
+  { segments: [{ text: "This", fixed: true }, { text: " release is def" }], activeKey: "F", note: "Typing normally…", waitMs: 320 },
+  { segments: [{ text: "This", fixed: true }, { text: " release is defin" }], activeKey: "N", note: "Typing normally…", waitMs: 240 },
+  { segments: [{ text: "This", fixed: true }, { text: " release is defina" }], activeKey: "A", note: "Typing normally…", waitMs: 240 },
+  { segments: [{ text: "This", fixed: true }, { text: " release is definat" }], activeKey: "T", note: "Typing normally…", waitMs: 220 },
+  { segments: [{ text: "This", fixed: true }, { text: " release is definite" }], activeKey: "E", note: "Typing normally…", waitMs: 220 },
+  { segments: [{ text: "This", fixed: true }, { text: " release is definately" }], activeKey: "Y", note: "Typo spotted on Space…", waitMs: 900 },
   {
     segments: [
       { text: "This", fixed: true },
@@ -39,7 +39,7 @@ const HERO_FRAMES: ReelFrame[] = [
     activeKey: "Space",
     badge: "definately -> definitely",
     note: "Corrected locally",
-    waitMs: 460,
+    waitMs: 1500,
   },
   {
     segments: [
@@ -50,7 +50,7 @@ const HERO_FRAMES: ReelFrame[] = [
     ],
     activeKey: "W",
     note: "Shortcut trigger ready (Space expands)",
-    waitMs: 360,
+    waitMs: 1000,
   },
   {
     segments: [
@@ -64,7 +64,7 @@ const HERO_FRAMES: ReelFrame[] = [
     activeKey: "Space",
     badge: "omw + Space",
     note: "Expanded shortcut inside active app",
-    waitMs: 460,
+    waitMs: 1500,
   },
   {
     segments: [
@@ -78,7 +78,7 @@ const HERO_FRAMES: ReelFrame[] = [
     activeKey: "O",
     showPill: true,
     note: "Cursor pill offers completions without taking focus",
-    waitMs: 640,
+    waitMs: 1500,
   },
   {
     segments: [
@@ -94,7 +94,7 @@ const HERO_FRAMES: ReelFrame[] = [
     pillHighlight: true,
     badge: "Tab accepted",
     note: "Press Tab to accept the top word",
-    waitMs: 360,
+    waitMs: 900,
   },
   {
     segments: [
@@ -104,12 +104,13 @@ const HERO_FRAMES: ReelFrame[] = [
       { text: " — " },
       { text: "on my way", fixed: true },
       { text: " to send " },
-      { text: "tomorrow ", fixed: true },
+      { text: "tomorrow", fixed: true },
+      { text: " " },
     ],
     showPill: false,
     badge: "Completed",
     note: "All local · press Backspace within 2s to undo any edit",
-    waitMs: 2100,
+    waitMs: 3500,
   },
 ];
 
