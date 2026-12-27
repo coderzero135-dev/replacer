@@ -42,7 +42,7 @@ export function HowItWorksStrip({ compact = false }: { compact?: boolean }) {
           <div>
             <div className="eyebrow">How it works</div>
             <h2 className="section-title">
-              Setup takes ten seconds. Typing stays on your computer.
+              Setup takes ten seconds, typing stays local
             </h2>
           </div>
           <p className="section-sub">
@@ -117,7 +117,7 @@ export function HowItWorksStrip({ compact = false }: { compact?: boolean }) {
                 initial={{ opacity: 0, y: 5 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -4 }}
-                transition={{ duration: 0.16, ease: [0.32, 0.72, 0, 1] }}
+                transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
               >
             {activeStage.id === "autocorrect" && (
               <div>

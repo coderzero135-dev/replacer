@@ -85,7 +85,7 @@ export function FooterCta({
         {!compact && <div className="footer-top">
           <div>
             <h2 className="display" style={{ margin: 0, fontSize: 25, lineHeight: 1.25 }}>
-              Stop fixing the same typos by hand.
+              Stop fixing the same typos by hand
             </h2>
             <p style={{ margin: "10px 0 20px", color: "var(--muted)", fontSize: 15, maxWidth: "46ch" }}>
               Built in Rust and Tauri 2 by{" "}

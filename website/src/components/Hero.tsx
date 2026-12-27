@@ -6,7 +6,7 @@ interface HeroProps {
   onSelectPro: () => void;
 }
 
-const EASE = [0.32, 0.72, 0, 1] as const;
+const EASE = [0.22, 1, 0.36, 1] as const;
 
 export function Hero({ onOpenDownload, onSelectPro }: HeroProps) {
   return (
@@ -20,7 +20,7 @@ export function Hero({ onOpenDownload, onSelectPro }: HeroProps) {
           </div>
 
           <h1 className="hero-h1">
-            Replacer fixes typos as you type and expands text shortcuts.
+            Fix typos as you type and expand text shortcuts
           </h1>
 
           <p className="hero-sub">
@@ -61,7 +61,7 @@ export function Hero({ onOpenDownload, onSelectPro }: HeroProps) {
                 <span />
                 <span />
               </span>
-            <span>Text entry example</span>
+            <span>Replacer · Live preview</span>
             </div>
             <span className="mono" style={{ fontSize: 12 }}>
             Pause: Ctrl+Alt+A

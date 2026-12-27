@@ -100,7 +100,29 @@ export function Navbar({ onOpenDownload }: NavbarProps) {
             aria-controls="mobile-nav-drawer"
             onClick={() => setMobileOpen((prev) => !prev)}
           >
-            <span aria-hidden="true">{mobileOpen ? "\u00d7" : "\u2261"}</span>
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              aria-hidden="true"
+            >
+              {mobileOpen ? (
+                <>
+                  <path d="M3.5 3.5L12.5 12.5" />
+                  <path d="M12.5 3.5L3.5 12.5" />
+                </>
+              ) : (
+                <>
+                  <path d="M2.5 4.5H13.5" />
+                  <path d="M2.5 8H13.5" />
+                  <path d="M2.5 11.5H13.5" />
+                </>
+              )}
+            </svg>
           </button>
         </div>
       </div>

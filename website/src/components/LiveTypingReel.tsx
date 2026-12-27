@@ -140,11 +140,12 @@ export function LiveTypingReel() {
             justifyContent: "space-between",
             gap: 8,
             marginBottom: 12,
+            minHeight: 32,
             flexWrap: "wrap",
           }}
         >
-          <span style={{ fontSize: 13, color: "var(--muted)" }}>
-            Typing example
+          <span className="mono" style={{ fontSize: 12, color: "var(--muted)" }}>
+            {frame.note}
           </span>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             {frame.badge && <span className="badge-tag">{frame.badge}</span>}
@@ -174,29 +175,29 @@ export function LiveTypingReel() {
           )}
           <span className="typing-caret" aria-hidden="true" />
         </div>
-
-        <div className="mono" style={{ marginTop: 10, fontSize: 12.5, color: "var(--muted)" }}>
-          {frame.note}
-        </div>
       </div>
 
-      <div style={{ minHeight: 62, display: "flex", flexDirection: "column", justifyContent: "flex-end" }}>
+      <div style={{ minHeight: 64, display: "flex", flexDirection: "column", justifyContent: "flex-end" }}>
         <AnimatePresence mode="wait">
           {frame.showPill ? (
             <motion.div
               key="pill-visible"
-              initial={{ opacity: 0, y: 3 }}
+              initial={{ opacity: 0, y: 4 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 2 }}
-              transition={{ duration: 0.14 }}
+              transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
             >
-              <div style={{ fontSize: 12.5, color: "var(--muted)", marginBottom: 6 }}>
+              <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 8 }}>
                 Suggestion pill (non-focusing)
               </div>
               <div className="mini-pill">
                 <span
                   className="mini-pill-chip top"
-                  style={frame.pillHighlight ? { transform: "scale(1.03)" } : undefined}
+                  style={
+                    frame.pillHighlight
+                      ? { background: "var(--accent-soft)", borderColor: "var(--accent)" }
+                      : undefined
+                  }
                 >
                   <span>tomorrow</span>
                   <span className="kbd-chip">Tab</span>
