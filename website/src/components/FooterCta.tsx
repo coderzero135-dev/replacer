@@ -110,13 +110,16 @@ export function FooterCta({
             <h3>Product and verification</h3>
             <ul>
               <li>
-                <a href="#how-it-works">How it works</a>
+                <a href="/#how-it-works">How it works</a>
               </li>
               <li>
-                <a href="#playground">Live browser demo</a>
+                <a href="/features#playground">Live browser demo</a>
               </li>
               <li>
-                <a href="#trust">Offline verification</a>
+                <a href="/offline-autocorrect-windows/">Offline autocorrect for Windows</a>
+              </li>
+              <li>
+                <a href="/espanso-alternative/">Espanso alternative</a>
               </li>
               <li>
                 <a

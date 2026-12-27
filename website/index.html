@@ -1,11 +1,10 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <script src="https://mcp.figma.com/mcp/html-to-design/capture.js" async></script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#f7f8f6" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#111614" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#181818" media="(prefers-color-scheme: dark)" />
     <meta name="robots" content="index, follow" />
     <title>Replacer | Offline autocorrect and text shortcuts for Windows and macOS</title>
     <meta
@@ -30,7 +29,7 @@
     <meta property="og:image:height" content="1024" />
     <meta
       property="og:image:alt"
-      content="Replacer — Offline autocorrect and text snippets for Windows and macOS"
+      content="Replacer offline autocorrect and text snippets for Windows and macOS"
     />
     <meta name="twitter:card" content="summary_large_image" />
     <meta
@@ -44,7 +43,7 @@
     <meta name="twitter:image" content="https://replacer.space/replacer-product.png" />
     <meta
       name="twitter:image:alt"
-      content="Replacer — Offline autocorrect and text snippets for Windows and macOS"
+      content="Replacer offline autocorrect and text snippets for Windows and macOS"
     />
     <link rel="icon" type="image/png" href="/replacer-icon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -85,6 +84,46 @@
             "name": "Pro Lifetime",
             "price": "25.00",
             "priceCurrency": "USD"
+          }
+        ]
+      }
+    </script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Does Replacer handle both autocorrect and text expansion?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. Replacer fixes spelling mistakes and capitalization as you type, and turns short custom triggers into full replies across desktop apps."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Which apps and operating systems are supported?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Replacer runs on Windows 11 (and Windows 10 with WebView2) and macOS 13+. Per-app rules let you set Active, Suggest only, or Off for any executable."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "What happens after the 14-day free trial ends?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Typing hooks pause cleanly until you enter an offline license key. Your saved macros, Word Guard list, and JSON export keep working in every state."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How can I verify Replacer is offline and skips passwords?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Block replacer.exe in your OS firewall and every feature keeps working. Password controls (Windows UIA and macOS Secure Input) are skipped automatically."
+            }
           }
         ]
       }

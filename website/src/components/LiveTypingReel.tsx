@@ -198,7 +198,7 @@ export function LiveTypingReel({ os = "windows" }: { os?: ClientOs }) {
                   className="mini-pill-chip top"
                   style={
                     frame.pillHighlight
-                      ? { background: "var(--accent-soft)", borderColor: "var(--accent)" }
+                      ? { background: "var(--action-primary-hover)", borderColor: "var(--border-action-primary)" }
                       : undefined
                   }
                 >
@@ -245,7 +245,15 @@ export function LiveTypingReel({ os = "windows" }: { os?: ClientOs }) {
                   );
                 })}
               </div>
-              <span>THis · definately · omw + Space</span>
+              <span>
+                <span className="mono" style={{ opacity: 0.72 }}>THis</span>
+                {" -> "}
+                <span className="mono" style={{ color: "var(--accent)" }}>This</span>
+                {"  ·  "}
+                <span className="mono" style={{ opacity: 0.72 }}>definately</span>
+                {"  ·  "}
+                <span className="mono" style={{ opacity: 0.72 }}>omw + Space</span>
+              </span>
             </motion.div>
           )}
         </AnimatePresence>

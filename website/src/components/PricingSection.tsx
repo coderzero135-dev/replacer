@@ -152,12 +152,12 @@ export function PricingSection({
           <div>
             <div className="eyebrow">Pricing and downloads</div>
             <h2 className="section-title">
-              14-day full trial. Then $10/year or $25 once.
+              14-day full trial, then $10/year or $25 once
             </h2>
           </div>
 
           <div
-            style={{ display: "flex", gap: 8 }}
+            className="os-segmented"
             role="group"
             aria-label="Target operating system"
           >
@@ -180,88 +180,109 @@ export function PricingSection({
           </div>
         </div>
 
-        <div className="pricing-grid">
-          {PRICING_TIERS.map((tier) => (
-            <SpotlightCard
-              key={tier.id}
-              className={`price-card ${tier.highlighted ? "is-highlighted" : ""}`}
-            >
-              <div>
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    gap: 8,
-                    flexWrap: "wrap",
-                  }}
-                >
-                  <span className="badge-tag">{tier.badge}</span>
-                  <span className="kbd-chip">
-                    {osTab === "windows" ? "Windows .exe / .msi" : "macOS Universal .dmg"}
-                  </span>
+        {(() => {
+          const freeTier = PRICING_TIERS[0];
+          const paidTiers = PRICING_TIERS.slice(1);
+          return (
+            <>
+              <SpotlightCard className="trial-banner">
+                <div className="trial-banner-copy">
+                  <div className="trial-banner-head">
+                    <span className="trial-banner-price tnum">{freeTier.price}</span>
+                    <h3>{freeTier.name}</h3>
+                    <span className="mono trial-banner-tag">No card · no account</span>
+                  </div>
+                  <p>{freeTier.description}</p>
                 </div>
-                <h3 className="display" style={{ margin: "14px 0 0", fontSize: 21 }}>
-                  {tier.name}
-                </h3>
-                <div className="price-amount tnum">{tier.price}</div>
-                <div className="price-cadence">{tier.cadence}</div>
-                <p style={{ margin: "12px 0 0", fontSize: 15, color: "var(--muted)" }}>
-                  {tier.description}
-                </p>
-              </div>
+                <div className="trial-banner-action">
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    onClick={() => {
+                      setActionMsg("");
+                      setModalTier(freeTier);
+                    }}
+                  >
+                    {freeTier.cta}
+                  </button>
+                  <p className="price-footnote">
+                    Direct installer ·{" "}
+                    <a
+                      href={`${DOWNLOAD_BASE}/${activeChecksum}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      style={{ color: "var(--accent)", textDecoration: "underline" }}
+                    >
+                      SHA-256 checksums
+                    </a>
+                  </p>
+                </div>
+              </SpotlightCard>
 
-              <ul className="price-features">
-                {tier.features.map((feat) => (
-                  <li key={feat}>
-                    <span className="price-check" aria-hidden="true">
-                      +
-                    </span>
-                    <span>{feat}</span>
-                  </li>
-                ))}
-              </ul>
-
-              <div>
-                <button
-                  type="button"
-                  className={tier.highlighted ? "btn-primary" : "btn-secondary"}
-                  style={{ width: "100%" }}
-                  onClick={() => {
-                    setActionMsg("");
-                    setModalTier(tier);
-                  }}
-                >
-                  {tier.cta}
-                </button>
-                <p
-                  style={{
-                    margin: "8px 0 0",
-                    fontSize: 13,
-                    color: "var(--muted)",
-                    textAlign: "center",
-                  }}
-                >
-                  {tier.id === "free" ? (
-                    <>
-                      Direct installer ·{" "}
-                      <a
-                        href={`${DOWNLOAD_BASE}/${activeChecksum}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        style={{ color: "var(--accent)", textDecoration: "underline" }}
+              <div className="pricing-grid pricing-pro-grid">
+                {paidTiers.map((tier) => (
+                  <SpotlightCard
+                    key={tier.id}
+                    className={`price-card ${tier.highlighted ? "is-highlighted" : ""}`}
+                  >
+                    <div>
+                      <div
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          gap: 8,
+                          flexWrap: "wrap",
+                        }}
                       >
-                        SHA-256 checksums
-                      </a>
-                    </>
-                  ) : (
-                    "30-day full refund if it doesn\u2019t fit your workflow."
-                  )}
-                </p>
+                        <span className="mono" style={{ fontSize: 12, color: tier.highlighted ? "var(--accent)" : "var(--muted)" }}>
+                          {tier.badge}
+                        </span>
+                        {tier.highlighted && (
+                          <span className="badge-tag">Best value</span>
+                        )}
+                      </div>
+                      <h3 className="display" style={{ margin: "14px 0 0", fontSize: 22 }}>
+                        {tier.name}
+                      </h3>
+                      <div className="price-amount tnum">{tier.price}</div>
+                      <div className="price-cadence">{tier.cadence}</div>
+                      <p style={{ margin: "12px 0 0", fontSize: 15, color: "var(--muted)" }}>
+                        {tier.description}
+                      </p>
+                    </div>
+
+                    <ul className="price-features">
+                      {tier.features.map((feat) => (
+                        <li key={feat}>
+                          <span className="price-check" aria-hidden="true">
+                            +
+                          </span>
+                          <span>{feat}</span>
+                        </li>
+                      ))}
+                    </ul>
+
+                    <div className="price-footer">
+                      <button
+                        type="button"
+                        className={tier.highlighted ? "btn-primary" : "btn-secondary"}
+                        style={{ width: "100%" }}
+                        onClick={() => {
+                          setActionMsg("");
+                          setModalTier(tier);
+                        }}
+                      >
+                        {tier.cta}
+                      </button>
+                      <p className="price-footnote">30-day full refund guarantee.</p>
+                    </div>
+                  </SpotlightCard>
+                ))}
               </div>
-            </SpotlightCard>
-          ))}
-        </div>
+            </>
+          );
+        })()}
 
         <details className="verify-box">
           <summary>

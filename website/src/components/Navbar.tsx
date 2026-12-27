@@ -11,7 +11,7 @@ const NAV_LINKS = [
   { href: "/features", label: "Features" },
   { href: "/#pricing", label: "Pricing" },
   { href: "/#faq", label: "FAQ" },
-  { href: "/account", label: "Sign in" },
+  { href: "/account", label: "Account" },
 ] as const;
 
 export function Navbar({ os = "windows", onOpenDownload }: NavbarProps) {
@@ -91,8 +91,9 @@ export function Navbar({ os = "windows", onOpenDownload }: NavbarProps) {
             type="button"
             className="btn-primary btn-sm"
             onClick={onOpenDownload}
+            aria-label={osCopy.downloadButtonLabel}
           >
-            {osCopy.downloadButtonLabel}
+            Download
           </button>
 
           <button

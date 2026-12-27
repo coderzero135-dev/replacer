@@ -1,5 +1,6 @@
 import { motion } from "motion/react";
 import { ClientOs, getOsCopy } from "../data/platform";
+import { APP_MARQUEE } from "../data/siteData";
 import { LiveTypingReel } from "./LiveTypingReel";
 
 interface HeroProps {
@@ -16,21 +17,15 @@ export function Hero({ os = "windows", onOpenDownload, onSelectPro }: HeroProps)
     <section id="top" className="hero">
       <div className="container hero-grid">
         <div>
-          <div className="hero-kicker">
-            <span>{osCopy.versionLabel}</span>
-            <span aria-hidden="true">·</span>
-            <span>Also on {osCopy.otherVersionLabel}</span>
-            <span aria-hidden="true">·</span>
-            <span>No background network requests</span>
-          </div>
-
           <h1 className="hero-h1">
-            Fix typos as you type and expand text shortcuts
+            Fix typos as you type
+            <br />
+            Expand text shortcuts
           </h1>
 
           <p className="hero-sub">
             Offline spelling repair and custom shortcuts that work across your
-            {osCopy.isMac ? " Mac" : " desktop"} apps.
+            {osCopy.isMac ? " Mac" : " desktop"} apps without sending your typing anywhere.
           </p>
 
           <div className="hero-actions">
@@ -44,10 +39,12 @@ export function Hero({ os = "windows", onOpenDownload, onSelectPro }: HeroProps)
           </div>
 
           <div className="hero-meta">
-            <span>14 days, no card needed</span>
+            <span>0.003 ms median engine</span>
+            <span aria-hidden="true">·</span>
+            <span>Works offline</span>
             <span aria-hidden="true">·</span>
             <button type="button" className="hero-price-link" onClick={onSelectPro}>
-              $10/year or $25 once
+              14 days free, then $10/yr or $25 once
             </button>
           </div>
         </div>
@@ -77,6 +74,15 @@ export function Hero({ os = "windows", onOpenDownload, onSelectPro }: HeroProps)
             <LiveTypingReel os={os} />
           </div>
         </motion.div>
+      </div>
+
+      <div className="container hero-apps-strip" aria-label="Compatible desktop applications">
+        <span className="hero-apps-label">Works in</span>
+        <div className="hero-apps-list">
+          {APP_MARQUEE.slice(0, 7).map((app) => (
+            <span key={app}>{app}</span>
+          ))}
+        </div>
       </div>
     </section>
   );

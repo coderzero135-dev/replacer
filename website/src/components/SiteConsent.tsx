@@ -15,7 +15,7 @@ export function getAnalyticsConsent() {
   return readConsent() === "all";
 }
 
-export function SiteConsent() {
+export function SiteConsent({ requireAgeCheck = false }: { requireAgeCheck?: boolean }) {
   const [ageConfirmed, setAgeConfirmed] = useState(() => {
     try { return window.localStorage.getItem(AGE_KEY) === "yes"; } catch { return false; }
   });
@@ -42,7 +42,28 @@ export function SiteConsent() {
   }
 
   return <>
-    {!ageConfirmed && <div className="consent-backdrop" role="presentation"><section className="consent-card" role="dialog" aria-modal="true" aria-labelledby="age-check-title"><div className="eyebrow">Before you continue</div><h2 id="age-check-title">Age confirmation</h2><p>Please confirm that you meet the minimum age required to use this service where you live. This is a self-confirmation and does not verify your identity or age.</p><button type="button" className="btn-primary" onClick={confirmAge}>I meet the minimum age</button><p className="consent-small">If you do not meet the minimum age, please leave this site.</p></section></div>}
-    {ageConfirmed && consent === null && <div className="consent-backdrop" role="presentation"><section className="consent-card" role="dialog" aria-modal="true" aria-labelledby="cookie-choice-title"><div className="eyebrow">Required choice</div><h2 id="cookie-choice-title">Cookie and analytics choices</h2><p>Choose whether to allow optional Vercel Speed Insights performance analytics. Essential sign-in cookies and local display preferences are used to provide the site. You must choose an option to continue.</p><p>Read our <a href="/privacy">Privacy Policy</a> and <a href="/terms">Terms</a>.</p><div className="consent-actions"><button type="button" className="btn-secondary btn-sm" onClick={() => saveConsent("essential")}>Essential only</button><button type="button" className="btn-primary btn-sm" onClick={() => saveConsent("all")}>Accept all</button></div></section></div>}
+    {requireAgeCheck && !ageConfirmed && (
+      <div className="consent-backdrop" role="presentation">
+        <section className="consent-card" role="dialog" aria-modal="true" aria-labelledby="age-check-title">
+          <div className="eyebrow">Before you continue</div>
+          <h2 id="age-check-title">Age confirmation</h2>
+          <p>Please confirm that you meet the minimum age required to use this service where you live. This is a self-confirmation and does not verify your identity or age.</p>
+          <button type="button" className="btn-primary" onClick={confirmAge}>I meet the minimum age</button>
+          <p className="consent-small">If you do not meet the minimum age, please leave this site.</p>
+        </section>
+      </div>
+    )}
+    {consent === null && (!requireAgeCheck || ageConfirmed) && (
+      <aside className="consent-bar" role="region" aria-label="Cookie and analytics choices">
+        <p className="consent-bar-copy">
+          Allow optional performance analytics? Essential cookies stay active for sign-in.{" "}
+          <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a>
+        </p>
+        <div className="consent-bar-actions">
+          <button type="button" className="btn-secondary btn-sm" onClick={() => saveConsent("essential")}>Essential only</button>
+          <button type="button" className="btn-primary btn-sm" onClick={() => saveConsent("all")}>Accept all</button>
+        </div>
+      </aside>
+    )}
   </>;
 }

@@ -4,27 +4,28 @@ export function FaqSection() {
   return (
     <section id="faq" className="section">
       <div className="container">
-        <div className="section-head">
+        <div className="faq-split">
           <div>
-            <div className="eyebrow">Frequently asked questions</div>
-            <h2 className="section-title">
-              Straight answers on privacy, compatibility, and offline licensing
-            </h2>
+            <h2 className="section-title">Questions</h2>
+            <p className="section-sub" style={{ marginTop: 10 }}>
+              Straight answers on offline privacy, trial limits, and licensing.
+            </p>
           </div>
-        </div>
 
-        <div className="faq-list">
-          {FAQ_ITEMS.map((item, idx) => (
-            <details key={item.id} className="faq-item" open={idx === 0}>
-              <summary className="faq-summary">
-                <span>{item.q}</span>
-                <span aria-hidden="true" className="mono" style={{ color: "var(--muted)" }}>
-                  +
-                </span>
-              </summary>
-              <div className="faq-answer">{item.a}</div>
-            </details>
-          ))}
+          <div className="faq-list">
+            {FAQ_ITEMS.map((item, idx) => (
+              <details key={item.id} className="faq-item" open={idx === 0}>
+                <summary className="faq-summary">
+                  <span className="faq-summary-left">
+                    <span className="faq-num">{item.id}</span>
+                    <span>{item.q}</span>
+                  </span>
+                  <span aria-hidden="true" className="faq-plus" />
+                </summary>
+                <div className="faq-answer">{item.a}</div>
+              </details>
+            ))}
+          </div>
         </div>
       </div>
     </section>

@@ -100,7 +100,6 @@ export function App() {
               <section className="section"><div className="container section-head"><div><div className="eyebrow">Explore Replacer</div><h1 className="section-title">A closer look at how it works</h1></div><p className="section-sub">See the controls, privacy details, and examples before you install.</p></div></section>
               <HowItWorksStrip os={os} />
               <WorkflowGrid os={os} />
-              <AppShowcase os={os} />
               <LivePlayground os={os} />
             </>
           ) : <>
@@ -110,16 +109,7 @@ export function App() {
             onSelectPro={() => setModalAction("pro")}
           />
           <HowItWorksStrip compact os={os} />
-          <section className="section-cta-strip" aria-label="More product details">
-            <div className="container section-cta-inner">
-              <p className="section-cta-copy">
-                Want to test typos, casing fixes, and text macros before installing?
-              </p>
-              <a className="btn-secondary btn-sm" href="/features">
-                Explore features and live demo
-              </a>
-            </div>
-          </section>
+          <AppShowcase os={os} />
           <PricingSection
             os={os}
             onOsChange={setOs}
@@ -130,7 +120,7 @@ export function App() {
           </>}
         </main>
         <FooterCta
-          compact={route !== "/features"}
+          compact={false}
           os={os}
           theme={theme}
           onThemeChange={setTheme}
@@ -141,7 +131,7 @@ export function App() {
           onOpenDownload={() => setModalAction("download")}
           onSelectPro={() => setModalAction("pro")}
         />
-        <SiteConsent />
+        <SiteConsent requireAgeCheck={route === "/account"} />
         {analyticsConsent && <SpeedInsights />}
       </div>
     </MotionConfig>

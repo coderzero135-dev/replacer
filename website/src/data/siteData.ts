@@ -252,7 +252,7 @@ export const PRICING_TIERS: PricingTier[] = [
     cadence: "Per year · up to 3 computers",
     description:
       "Includes all features and 12 months of app and dictionary updates. Versions released during your pass stay active permanently.",
-    cta: "Get Pro Yearly — $10/yr",
+    cta: "Start Pro Yearly ($10/yr)",
     features: [
       "Up to 3 Windows or macOS computers per key",
       "Unlimited text macros, dynamic variables, and per-app rules",
@@ -268,7 +268,7 @@ export const PRICING_TIERS: PricingTier[] = [
     cadence: "One-time payment · up to 3 computers",
     description:
       "Pay once and receive every future Replacer update on Windows 11 and macOS 13+ with no recurring billing.",
-    cta: "Buy Pro Lifetime — $25",
+    cta: "Buy Pro Lifetime ($25)",
     highlighted: true,
     features: [
       "Up to 3 Windows or macOS computers per key",

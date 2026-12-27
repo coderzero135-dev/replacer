@@ -62,14 +62,11 @@ export function HowItWorksStrip({
 
         <div className="steps-3-grid">
           {HOW_IT_WORKS_STEPS.map((item) => (
-            <SpotlightCard key={item.step} className="step-card">
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-                <span className="badge-tag tnum">Step {item.step}</span>
-                <span className="kbd-chip">{item.tag}</span>
-              </div>
+            <div key={item.step} className="step-card">
+              <span className="step-num tnum">{item.step}</span>
               <h3>{item.title}</h3>
               <p>{item.step === "01" ? osCopy.stepOneBody : item.body}</p>
-            </SpotlightCard>
+            </div>
           ))}
         </div>
 
