@@ -1,5 +1,10 @@
 export const APP_VERSION = "0.1.7";
 
+export const MICROSOFT_STORE_ID = "9NBB5P343THS";
+export const MICROSOFT_STORE_URL = `https://apps.microsoft.com/detail/${MICROSOFT_STORE_ID}`;
+/** Flip to true once Partner Center certification completes and the Store listing is live. */
+export const MICROSOFT_STORE_LIVE = false;
+
 export const DOWNLOAD_BASE =
   "https://github.com/coderzero135-dev/replacer-downloads/releases/latest/download";
 
@@ -262,7 +267,7 @@ export const PRICING_TIERS: PricingTier[] = [
   },
   {
     id: "lifetime",
-    badge: "One-time license",
+    badge: "Launch pricing · one-time",
     name: "Pro Lifetime",
     price: "$25",
     cadence: "One-time payment · up to 3 computers",
