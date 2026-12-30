@@ -3,7 +3,7 @@ export const APP_VERSION = "0.1.7";
 export const MICROSOFT_STORE_ID = "9NBB5P343THS";
 export const MICROSOFT_STORE_URL = `https://apps.microsoft.com/detail/${MICROSOFT_STORE_ID}`;
 /** Flip to true once Partner Center certification completes and the Store listing is live. */
-export const MICROSOFT_STORE_LIVE = false;
+export const MICROSOFT_STORE_LIVE = true;
 
 export const DOWNLOAD_BASE =
   "https://github.com/coderzero135-dev/replacer-downloads/releases/latest/download";

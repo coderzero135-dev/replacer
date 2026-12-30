@@ -8,6 +8,7 @@ import {
   INSTALLER_FILENAMES,
   LEGAL_DOCS,
   LegalDocSpec,
+  MICROSOFT_STORE_URL,
 } from "../data/siteData";
 import { OfflineSceneCard } from "./OfflineSceneCard";
 
@@ -120,6 +121,15 @@ export function FooterCta({
               </li>
               <li>
                 <a href="/espanso-alternative/">Espanso alternative</a>
+              </li>
+              <li>
+                <a
+                  href={MICROSOFT_STORE_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Microsoft Store (Windows)
+                </a>
               </li>
               <li>
                 <a
