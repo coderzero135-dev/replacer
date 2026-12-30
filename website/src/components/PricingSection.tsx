@@ -6,10 +6,10 @@ import {
   DOWNLOAD_BASE,
   INSTALLER_FILENAMES,
   MICROSOFT_STORE_LIVE,
-  MICROSOFT_STORE_URL,
   PRICING_TIERS,
   PricingTier,
 } from "../data/siteData";
+import { MicrosoftStoreBadge } from "./MicrosoftStoreBadge";
 import { SpotlightCard } from "./SpotlightCard";
 
 interface PricingSectionProps {
@@ -207,6 +207,9 @@ export function PricingSection({
                   >
                     {freeTier.cta}
                   </button>
+                  {MICROSOFT_STORE_LIVE && osTab === "windows" && (
+                    <MicrosoftStoreBadge className="ms-store-badge-block" />
+                  )}
                   <p className="price-footnote">
                     Direct installer ·{" "}
                     <a
@@ -217,19 +220,6 @@ export function PricingSection({
                     >
                       SHA-256 checksums
                     </a>
-                    {MICROSOFT_STORE_LIVE && osTab === "windows" && (
-                      <>
-                        {" "}·{" "}
-                        <a
-                          href={MICROSOFT_STORE_URL}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          style={{ color: "var(--accent)", textDecoration: "underline" }}
-                        >
-                          Microsoft Store
-                        </a>
-                      </>
-                    )}
                   </p>
                 </div>
               </SpotlightCard>

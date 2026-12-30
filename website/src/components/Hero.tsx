@@ -1,7 +1,8 @@
 import { motion } from "motion/react";
 import { ClientOs, getOsCopy } from "../data/platform";
-import { APP_MARQUEE } from "../data/siteData";
+import { APP_MARQUEE, MICROSOFT_STORE_LIVE } from "../data/siteData";
 import { LiveTypingReel } from "./LiveTypingReel";
+import { MicrosoftStoreBadge } from "./MicrosoftStoreBadge";
 
 interface HeroProps {
   os?: ClientOs;
@@ -32,6 +33,8 @@ export function Hero({ os = "windows", onOpenDownload, onSelectPro }: HeroProps)
             <button type="button" className="btn-primary" onClick={onOpenDownload}>
               {osCopy.downloadButtonLabel}
             </button>
+
+            {MICROSOFT_STORE_LIVE && !osCopy.isMac && <MicrosoftStoreBadge />}
 
             <a className="hero-text-link" href="#trust">
               How we handle your typing
