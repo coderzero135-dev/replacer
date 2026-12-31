@@ -7,6 +7,7 @@ import { Hero } from "./components/Hero";
 import { HowItWorksStrip } from "./components/HowItWorksStrip";
 import { LivePlayground } from "./components/LivePlayground";
 import { Navbar } from "./components/Navbar";
+import { ShortcutsShowcase } from "./components/ShortcutsShowcase";
 import { PortalSection } from "./components/PortalSection";
 import { PrivacyPage } from "./components/PrivacyPage";
 import { SiteConsent, getAnalyticsConsent } from "./components/SiteConsent";
@@ -108,6 +109,7 @@ export function App() {
             onOpenDownload={() => setModalAction("download")}
             onSelectPro={() => setModalAction("pro")}
           />
+          <ShortcutsShowcase />
           <HowItWorksStrip compact os={os} />
           <AppShowcase os={os} />
           <PricingSection
